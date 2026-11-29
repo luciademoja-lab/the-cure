@@ -75,4 +75,15 @@ describe('RegisterPage', () => {
     expect(screen.getByText('The password does not meet all the rules below the field.')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
   });
+
+  it('non accetta indirizzi con il "+"', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText(/Email/), 'nome+prova@example.com');
+    await user.type(screen.getByLabelText(/^Password/), 'Password-lunga1');
+    await user.type(screen.getByLabelText(/Confirm Password/), 'Password-lunga1');
+    await user.click(screen.getByRole('button', { name: 'Create Account' }));
+    expect(screen.getByText('Use your email address without the "+" part.')).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
 });
