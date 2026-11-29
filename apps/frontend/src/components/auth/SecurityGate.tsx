@@ -8,7 +8,6 @@ import { Account, AccountContext } from '../../contexts/AccountContext';
 
 type Step =
   | { kind: 'checking' }
-  | { kind: 'enroll'; factorId: string; qr: string; secret: string }
   | { kind: 'challenge'; factorId: string }
   | { kind: 'onboarding' }
   | { kind: 'ready' }
@@ -16,7 +15,7 @@ type Step =
 
 /**
  * Tutto ciò che sta dietro l'accesso passa da qui:
- * 1) 2FA obbligatoria con un'app di autenticazione (Google Authenticator o simili);
+ * 1) codice dell'app di autenticazione, solo per chi ha attivato la 2FA (si attiva dal profilo);
  * 2) primo accesso: nome, conferma dei 18 anni, codice di invito.
  */
 export function SecurityGate({ children }: { children: ReactNode }) {
@@ -37,15 +36,16 @@ export function SecurityGate({ children }: { children: ReactNode }) {
   const check = useCallback(async () => {
     setError('');
     try {
-      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalError) throw aalError;
-      if (aal?.currentLevel === 'aal2') {
+      const enter = async () => {
         const me = await loadAccount();
-        // Il menu si carica solo dopo la 2FA: appena si entra, le pagine scoperte si accendono.
+        // Il menu si carica solo dopo l'accesso completo: appena si entra, le pagine scoperte si accendono.
         if (me.onboarded) void loadDiscovery();
         setStep(me.onboarded ? { kind: 'ready' } : { kind: 'onboarding' });
-        return;
-      }
+      };
+      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) throw aalError;
+      if (aal?.currentLevel === 'aal2') return enter();
+      // La 2FA è facoltativa: il codice si chiede solo a chi ha già collegato un'app di autenticazione.
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
       if (listError) throw listError;
       const verified = factors?.totp?.find((f) => f.status === 'verified');
@@ -53,16 +53,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
         setStep({ kind: 'challenge', factorId: verified.id });
         return;
       }
-      // Toglie eventuali iscrizioni lasciate a metà, poi ne crea una nuova.
-      for (const f of factors?.all || []) {
-        if (f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
-      }
-      const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
-        factorType: 'totp',
-        friendlyName: `Elayra ${new Date().toISOString().slice(0, 10)}`,
-      });
-      if (enrollError || !enrolled) throw enrollError || new Error('enroll failed');
-      setStep({ kind: 'enroll', factorId: enrolled.id, qr: enrolled.totp.qr_code, secret: enrolled.totp.secret });
+      return enter();
     } catch (e) {
       setStep({ kind: 'error', message: e instanceof Error ? e.message : t('chat.error.generic') });
     }
@@ -130,24 +121,6 @@ export function SecurityGate({ children }: { children: ReactNode }) {
           </>
         )}
 
-        {step.kind === 'enroll' && (
-          <>
-            <div className="auth-header">
-              <h1>{t('mfa.enrollTitle')}</h1>
-              <p>{t('mfa.enrollLead')}</p>
-            </div>
-            <ol className="gate-steps">
-              <li>{t('mfa.step1')}</li>
-              <li>{t('mfa.step2')}</li>
-              <li>{t('mfa.step3')}</li>
-            </ol>
-            <img className="gate-qr" src={step.qr} alt={t('mfa.qrAlt')} width={200} height={200} />
-            <p className="gate-secret">
-              {t('mfa.manual')} <code>{step.secret}</code>
-            </p>
-          </>
-        )}
-
         {step.kind === 'challenge' && (
           <div className="auth-header">
             <h1>{t('mfa.challengeTitle')}</h1>
@@ -155,7 +128,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {(step.kind === 'enroll' || step.kind === 'challenge') && (
+        {step.kind === 'challenge' && (
           <form
             className="auth-form"
             onSubmit={(e) => {

@@ -142,14 +142,27 @@ export function createApp() {
     });
   });
 
+  // Chi ha un'app di autenticazione collegata: la risposta resta in memoria un minuto.
+  const totpCache = new Map<string, { value: boolean; at: number }>();
+  const userHasTotp = async (uid: string) => {
+    const hit = totpCache.get(uid);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    const { data } = await adminDb<boolean>('rpc/has_totp', { method: 'POST', body: { uid } });
+    const value = data !== false;
+    totpCache.set(uid, { value, at: Date.now() });
+    return value;
+  };
+
   const requireAuth = async (req: Request, _res: Response, next: NextFunction) => {
     try {
       const header = req.headers.authorization || '';
       const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
       if (!token) throw new HttpError(401, 'Accesso richiesto');
       const user = await getUserFromToken(token);
-      // 2FA obbligatoria: senza il codice dell'autenticatore il server non risponde.
-      if (user.aal !== 'aal2') throw new HttpError(403, 'Serve il codice dell’app di autenticazione');
+      // 2FA facoltativa: chi l'ha attivata deve inserire il codice, chi non l'ha attivata entra con la password.
+      if (user.aal !== 'aal2' && (await userHasTotp(user.id))) {
+        throw new HttpError(403, 'Serve il codice dell’app di autenticazione');
+      }
       (req as AuthedRequest).user = user;
       setMeteredUser(user.id);
       next();
