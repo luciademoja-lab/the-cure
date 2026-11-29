@@ -1,7 +1,19 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { AuthContextType, User, LoginCredentials, RegisterData, RegisterResult, MIN_AGE } from '../types/auth';
+import { AuthContextType, User, LoginCredentials, RegisterData, RegisterResult, MIN_AGE, AuthFlowError, AuthErrorCode } from '../types/auth';
+
+/** Traduce gli errori di Supabase in codici che le pagine sanno spiegare. */
+function authCode(error: { code?: string; status?: number; message?: string }): AuthErrorCode {
+  const code = error.code || '';
+  const msg = error.message || '';
+  if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'email_not_confirmed';
+  if (code === 'user_already_exists' || /already registered|already exists/i.test(msg)) return 'user_already_exists';
+  if (code === 'weak_password' || /password should/i.test(msg)) return 'weak_password';
+  if (error.status === 429 || /rate limit/i.test(code + msg)) return 'rate_limit';
+  if (code === 'invalid_credentials' || /invalid login/i.test(msg)) return 'invalid_credentials';
+  return 'generic';
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -80,7 +92,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         email: credentials.email,
         password: credentials.password,
       });
-      if (error || !data.user) throw new Error('Invalid email or password');
+      if (error) throw new AuthFlowError(authCode(error), error.message);
+      if (!data.user) throw new AuthFlowError('invalid_credentials');
       setUser(toUser(data.user));
     } finally {
       setIsLoading(false);
@@ -105,9 +118,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           emailRedirectTo: `${window.location.origin}/journal`,
         },
       });
-      if (error) {
-        throw new Error(/already/i.test(error.message) ? 'Email already registered' : error.message);
-      }
+      if (error) throw new AuthFlowError(authCode(error), error.message);
       if (result.session?.user) {
         setUser(toUser(result.session.user));
         return { needsEmailConfirmation: false };
@@ -151,6 +162,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (error) throw new Error(error.message);
   };
 
+  const resendConfirmation = async (email: string): Promise<void> => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/journal` },
+    });
+    if (error) throw new AuthFlowError(authCode(error), error.message);
+  };
+
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
@@ -162,6 +182,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     resetPassword,
     updatePassword,
     signInWithGoogle,
+    resendConfirmation,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

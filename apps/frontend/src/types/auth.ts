@@ -46,4 +46,34 @@ export interface AuthContextType extends AuthState {
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signInWithGoogle: (referralCode?: string) => Promise<void>;
+  /** Rimanda l'email con il pulsante di conferma dell'iscrizione. */
+  resendConfirmation: (email: string) => Promise<void>;
 }
+
+/** Errore di accesso o iscrizione con un codice da tradurre (auth.errors.<code>). */
+export type AuthErrorCode =
+  | 'invalid_credentials'
+  | 'email_not_confirmed'
+  | 'user_already_exists'
+  | 'weak_password'
+  | 'rate_limit'
+  | 'generic';
+
+export class AuthFlowError extends Error {
+  constructor(public code: AuthErrorCode, message?: string) {
+    super(message || code);
+    this.name = 'AuthFlowError';
+  }
+}
+
+/**
+ * Le stesse regole della password impostate su Supabase:
+ * almeno 8 caratteri, una minuscola, una maiuscola, un numero e un simbolo.
+ */
+export const PASSWORD_RULES = [
+  { key: 'length', test: (p: string) => p.length >= 8 },
+  { key: 'lower', test: (p: string) => /[a-z]/.test(p) },
+  { key: 'upper', test: (p: string) => /[A-Z]/.test(p) },
+  { key: 'digit', test: (p: string) => /[0-9]/.test(p) },
+  { key: 'symbol', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+] as const;

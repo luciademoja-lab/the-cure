@@ -10,7 +10,7 @@ const register = vi.fn();
 const remembered: string[] = [];
 
 vi.mock('../contexts/AuthContext', () => ({
-  useAuth: () => ({ register, isLoading: false, signInWithGoogle: vi.fn() }),
+  useAuth: () => ({ register, resendConfirmation: vi.fn(), isLoading: false, signInWithGoogle: vi.fn() }),
   rememberReferral: (code: string) => remembered.push(code),
 }));
 
@@ -37,7 +37,7 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('button', { name: /Google/ })).toBeInTheDocument();
   });
 
-  it('controlla email, lunghezza della password e conferma', async () => {
+  it('controlla email, regole della password e conferma', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.type(screen.getByLabelText(/Email/), 'non-una-email');
@@ -45,7 +45,7 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText(/Confirm Password/), 'diversa');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
     expect(screen.getByText('Please enter a valid email address')).toBeInTheDocument();
-    expect(screen.getByText('Password must be at least 8 characters')).toBeInTheDocument();
+    expect(screen.getByText('The password does not meet all the rules below the field.')).toBeInTheDocument();
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
   });
@@ -55,11 +55,23 @@ describe('RegisterPage', () => {
     const user = userEvent.setup();
     renderPage('/register?ref=abc123');
     await user.type(screen.getByLabelText(/Email/), 'nuova@example.com');
-    await user.type(screen.getByLabelText(/^Password/), 'password-lunga');
-    await user.type(screen.getByLabelText(/Confirm Password/), 'password-lunga');
+    await user.type(screen.getByLabelText(/^Password/), 'Password-lunga1');
+    await user.type(screen.getByLabelText(/Confirm Password/), 'Password-lunga1');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
-    await waitFor(() => expect(register).toHaveBeenCalledWith({ email: 'nuova@example.com', password: 'password-lunga', referralCode: 'abc123' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith({ email: 'nuova@example.com', password: 'Password-lunga1', referralCode: 'abc123' }));
     expect(remembered).toEqual(['abc123']);
     expect(await screen.findByRole('status')).toHaveTextContent(/We sent you an email/);
+    expect(screen.getByRole('button', { name: 'Send the email again' })).toBeInTheDocument();
+  });
+
+  it('accetta solo password con minuscola, maiuscola, numero e simbolo', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText(/Email/), 'nuova@example.com');
+    await user.type(screen.getByLabelText(/^Password/), 'passwordlunga');
+    await user.type(screen.getByLabelText(/Confirm Password/), 'passwordlunga');
+    await user.click(screen.getByRole('button', { name: 'Create Account' }));
+    expect(screen.getByText('The password does not meet all the rules below the field.')).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
   });
 });
