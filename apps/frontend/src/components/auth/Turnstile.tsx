@@ -3,7 +3,7 @@ import { useTranslation } from '../../i18n/I18nProvider';
 
 /**
  * Controllo anti-bot di Cloudflare (Turnstile).
- * Di solito è invisibile; se Cloudflare ha un dubbio mostra la casella "Non sono un robot".
+ * Sempre visibile: mostra "Verifica in corso…" e poi la spunta; se Cloudflare ha un dubbio chiede un clic.
  * Senza VITE_TURNSTILE_SITE_KEY non si mostra nulla e il token resta vuoto.
  */
 export const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || '';
@@ -94,7 +94,9 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
           if (!alive || !box.current || !window.turnstile) return;
           widget.current = window.turnstile.render(box.current, {
             sitekey: TURNSTILE_SITE_KEY,
-            appearance: 'interaction-only',
+            // Sempre visibile: chi accede vede "Verifica in corso…" e poi la spunta, così capisce cosa succede.
+            appearance: 'always',
+            size: 'flexible',
             theme: 'dark',
             language: locale === 'it' ? 'it' : 'en',
             callback: (t: string) => cb.current(t),
