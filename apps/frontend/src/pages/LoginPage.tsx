@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/I18nProvider';
 import { GoogleButton } from '../components/auth/GoogleButton';
+import { AuthFlowError } from '../types/auth';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { login, isLoading } = useAuth();
+  const { login, resendConfirmation, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -16,6 +17,8 @@ export function LoginPage() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -39,6 +42,8 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setUnconfirmed(false);
+    setResent('idle');
 
     if (!validateForm()) {
       return;
@@ -49,7 +54,9 @@ export function LoginPage() {
       // Subito dentro: il codice si chiede dopo, solo a chi ha attivato la 2FA.
       navigate('/journal');
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Login failed');
+      const code = error instanceof AuthFlowError ? error.code : 'generic';
+      setUnconfirmed(code === 'email_not_confirmed');
+      setSubmitError(t(`auth.errors.${code}`));
     }
   };
 
@@ -101,6 +108,28 @@ export function LoginPage() {
 
           {submitError && (
             <div className="error-message submit-error">{submitError}</div>
+          )}
+          {unconfirmed && (
+            <>
+              <button
+                type="button"
+                className="auth-button"
+                disabled={resent === 'busy' || resent === 'done'}
+                onClick={async () => {
+                  setResent('busy');
+                  try {
+                    await resendConfirmation(formData.email.trim());
+                    setResent('done');
+                  } catch {
+                    setResent('error');
+                  }
+                }}
+              >
+                {t('auth.register.resend')}
+              </button>
+              {resent === 'done' && <p className="auth-note">{t('auth.register.resent')}</p>}
+              {resent === 'error' && <div className="error-message submit-error">{t('auth.errors.rate_limit')}</div>}
+            </>
           )}
 
           <button

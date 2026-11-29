@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { rememberReferral, useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/I18nProvider';
 import { GoogleButton } from '../components/auth/GoogleButton';
+import { AuthFlowError, PASSWORD_RULES } from '../types/auth';
 
 /**
  * Ci si iscrive con Google oppure con email e password.
@@ -10,7 +11,7 @@ import { GoogleButton } from '../components/auth/GoogleButton';
  */
 export function RegisterPage() {
   const { t } = useTranslation();
-  const { register, isLoading } = useAuth();
+  const { register, resendConfirmation, isLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const referralCode = (searchParams.get('ref') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
@@ -21,13 +22,14 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
   const [sent, setSent] = useState(false);
+  const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   const validate = () => {
     const next: Record<string, string> = {};
     if (!email) next.email = t('auth.register.errors.emailRequired');
     else if (!/\S+@\S+\.\S+/.test(email)) next.email = t('auth.register.errors.emailInvalid');
     if (!password) next.password = t('auth.register.errors.passwordRequired');
-    else if (password.length < 8) next.password = t('auth.register.errors.passwordTooShort');
+    else if (!PASSWORD_RULES.every((r) => r.test(password))) next.password = t('auth.register.errors.passwordRules');
     if (confirm !== password) next.confirm = t('auth.register.errors.passwordMismatch');
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -43,7 +45,17 @@ export function RegisterPage() {
       if (result.needsEmailConfirmation) setSent(true);
       else navigate('/journal');
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Registration failed');
+      setSubmitError(t(`auth.errors.${error instanceof AuthFlowError ? error.code : 'generic'}`));
+    }
+  };
+
+  const resend = async () => {
+    setResent('busy');
+    try {
+      await resendConfirmation(email.trim());
+      setResent('done');
+    } catch {
+      setResent('error');
     }
   };
 
@@ -54,6 +66,22 @@ export function RegisterPage() {
           <div className="auth-header">
             <h1>{t('auth.register.title')}</h1>
             <p role="status">{t('auth.register.confirmEmail')}</p>
+            <p className="auth-sent-to">
+              <strong>{email.trim()}</strong>
+            </p>
+            <p>{t('auth.register.confirmSpam')}</p>
+          </div>
+          <button type="button" className="auth-button" onClick={() => void resend()} disabled={resent === 'busy' || resent === 'done'}>
+            {t('auth.register.resend')}
+          </button>
+          {resent === 'done' && <p className="auth-note">{t('auth.register.resent')}</p>}
+          {resent === 'error' && <div className="error-message submit-error">{t('auth.errors.rate_limit')}</div>}
+          <div className="auth-links">
+            <p>
+              <Link to="/login" className="auth-link">
+                {t('auth.register.signin')}
+              </Link>
+            </p>
           </div>
         </div>
       </div>
@@ -77,6 +105,13 @@ export function RegisterPage() {
           <div className="form-group">
             <label htmlFor="password">{t('auth.register.password')}</label>
             <input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
+            <ul className="password-rules" aria-label={t('auth.register.rulesLabel')}>
+              {PASSWORD_RULES.map((r) => (
+                <li key={r.key} className={r.test(password) ? 'ok' : ''}>
+                  {t(`auth.register.rule.${r.key}`)}
+                </li>
+              ))}
+            </ul>
             {errors.password && <span className="error-message">{errors.password}</span>}
           </div>
           <div className="form-group">

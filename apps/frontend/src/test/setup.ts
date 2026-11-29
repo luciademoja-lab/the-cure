@@ -63,6 +63,7 @@ vi.mock('/src/lib/supabase.ts', () => ({
         return { error: null };
       },
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      resend: async () => ({ data: {}, error: null }),
       signInWithOAuth: async () => ({ data: {}, error: null }),
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }),
