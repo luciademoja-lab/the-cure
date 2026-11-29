@@ -20,6 +20,8 @@ export interface AuthState {
 export interface LoginCredentials {
   email: string;
   password: string;
+  /** Token del controllo anti-bot (Cloudflare Turnstile), se attivo. */
+  captchaToken?: string;
 }
 
 export interface RegisterData {
@@ -32,6 +34,7 @@ export interface RegisterData {
   gender?: 'male' | 'female' | 'other' | 'prefer-not-to-say';
   /** Codice di chi ha invitato questa persona (dal link ?ref=...). */
   referralCode?: string;
+  captchaToken?: string;
 }
 
 export interface RegisterResult {
@@ -43,11 +46,11 @@ export interface AuthContextType extends AuthState {
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (data: RegisterData) => Promise<RegisterResult>;
   logout: () => void;
-  resetPassword: (email: string) => Promise<void>;
+  resetPassword: (email: string, captchaToken?: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signInWithGoogle: (referralCode?: string) => Promise<void>;
   /** Rimanda l'email con il pulsante di conferma dell'iscrizione. */
-  resendConfirmation: (email: string) => Promise<void>;
+  resendConfirmation: (email: string, captchaToken?: string) => Promise<void>;
 }
 
 /** Errore di accesso o iscrizione con un codice da tradurre (auth.errors.<code>). */
@@ -57,6 +60,7 @@ export type AuthErrorCode =
   | 'user_already_exists'
   | 'weak_password'
   | 'rate_limit'
+  | 'captcha'
   | 'generic';
 
 export class AuthFlowError extends Error {

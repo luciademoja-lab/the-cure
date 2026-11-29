@@ -1,9 +1,11 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { rememberReferral, useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/I18nProvider';
 import { GoogleButton } from '../components/auth/GoogleButton';
 import { AuthFlowError, PASSWORD_RULES } from '../types/auth';
+import { Turnstile, TurnstileHandle, TURNSTILE_SITE_KEY } from '../components/auth/Turnstile';
+import { useCooldown } from '../lib/useCooldown';
 
 /**
  * Ci si iscrive con Google oppure con email e password.
@@ -23,6 +25,9 @@ export function RegisterPage() {
   const [submitError, setSubmitError] = useState('');
   const [sent, setSent] = useState(false);
   const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [captcha, setCaptcha] = useState<string | undefined>();
+  const turnstile = useRef<TurnstileHandle>(null);
+  const cooldown = useCooldown();
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -39,23 +44,32 @@ export function RegisterPage() {
     e.preventDefault();
     setSubmitError('');
     if (!validate()) return;
+    if (TURNSTILE_SITE_KEY && !captcha) return setSubmitError(t('auth.errors.captcha'));
     try {
       if (referralCode) rememberReferral(referralCode);
-      const result = await register({ email: email.trim(), password, referralCode: referralCode || undefined });
-      if (result.needsEmailConfirmation) setSent(true);
+      const result = await register({ email: email.trim(), password, referralCode: referralCode || undefined, captchaToken: captcha });
+      if (result.needsEmailConfirmation) {
+        setSent(true);
+        cooldown.start();
+      }
       else navigate('/journal');
     } catch (error) {
       setSubmitError(t(`auth.errors.${error instanceof AuthFlowError ? error.code : 'generic'}`));
+      turnstile.current?.reset();
     }
   };
 
   const resend = async () => {
+    if (TURNSTILE_SITE_KEY && !captcha) return;
     setResent('busy');
     try {
-      await resendConfirmation(email.trim());
+      await resendConfirmation(email.trim(), captcha);
       setResent('done');
+      cooldown.start();
     } catch {
       setResent('error');
+    } finally {
+      turnstile.current?.reset();
     }
   };
 
@@ -71,8 +85,14 @@ export function RegisterPage() {
             </p>
             <p>{t('auth.register.confirmSpam')}</p>
           </div>
-          <button type="button" className="auth-button" onClick={() => void resend()} disabled={resent === 'busy' || resent === 'done'}>
-            {t('auth.register.resend')}
+          <Turnstile ref={turnstile} onToken={setCaptcha} />
+          <button
+            type="button"
+            className="auth-button"
+            onClick={() => void resend()}
+            disabled={resent === 'busy' || cooldown.left > 0 || (!!TURNSTILE_SITE_KEY && !captcha)}
+          >
+            {cooldown.left > 0 ? t('auth.register.resendIn', { seconds: String(cooldown.left) }) : t('auth.register.resend')}
           </button>
           {resent === 'done' && <p className="auth-note">{t('auth.register.resent')}</p>}
           {resent === 'error' && <div className="error-message submit-error">{t('auth.errors.rate_limit')}</div>}
@@ -119,6 +139,7 @@ export function RegisterPage() {
             <input id="confirmPassword" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={isLoading} />
             {errors.confirm && <span className="error-message">{errors.confirm}</span>}
           </div>
+          <Turnstile ref={turnstile} onToken={setCaptcha} />
           {submitError && <div className="error-message submit-error">{submitError}</div>}
           <button type="submit" className="auth-button primary" disabled={isLoading}>
             {isLoading ? t('auth.register.submitLoading') : t('auth.register.submit')}
