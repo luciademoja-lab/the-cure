@@ -43,6 +43,8 @@ function loadScript(): Promise<void> {
 export interface TurnstileHandle {
   /** Ogni token vale una volta sola: dopo un tentativo si chiede un token nuovo. */
   reset: () => void;
+  /** Aspetta il token (il controllo invisibile impiega un secondo o due). undefined se non arriva in tempo. */
+  getToken: (timeoutMs?: number) => Promise<string | undefined>;
 }
 
 export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string | undefined) => void }>(
@@ -51,13 +53,37 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
     const box = useRef<HTMLDivElement>(null);
     const widget = useRef<string | null>(null);
     const cb = useRef(onToken);
-    cb.current = onToken;
+    const token = useRef<string | undefined>(undefined);
+    const waiters = useRef<((t: string | undefined) => void)[]>([]);
+    const setToken = (t: string | undefined) => {
+      token.current = t;
+      onToken(t);
+      if (t) {
+        waiters.current.forEach((w) => w(t));
+        waiters.current = [];
+      }
+    };
+    cb.current = setToken;
 
     useImperativeHandle(ref, () => ({
       reset: () => {
         cb.current(undefined);
         if (widget.current && window.turnstile) window.turnstile.reset(widget.current);
       },
+      getToken: (timeoutMs = 10000) =>
+        token.current
+          ? Promise.resolve(token.current)
+          : new Promise((resolve) => {
+              const done = (t: string | undefined) => {
+                window.clearTimeout(timer);
+                resolve(t);
+              };
+              const timer = window.setTimeout(() => {
+                waiters.current = waiters.current.filter((w) => w !== done);
+                resolve(undefined);
+              }, timeoutMs);
+              waiters.current.push(done);
+            }),
     }));
 
     useEffect(() => {

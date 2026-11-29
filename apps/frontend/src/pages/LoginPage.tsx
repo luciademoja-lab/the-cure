@@ -53,13 +53,14 @@ export function LoginPage() {
     if (!validateForm()) {
       return;
     }
-    if (TURNSTILE_SITE_KEY && !captcha) {
+    const captchaToken = TURNSTILE_SITE_KEY ? captcha || (await turnstile.current?.getToken()) : undefined;
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
       setSubmitError(t('auth.errors.captcha'));
       return;
     }
 
     try {
-      await login({ ...formData, captchaToken: captcha });
+      await login({ ...formData, captchaToken });
       // Subito dentro: il codice si chiede dopo, solo a chi ha attivato la 2FA.
       navigate('/journal');
     } catch (error) {
