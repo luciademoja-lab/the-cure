@@ -17,7 +17,7 @@ export function Navbar() {
   const { t } = useTranslation();
   const { isAuthenticated, logout, user } = useAuth();
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [me, setMe] = useState<{ plan: PlanId; nickname: string; avatarKind: AvatarKind | null; avatarPath: string | null } | null>(
+  const [me, setMe] = useState<{ plan: PlanId; nickname: string; avatarKind: AvatarKind | null; avatarPath: string | null; isAdmin?: boolean } | null>(
     null
   );
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,7 +46,7 @@ export function Navbar() {
         const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         // Accesso completo: codice già inserito, oppure 2FA non attivata.
         if (!aal || (aal.currentLevel !== 'aal2' && aal.nextLevel === 'aal2')) return;
-        const data = await apiGet<{ plan: PlanId; nickname: string; avatarKind: AvatarKind | null; avatarPath: string | null }>(
+        const data = await apiGet<{ plan: PlanId; nickname: string; avatarKind: AvatarKind | null; avatarPath: string | null; isAdmin?: boolean }>(
           '/api/me'
         );
         if (alive) setMe(data);
@@ -157,6 +157,11 @@ export function Navbar() {
                       {displayName}
                       <span className="navbar-user-sub">{t('nav.profile')}</span>
                     </button>
+                    {me?.isAdmin && (
+                      <button type="button" role="menuitem" onClick={() => navigate('/admin')}>
+                        {t('nav.admin')}
+                      </button>
+                    )}
                     <button type="button" role="menuitem" onClick={handleLogout}>
                       {t('nav.logout')}
                     </button>

@@ -241,10 +241,12 @@ export function createApp() {
 
   const loadDiscovery = async (user: AuthedUser): Promise<DiscoveryFacts> => {
     const [profile, entries, tarot, days, rituals, forge] = await Promise.all([
-      db<{ discovered_pages: string[] | null; training_consent: boolean | null; training_consent_asked_at: string | null }[]>(
-        user,
-        'profiles?select=discovered_pages,training_consent,training_consent_asked_at'
-      ),
+      db<{
+        discovered_pages: string[] | null;
+        training_consent: boolean | null;
+        training_consent_asked_at: string | null;
+        feedback_asked_at: string | null;
+      }[]>(user, 'profiles?select=discovered_pages,training_consent,training_consent_asked_at,feedback_asked_at'),
       db(user, 'journal_entries?select=id&limit=1', { prefer: 'count=exact' }),
       db<{ id: string }[]>(user, 'tarot_readings?select=id&reading=neq.&limit=1'),
       db<{ day: string }[]>(user, 'rpc/my_active_days', { method: 'POST', body: {} }),
@@ -260,6 +262,7 @@ export function createApp() {
       forgeReady: Boolean(forge.data?.length),
       trainingConsent: profile.data?.[0]?.training_consent ?? null,
       consentAskedAt: profile.data?.[0]?.training_consent_asked_at ?? null,
+      feedbackAskedAt: profile.data?.[0]?.feedback_asked_at ?? null,
     };
   };
 
@@ -317,6 +320,7 @@ export function createApp() {
         avatarPath: account.avatarPath,
         elayraNotes: account.elayraNotes,
         trainingConsent: account.trainingConsent,
+        isAdmin: await isAdmin(req.user.id),
         plan: account.plan.id,
         usage: { used: account.used, limit: account.plan.monthlyMessages },
         subscription: sub?.[0] || null,
@@ -493,6 +497,108 @@ export function createApp() {
     return createForgeDraft(user, turns);
   };
 
+  // ── Feedback sull'app raccolti da Elayra ──────────────────────────────
+
+  const collectFeedback = async (user: AuthedUser, turns: ChatTurn[]) => {
+    try {
+      const notes = await aiService.extractFeedback(turns);
+      if (!notes.length) return;
+      await adminDb('app_feedback', { method: 'POST', body: notes.map((n) => ({ ...n, user_id: user.id })) });
+    } catch (e) {
+      console.error('Feedback error:', e instanceof Error ? e.message : e);
+    }
+  };
+
+  // ── Backoffice: solo per le amministratrici ────────────────────────────
+
+  const adminCache = new Map<string, { value: boolean; at: number }>();
+  const isAdmin = async (uid: string) => {
+    const hit = adminCache.get(uid);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    const { data } = await adminDb<{ user_id: string }[]>(`admins?select=user_id&user_id=eq.${uid}`).catch(() => ({ data: [] }));
+    const value = Boolean(data?.length);
+    adminCache.set(uid, { value, at: Date.now() });
+    return value;
+  };
+
+  const requireAdmin = async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      if (!(await isAdmin((req as AuthedRequest).user.id))) throw new HttpError(404, 'Pagina non trovata');
+      next();
+    } catch (e) {
+      next(e);
+    }
+  };
+
+  /** Blocco di 5 minuti per la presenza ("online adesso" e picco del giorno). */
+  const presenceBucket = (d = new Date()) => new Date(Math.floor(d.getTime() / 300_000) * 300_000).toISOString();
+
+  // Uso dell'app: accessi, pagine aperte e presenza (solo per chi ha un account).
+  app.post(
+    '/api/track',
+    requireAuth,
+    route(async (req, res) => {
+      const kind = req.body?.kind;
+      const rawPath = typeof req.body?.path === 'string' ? req.body.path : '';
+      const path = rawPath.split(/[?#]/)[0].replace(/[^a-zA-Z0-9/_-]/g, '').slice(0, 80) || null;
+      await adminDb('presence?on_conflict=user_id,bucket', {
+        method: 'POST',
+        body: { user_id: req.user.id, bucket: presenceBucket() },
+        prefer: 'resolution=ignore-duplicates',
+      }).catch(() => undefined);
+      if (kind === 'login' || kind === 'page_view') {
+        await adminDb('usage_events', { method: 'POST', body: { user_id: req.user.id, kind, path } }).catch(() => undefined);
+      }
+      res.status(204).end();
+    })
+  );
+
+  app.get(
+    '/api/admin/stats',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+      const { data } = await adminDb('rpc/admin_stats', { method: 'POST', body: { days } });
+      res.json(data);
+    })
+  );
+
+  const FEEDBACK_STATUSES = ['nuovo', 'in_lavoro', 'fatto', 'archiviato'];
+
+  app.get(
+    '/api/admin/feedback',
+    requireAuth,
+    requireAdmin,
+    route(async (_req, res) => {
+      const { data } = await adminDb<Record<string, unknown>[]>(
+        'app_feedback?select=id,category,area,summary,severity,status,admin_note,created_at,updated_at&order=created_at.desc&limit=500'
+      );
+      res.json({ feedback: data || [] });
+    })
+  );
+
+  app.patch(
+    '/api/admin/feedback/:id',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const id = String(req.params.id || '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, 'Feedback non valido');
+      const body: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (req.body?.status !== undefined) {
+        if (!FEEDBACK_STATUSES.includes(req.body.status)) throw new HttpError(400, 'Stato non valido');
+        body.status = req.body.status;
+      }
+      if (req.body?.adminNote !== undefined) {
+        if (req.body.adminNote !== null && typeof req.body.adminNote !== 'string') throw new HttpError(400, 'Nota non valida');
+        body.admin_note = (req.body.adminNote || '').trim().slice(0, 4000) || null;
+      }
+      await adminDb(`app_feedback?id=eq.${id}`, { method: 'PATCH', body });
+      res.status(204).end();
+    })
+  );
+
   // ── Chat con Elayra ────────────────────────────────────────────────────
 
   app.get(
@@ -575,12 +681,16 @@ export function createApp() {
           prefer: 'return=representation',
         });
         send('done', { id: assistant?.[0]?.id, content: reply });
-        // Elayra ha chiesto il consenso a crescere: si annota, così non lo richiede ogni giorno.
-        if (/\[\[\s*consenso\s*\]\]/i.test(reply)) {
-          await db(req.user, `profiles?id=eq.${req.user.id}`, {
-            method: 'PATCH',
-            body: { training_consent_asked_at: new Date().toISOString() },
-          }).catch(() => undefined);
+        // Elayra ha chiesto il consenso a crescere o un parere sull'app: si annota, così non lo richiede ogni giorno.
+        const asked: Record<string, string> = {};
+        if (/\[\[\s*consenso\s*\]\]/i.test(reply)) asked.training_consent_asked_at = new Date().toISOString();
+        if (/\[\[\s*ascolto\s*\]\]/i.test(reply)) asked.feedback_asked_at = new Date().toISOString();
+        if (Object.keys(asked).length) {
+          await db(req.user, `profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: asked }).catch(() => undefined);
+        }
+        // La persona ha detto qualcosa sull'app: Elayra lo riassume, in forma anonima, nella bacheca di Lumira.
+        if (/\[\[\s*nota\s*\]\]/i.test(reply)) {
+          await collectFeedback(req.user, [...history, { role: 'user', content }, { role: 'assistant', content: reply }]);
         }
 
         // Ogni tanto Elayra valuta se c'è un progetto da portare nella Forgia. Un errore qui non rovina la chat.

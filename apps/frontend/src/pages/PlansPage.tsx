@@ -83,7 +83,9 @@ export function PlansPage() {
         {account.subscription?.sponsored_by && <p className="path-next">{t('plans.sponsored')}</p>}
         {account.grants.map((g) => (
           <p key={`${g.plan}-${g.ends_at}`} className="path-next">
-            {t('plans.grant', { plan: t(`plan.name.${g.plan}`), date: date(g.ends_at) })}
+            {g.ends_at === 'infinity'
+              ? t('plans.grantForever', { plan: t(`plan.name.${g.plan}`) })
+              : t('plans.grant', { plan: t(`plan.name.${g.plan}`), date: date(g.ends_at) })}
           </p>
         ))}
         {hasSubscription && !account.subscription?.sponsored_by && (

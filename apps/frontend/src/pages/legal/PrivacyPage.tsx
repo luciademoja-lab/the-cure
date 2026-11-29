@@ -25,7 +25,8 @@ function PrivacyPageIt() {
       <ul>
         <li><strong>Account</strong>: la tua email (e, se entri con Google, il nome del tuo account Google), la password cifrata se ti iscrivi con email, nome che scegli, immagine del profilo, conferma di maggiore età, codice di invito, impostazioni della verifica in due passaggi.</li>
         <li><strong>Contenuti che scrivi o detti</strong>: conversazioni con Elayra, pagine di diario, rituali, letture dei tarocchi e report mensili, risposte del Percorso, invito e messaggi della Forgia, documenti caricati nell’archivio dei progetti.</li>
-        <li><strong>Dati di utilizzo</strong>: numero di risposte di Elayra usate nel mese, punti luce, livello, stelle e costellazioni del Collettivo.</li>
+        <li><strong>Dati di utilizzo</strong>: numero di risposte di Elayra usate nel mese, punti luce, livello, stelle e costellazioni del Collettivo; accessi, pagine dell’app che apri e momenti in cui l’app è aperta (per sapere quante persone la usano e quando), pagine che hai sbloccato.</li>
+        <li><strong>Feedback sull’app</strong>: quando racconti a Elayra qualcosa su come funziona l’app (un problema, un dubbio, un desiderio, un apprezzamento), ne viene scritto un breve riassunto senza i tuoi dati personali né i contenuti del diario, che solo la titolare legge per migliorare Elayra.</li>
         <li><strong>Pagamenti</strong>: piano scelto, stato dell’abbonamento e identificativo cliente. I dati della carta li tratta solo Stripe: noi non li vediamo.</li>
         <li><strong>Dati tecnici</strong>: indirizzo IP e registri tecnici necessari a far funzionare e proteggere il servizio.</li>
       </ul>
@@ -40,6 +41,7 @@ function PrivacyPageIt() {
         <li>Offrirti Elayra, il diario, i rituali, il Percorso, la Forgia e il Collettivo: esecuzione del contratto (art. 6.1.b) e, per i contenuti intimi, consenso esplicito (art. 9.2.a).</li>
         <li>Gestire pagamenti, fatture e obblighi fiscali: contratto e obbligo di legge (art. 6.1.b e 6.1.c).</li>
         <li>Proteggere gli account e prevenire abusi: legittimo interesse (art. 6.1.f).</li>
+        <li>Capire come viene usata l’app e migliorarla (statistiche d’uso e riassunti anonimi dei feedback che dai a Elayra): legittimo interesse (art. 6.1.f). Le statistiche le vede solo la titolare e non includono i contenuti delle conversazioni.</li>
         <li>Solo se lo scegli tu («Aiuta Elayra a crescere»): usare le tue parole, senza nome né email, per addestrare il modello di Elayra: consenso esplicito (art. 6.1.a e 9.2.a). È facoltativo, non cambia il servizio e lo revochi quando vuoi dal profilo: da quel momento le tue parole non entrano negli addestramenti successivi, mentre ciò che un addestramento già fatto ha imparato non si può togliere da quel modello.</li>
       </ul>
       <p>Non vendiamo i tuoi dati e non facciamo pubblicità mirata. Senza il tuo consenso esplicito, le tue conversazioni non vengono usate per addestrare nessun modello.</p>
@@ -105,7 +107,8 @@ function PrivacyPageEn() {
       <ul>
         <li><strong>Account</strong>: your email (and, if you sign in with Google, your Google account name), your encrypted password if you sign up with email, the name you choose, profile picture, confirmation that you are an adult, invitation code, two-step verification settings.</li>
         <li><strong>Content you write or dictate</strong>: conversations with Elayra, journal pages, rituals, tarot readings and monthly reports, answers in the Path, Forge invitation and messages, documents uploaded to the project archive.</li>
-        <li><strong>Usage data</strong>: number of Elayra replies used in the month, light points, level, stars and constellations of the Collective.</li>
+        <li><strong>Usage data</strong>: number of Elayra replies used in the month, light points, level, stars and constellations of the Collective; sign-ins, app pages you open and times when the app is open (to know how many people use it and when), pages you have unlocked.</li>
+        <li><strong>Feedback about the app</strong>: when you tell Elayra something about how the app works (a problem, a doubt, a wish, something you like), a short summary is written without your personal data or journal content, read only by the owner to improve Elayra.</li>
         <li><strong>Payments</strong>: chosen plan, subscription status and customer identifier. Card details are handled only by Stripe: we never see them.</li>
         <li><strong>Technical data</strong>: IP address and technical logs needed to run and protect the service.</li>
       </ul>
@@ -120,6 +123,7 @@ function PrivacyPageEn() {
         <li>Providing Elayra, the journal, rituals, the Path, the Forge and the Collective: performance of the contract (Art. 6.1.b) and, for intimate content, explicit consent (Art. 9.2.a).</li>
         <li>Managing payments, invoices and tax obligations: contract and legal obligation (Art. 6.1.b and 6.1.c).</li>
         <li>Protecting accounts and preventing abuse: legitimate interest (Art. 6.1.f).</li>
+        <li>Understanding how the app is used and improving it (usage statistics and anonymous summaries of the feedback you give Elayra): legitimate interest (Art. 6.1.f). Only the owner sees the statistics, and they never include conversation content.</li>
         <li>Only if you choose it (“Help Elayra grow”): using your words, without your name or email, to train Elayra’s model: explicit consent (Art. 6.1.a and 9.2.a). It is optional, does not change the service and you can revoke it anytime from your profile: from then on your words are left out of later trainings, while what a past training has already learned cannot be removed from that model.</li>
       </ul>
       <p>We do not sell your data and we do not do targeted advertising. Without your explicit consent, your conversations are not used to train any model.</p>

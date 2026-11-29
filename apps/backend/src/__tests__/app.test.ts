@@ -39,6 +39,9 @@ vi.mock('@anthropic-ai/sdk', () => {
       },
       create: async (params: any) => {
         createCalls.push(params);
+        if (params.tools?.[0]?.name === 'registra_feedback') {
+          return { content: [{ type: 'tool_use', name: 'registra_feedback', input: { notes: [{ category: 'problema', area: 'Diario', summary: 'La persona non trova le pagine passate.', severity: 2 }] } }] };
+        }
         if (params.tools?.[0]?.name === 'valuta_forgia') {
           return { content: [{ type: 'tool_use', name: 'valuta_forgia', input: forgeAnswer }] };
         }
@@ -77,6 +80,7 @@ const GOOD = fakeJwt({ sub: 'user-1', aal: 'aal2' });
 const NO_MFA = fakeJwt({ sub: 'user-1', aal: 'aal1' });
 const NO_MFA_FREE = fakeJwt({ sub: 'user-2', aal: 'aal1' });
 let hasTotp = true;
+let adminUsers: string[] = [];
 
 let currentPlan = 'free';
 let usage: Row[] = [];
@@ -173,6 +177,9 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     adminCalls.push({ path: url.pathname + url.search, method, body: init.body ? JSON.parse(init.body) : null });
     if (url.pathname === '/rest/v1/rpc/ai_cost_today') return json(costToday);
     if (url.pathname === '/rest/v1/rpc/has_totp') return json(hasTotp);
+    if (url.pathname === '/rest/v1/admins') return json(adminUsers.map((user_id) => ({ user_id })));
+    if (url.pathname === '/rest/v1/rpc/admin_stats') return json({ totals: { users: 9 } });
+    if (url.pathname === '/rest/v1/app_feedback' && method === 'GET') return json([{ id: 'f1', summary: 'x' }]);
     if (url.pathname === '/rest/v1/forge_matches') return json(adminMatches);
     if (url.pathname === '/rest/v1/subscriptions') return json([]);
     if (url.pathname === '/rest/v1/tarot_readings' && method === 'POST') {
@@ -252,6 +259,7 @@ const authed = { Authorization: `Bearer ${GOOD}` };
 
 beforeEach(() => {
   hasTotp = true;
+  adminUsers = [];
   messages = [];
   entries = [];
   rituals = [];
@@ -877,5 +885,61 @@ describe('il diario si scrive da solo', () => {
     expect(entries[0].day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(messages.find((m) => m.id === 'y2')!.journaled).toBe(true);
     expect(messages.find((m) => m.id === 't1')!.journaled).toBe(false);
+  });
+});
+
+describe('backoffice e uso dell’app', () => {
+  it('registra pagine aperte e presenza, senza dati strani nel percorso', async () => {
+    const res = await request(app).post('/api/track').set(authed).send({ kind: 'page_view', path: '/diary?x=1<script>' });
+    expect(res.status).toBe(204);
+    expect(adminCalls.some((c: Row) => c.path.startsWith('/rest/v1/presence'))).toBe(true);
+    const ev = adminCalls.find((c: Row) => c.path === '/rest/v1/usage_events');
+    expect(ev.body).toMatchObject({ kind: 'page_view', path: '/diary' });
+  });
+
+  it('il backoffice non esiste per chi non è amministratrice', async () => {
+    const res = await request(app).get('/api/admin/stats').set(authed);
+    expect(res.status).toBe(404);
+    const fb = await request(app).get('/api/admin/feedback').set(authed);
+    expect(fb.status).toBe(404);
+  });
+
+  it('l’amministratrice vede statistiche e bacheca e può cambiare lo stato', async () => {
+    // Un'altra persona (user-2), perché l'esito "non admin" di user-1 resta in memoria un minuto.
+    hasTotp = false;
+    adminUsers = ['user-2'];
+    const authed = { Authorization: `Bearer ${NO_MFA_FREE}` };
+    const me = await request(app).get('/api/me').set(authed);
+    expect(me.body.isAdmin).toBe(true);
+    const stats = await request(app).get('/api/admin/stats?days=7').set(authed);
+    expect(stats.status).toBe(200);
+    expect(adminCalls.find((c: Row) => c.path === '/rest/v1/rpc/admin_stats').body).toEqual({ days: 7 });
+    const fb = await request(app).get('/api/admin/feedback').set(authed);
+    expect(fb.body.feedback).toHaveLength(1);
+    const bad = await request(app).patch('/api/admin/feedback/00000000-0000-4000-8000-000000000000').set(authed).send({ status: 'boh' });
+    expect(bad.status).toBe(400);
+    const ok = await request(app)
+      .patch('/api/admin/feedback/00000000-0000-4000-8000-000000000000')
+      .set(authed)
+      .send({ status: 'in_lavoro', adminNote: ' da guardare ' });
+    expect(ok.status).toBe(204);
+    const patch = adminCalls.find((c: Row) => c.method === 'PATCH' && c.path.startsWith('/rest/v1/app_feedback'));
+    expect(patch.body).toMatchObject({ status: 'in_lavoro', admin_note: 'da guardare' });
+  });
+
+  it('quando la persona parla dell’app, Elayra lo raccoglie in forma anonima nella bacheca', async () => {
+    streamReply = 'Grazie, lo farò sapere.\n[[nota]]';
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'non trovo più le pagine di ieri' });
+    expect(res.status).toBe(200);
+    const insert = adminCalls.find((c: Row) => c.path === '/rest/v1/app_feedback' && c.method === 'POST');
+    expect(insert.body[0]).toMatchObject({ category: 'problema', area: 'Diario', severity: 2, user_id: 'user-1' });
+  });
+
+  it('quando Elayra fa una domanda sull’esperienza si annota la data', async () => {
+    streamReply = 'Com’è stato tornare qui stasera?\n[[ascolto]]';
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
+    expect(res.status).toBe(200);
+    expect(profilePatches.some((p) => p.body.feedback_asked_at)).toBe(true);
+    expect(adminCalls.some((c: Row) => c.path === '/rest/v1/app_feedback')).toBe(false);
   });
 });
