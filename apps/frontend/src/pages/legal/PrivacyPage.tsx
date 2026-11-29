@@ -64,7 +64,7 @@ function PrivacyPageIt() {
 
       <h2>6. Sicurezza</h2>
       <p>
-        L’accesso richiede la verifica in due passaggi. I dati sono cifrati in transito e protetti da regole che li rendono
+        L’accesso è protetto dalla password e, se la attivi dal profilo, dalla verifica in due passaggi. I dati sono cifrati in transito e protetti da regole che li rendono
         leggibili solo al tuo account. Le foto del profilo e i documenti sono in archivi privati.
       </p>
 

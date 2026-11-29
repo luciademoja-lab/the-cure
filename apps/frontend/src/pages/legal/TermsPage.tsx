@@ -32,7 +32,7 @@ function TermsPageIt() {
       <h2>3. Account</h2>
       <ul>
         <li>Devi avere almeno 18 anni.</li>
-        <li>La verifica in due passaggi è obbligatoria; sei responsabile di custodire le tue credenziali.</li>
+        <li>La verifica in due passaggi è facoltativa e consigliata; sei responsabile di custodire le tue credenziali.</li>
         <li>Un account è personale: non cederlo ad altri.</li>
       </ul>
 

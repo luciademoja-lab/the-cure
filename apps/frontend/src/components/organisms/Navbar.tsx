@@ -44,7 +44,8 @@ export function Navbar() {
     void (async () => {
       try {
         const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (aal?.currentLevel !== 'aal2') return;
+        // Accesso completo: codice già inserito, oppure 2FA non attivata.
+        if (!aal || (aal.currentLevel !== 'aal2' && aal.nextLevel === 'aal2')) return;
         const data = await apiGet<{ plan: PlanId; nickname: string; avatarKind: AvatarKind | null; avatarPath: string | null }>(
           '/api/me'
         );

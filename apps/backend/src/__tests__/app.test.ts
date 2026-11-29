@@ -75,6 +75,8 @@ const fakeJwt = (claims: Record<string, unknown>) =>
   `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
 const GOOD = fakeJwt({ sub: 'user-1', aal: 'aal2' });
 const NO_MFA = fakeJwt({ sub: 'user-1', aal: 'aal1' });
+const NO_MFA_FREE = fakeJwt({ sub: 'user-2', aal: 'aal1' });
+let hasTotp = true;
 
 let currentPlan = 'free';
 let usage: Row[] = [];
@@ -94,8 +96,8 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
   const auth = init.headers?.Authorization;
   const method = init.method || 'GET';
   if (url.pathname === '/auth/v1/user') {
-    if (auth !== `Bearer ${GOOD}` && auth !== `Bearer ${NO_MFA}`) return json({ msg: 'invalid' }, { status: 401 });
-    return json({ id: 'user-1', email: 'a@b.it', user_metadata: { nickname: 'Lumira' } });
+    if (auth !== `Bearer ${GOOD}` && auth !== `Bearer ${NO_MFA}` && auth !== `Bearer ${NO_MFA_FREE}`) return json({ msg: 'invalid' }, { status: 401 });
+    return json({ id: auth === `Bearer ${NO_MFA_FREE}` ? 'user-2' : 'user-1', email: 'a@b.it', user_metadata: { nickname: 'Lumira' } });
   }
   if (url.pathname === '/rest/v1/chat_messages') {
     if (method === 'POST') {
@@ -170,6 +172,7 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
   if (init.headers?.apikey === 'sb_secret_test') {
     adminCalls.push({ path: url.pathname + url.search, method, body: init.body ? JSON.parse(init.body) : null });
     if (url.pathname === '/rest/v1/rpc/ai_cost_today') return json(costToday);
+    if (url.pathname === '/rest/v1/rpc/has_totp') return json(hasTotp);
     if (url.pathname === '/rest/v1/forge_matches') return json(adminMatches);
     if (url.pathname === '/rest/v1/subscriptions') return json([]);
     if (url.pathname === '/rest/v1/tarot_readings' && method === 'POST') {
@@ -248,6 +251,7 @@ const app = createApp();
 const authed = { Authorization: `Bearer ${GOOD}` };
 
 beforeEach(() => {
+  hasTotp = true;
   messages = [];
   entries = [];
   rituals = [];
@@ -285,6 +289,12 @@ describe('auth', () => {
     const chat = await request(app).post('/api/chat').set('Authorization', `Bearer ${NO_MFA}`).send({ content: 'ciao' });
     expect(chat.status).toBe(403);
     expect(streamCalls).toHaveLength(0);
+  });
+
+  it('senza 2FA attivata si entra con la sola password', async () => {
+    hasTotp = false;
+    const res = await request(app).get('/api/journal').set('Authorization', `Bearer ${NO_MFA_FREE}`);
+    expect(res.status).toBe(200);
   });
 
   it('rifiuta un token non valido', async () => {

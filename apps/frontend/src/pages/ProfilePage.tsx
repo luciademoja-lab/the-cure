@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AvatarKind, planOf, useAccount } from '../contexts/AccountContext';
 import { UserAvatar } from '../components/atoms/UserAvatar';
 import { SacredSymbol } from '../components/atoms/SacredSymbol';
+import { TwoFactorSection } from '../components/molecules/TwoFactorSection';
 
 const SYMBOLS: Exclude<AvatarKind, 'image'>[] = ['point', 'circle', 'triangle'];
 
@@ -292,6 +293,8 @@ export function ProfilePage() {
         </form>
         {note('name')}
       </section>
+
+      <TwoFactorSection />
 
       <section className="card profile-card" aria-labelledby="profile-password">
         <h2 id="profile-password">{t('profile.password')}</h2>

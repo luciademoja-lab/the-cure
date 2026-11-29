@@ -27,7 +27,7 @@ const renderGate = () =>
     </I18nProvider>
   );
 
-describe('SecurityGate — 2FA obbligatoria e primo accesso', () => {
+describe('SecurityGate — 2FA facoltativa e primo accesso', () => {
   const fetchMock = vi.fn();
   const mfa = supabase.auth.mfa as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -41,15 +41,14 @@ describe('SecurityGate — 2FA obbligatoria e primo accesso', () => {
     vi.restoreAllMocks();
   });
 
-  it('senza autenticatore configurato mostra il QR da inquadrare e non il contenuto', async () => {
+  it('senza 2FA attivata entra con la sola password, senza QR né codice', async () => {
     vi.spyOn(supabase.auth.mfa, 'getAuthenticatorAssuranceLevel').mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null } as never);
     const enroll = vi.spyOn(supabase.auth.mfa, 'enroll');
+    fetchMock.mockResolvedValue(json(me(true)));
     renderGate();
-    expect(await screen.findByText('Protect your account')).toBeInTheDocument();
-    expect(screen.getByText('SECRET')).toBeInTheDocument();
-    expect(enroll).toHaveBeenCalledWith(expect.objectContaining({ factorType: 'totp' }));
-    expect(screen.queryByText('contenuto protetto')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await screen.findByText('contenuto protetto')).toBeInTheDocument();
+    expect(enroll).not.toHaveBeenCalled();
+    expect(screen.queryByText('Verification code')).toBeNull();
     void mfa;
   });
 

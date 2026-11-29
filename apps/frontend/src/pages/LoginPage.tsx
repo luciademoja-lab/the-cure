@@ -46,7 +46,7 @@ export function LoginPage() {
 
     try {
       await login(formData);
-      // Subito dentro: la verifica in due passaggi arriva da sola.
+      // Subito dentro: il codice si chiede dopo, solo a chi ha attivato la 2FA.
       navigate('/journal');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Login failed');

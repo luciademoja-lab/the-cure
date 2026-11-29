@@ -57,13 +57,14 @@ const emit = (next: State) => {
 const isAal2 = async () => {
   try {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    return data?.currentLevel === 'aal2';
+    // Accesso completo: codice già inserito, oppure 2FA non attivata.
+    return !!data && (data.currentLevel === 'aal2' || data.nextLevel !== 'aal2');
   } catch {
     return false;
   }
 };
 
-/** Carica le pagine scoperte (dopo la 2FA: prima il server non risponde). */
+/** Carica le pagine scoperte (ad accesso completo: prima il server non risponde). */
 export async function loadDiscovery(): Promise<void> {
   if (!(await isAal2())) return;
   try {
