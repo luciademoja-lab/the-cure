@@ -47,7 +47,8 @@ function PrivacyPageIt() {
       <h2>4. Con chi li condividiamo (responsabili del trattamento)</h2>
       <ul>
         <li><strong>Supabase</strong>: database, autenticazione e archivio file, su server nell’Unione Europea (Parigi).</li>
-        <li><strong>Vercel</strong>: ospita il sito e il server di Elayra (funzioni a Parigi, rete di distribuzione globale).</li>
+        <li><strong>Vercel</strong>: ospita il sito e il server di Elayra (funzioni a Parigi, rete di distribuzione globale) e conta le visite in forma anonima e aggregata, senza cookie (pagine viste, paese, tipo di dispositivo, sito di provenienza).</li>
+        <li><strong>Zapier</strong>: quando ti iscrivi, invia alla titolare una notifica con la tua email e il metodo di accesso scelto.</li>
         <li><strong>Anthropic</strong>: elabora il testo per generare le risposte di Elayra. Può avvenire negli Stati Uniti, con le garanzie previste dal GDPR (clausole contrattuali standard). Secondo i suoi termini commerciali non usa questi contenuti per addestrare i modelli.</li>
         <li><strong>Stripe</strong>: pagamenti e fatturazione.</li>
         <li><strong>Google</strong>: per l’accesso, se scegli di entrare con Google; inoltre, se usi la dettatura vocale in Chrome, l’audio è trascritto dal servizio di riconoscimento vocale del browser.</li>
@@ -126,7 +127,8 @@ function PrivacyPageEn() {
       <h2>4. Who we share it with (processors)</h2>
       <ul>
         <li><strong>Supabase</strong>: database, authentication and file storage, on servers in the European Union (Paris).</li>
-        <li><strong>Vercel</strong>: hosts the website and Elayra’s server (functions in Paris, global delivery network).</li>
+        <li><strong>Vercel</strong>: hosts the website and Elayra’s server (functions in Paris, global delivery network) and counts visits anonymously and in aggregate, without cookies (pages viewed, country, device type, referring site).</li>
+        <li><strong>Zapier</strong>: when you sign up, it sends the owner a notification with your email and the sign-in method you chose.</li>
         <li><strong>Anthropic</strong>: processes text to generate Elayra’s replies. This may happen in the United States, with the safeguards required by the GDPR (standard contractual clauses). Under its commercial terms it does not use this content to train models.</li>
         <li><strong>Stripe</strong>: payments and invoicing.</li>
         <li><strong>Google</strong>: to sign you in, if you choose Google; also, if you use voice dictation in Chrome, the audio is transcribed by the browser’s speech recognition service.</li>
