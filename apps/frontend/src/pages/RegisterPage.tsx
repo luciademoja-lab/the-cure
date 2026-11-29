@@ -33,6 +33,8 @@ export function RegisterPage() {
     const next: Record<string, string> = {};
     if (!email) next.email = t('auth.register.errors.emailRequired');
     else if (!/\S+@\S+\.\S+/.test(email)) next.email = t('auth.register.errors.emailInvalid');
+    // Niente alias con il "+": un indirizzo = un account (evita iscrizioni a raffica sulla stessa casella).
+    else if (email.split('@')[0].includes('+')) next.email = t('auth.register.errors.emailPlus');
     if (!password) next.password = t('auth.register.errors.passwordRequired');
     else if (!PASSWORD_RULES.every((r) => r.test(password))) next.password = t('auth.register.errors.passwordRules');
     if (confirm !== password) next.confirm = t('auth.register.errors.passwordMismatch');
