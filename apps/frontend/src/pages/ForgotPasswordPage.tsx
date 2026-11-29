@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/I18nProvider';
+import { Turnstile, TurnstileHandle, TURNSTILE_SITE_KEY } from '../components/auth/Turnstile';
+import { AuthFlowError } from '../types/auth';
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
@@ -9,6 +11,8 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [captcha, setCaptcha] = useState<string | undefined>();
+  const turnstile = useRef<TurnstileHandle>(null);
 
   const validateEmail = (email: string) => {
     return /\S+@\S+\.\S+/.test(email);
@@ -29,11 +33,17 @@ export function ForgotPasswordPage() {
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setError(t('auth.errors.captcha'));
+      return;
+    }
+
     try {
-      await resetPassword(email);
+      await resetPassword(email, captcha);
       setSuccess(true);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to send reset email');
+      setError(t(`auth.errors.${error instanceof AuthFlowError ? error.code : 'generic'}`));
+      turnstile.current?.reset();
     }
   };
 
@@ -81,6 +91,8 @@ export function ForgotPasswordPage() {
             />
             {error && <span className="error-message">{error}</span>}
           </div>
+
+          <Turnstile ref={turnstile} onToken={setCaptcha} />
 
           <button
             type="submit"

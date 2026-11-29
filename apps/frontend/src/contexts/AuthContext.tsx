@@ -10,6 +10,7 @@ function authCode(error: { code?: string; status?: number; message?: string }): 
   if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'email_not_confirmed';
   if (code === 'user_already_exists' || /already registered|already exists/i.test(msg)) return 'user_already_exists';
   if (code === 'weak_password' || /password should/i.test(msg)) return 'weak_password';
+  if (/captcha/i.test(code + msg)) return 'captcha';
   if (error.status === 429 || /rate limit/i.test(code + msg)) return 'rate_limit';
   if (code === 'invalid_credentials' || /invalid login/i.test(msg)) return 'invalid_credentials';
   return 'generic';
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: credentials.email,
         password: credentials.password,
+        options: credentials.captchaToken ? { captchaToken: credentials.captchaToken } : undefined,
       });
       if (error) throw new AuthFlowError(authCode(error), error.message);
       if (!data.user) throw new AuthFlowError('invalid_credentials');
@@ -116,6 +118,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             ...(data.referralCode ? { referral_code: data.referralCode } : {}),
           },
           emailRedirectTo: `${window.location.origin}/journal`,
+          ...(data.captchaToken ? { captchaToken: data.captchaToken } : {}),
         },
       });
       if (error) throw new AuthFlowError(authCode(error), error.message);
@@ -144,14 +147,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     supabase.auth.signOut().catch((error) => console.error('Errore in uscita:', error));
   };
 
-  const resetPassword = async (email: string): Promise<void> => {
+  const resetPassword = async (email: string, captchaToken?: string): Promise<void> => {
     setIsLoading(true);
     try {
       // Supabase risponde allo stesso modo anche se l'email non esiste: così non si rivela chi è iscritto.
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        ...(captchaToken ? { captchaToken } : {}),
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new AuthFlowError(authCode(error), error.message);
     } finally {
       setIsLoading(false);
     }
@@ -162,11 +166,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (error) throw new Error(error.message);
   };
 
-  const resendConfirmation = async (email: string): Promise<void> => {
+  const resendConfirmation = async (email: string, captchaToken?: string): Promise<void> => {
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
-      options: { emailRedirectTo: `${window.location.origin}/journal` },
+      options: { emailRedirectTo: `${window.location.origin}/journal`, ...(captchaToken ? { captchaToken } : {}) },
     });
     if (error) throw new AuthFlowError(authCode(error), error.message);
   };

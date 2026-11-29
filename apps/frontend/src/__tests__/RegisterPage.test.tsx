@@ -61,7 +61,8 @@ describe('RegisterPage', () => {
     await waitFor(() => expect(register).toHaveBeenCalledWith({ email: 'nuova@example.com', password: 'Password-lunga1', referralCode: 'abc123' }));
     expect(remembered).toEqual(['abc123']);
     expect(await screen.findByRole('status')).toHaveTextContent(/We sent you an email/);
-    expect(screen.getByRole('button', { name: 'Send the email again' })).toBeInTheDocument();
+    // Subito dopo l'invio il pulsante aspetta 60 secondi prima di poter rimandare l'email.
+    expect(screen.getByRole('button', { name: /Send again in 60 s/ })).toBeDisabled();
   });
 
   it('accetta solo password con minuscola, maiuscola, numero e simbolo', async () => {

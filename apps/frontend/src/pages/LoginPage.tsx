@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/I18nProvider';
 import { GoogleButton } from '../components/auth/GoogleButton';
 import { AuthFlowError } from '../types/auth';
+import { Turnstile, TurnstileHandle, TURNSTILE_SITE_KEY } from '../components/auth/Turnstile';
+import { useCooldown } from '../lib/useCooldown';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -19,6 +21,9 @@ export function LoginPage() {
   const [submitError, setSubmitError] = useState('');
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [captcha, setCaptcha] = useState<string | undefined>();
+  const turnstile = useRef<TurnstileHandle>(null);
+  const cooldown = useCooldown();
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -48,15 +53,20 @@ export function LoginPage() {
     if (!validateForm()) {
       return;
     }
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setSubmitError(t('auth.errors.captcha'));
+      return;
+    }
 
     try {
-      await login(formData);
+      await login({ ...formData, captchaToken: captcha });
       // Subito dentro: il codice si chiede dopo, solo a chi ha attivato la 2FA.
       navigate('/journal');
     } catch (error) {
       const code = error instanceof AuthFlowError ? error.code : 'generic';
       setUnconfirmed(code === 'email_not_confirmed');
       setSubmitError(t(`auth.errors.${code}`));
+      turnstile.current?.reset();
     }
   };
 
@@ -106,6 +116,7 @@ export function LoginPage() {
             {errors.password && <span className="error-message">{errors.password}</span>}
           </div>
 
+          <Turnstile ref={turnstile} onToken={setCaptcha} />
           {submitError && (
             <div className="error-message submit-error">{submitError}</div>
           )}
@@ -114,18 +125,21 @@ export function LoginPage() {
               <button
                 type="button"
                 className="auth-button"
-                disabled={resent === 'busy' || resent === 'done'}
+                disabled={resent === 'busy' || cooldown.left > 0 || (!!TURNSTILE_SITE_KEY && !captcha)}
                 onClick={async () => {
                   setResent('busy');
                   try {
-                    await resendConfirmation(formData.email.trim());
+                    await resendConfirmation(formData.email.trim(), captcha);
                     setResent('done');
+                    cooldown.start();
                   } catch {
                     setResent('error');
+                  } finally {
+                    turnstile.current?.reset();
                   }
                 }}
               >
-                {t('auth.register.resend')}
+                {cooldown.left > 0 ? t('auth.register.resendIn', { seconds: String(cooldown.left) }) : t('auth.register.resend')}
               </button>
               {resent === 'done' && <p className="auth-note">{t('auth.register.resent')}</p>}
               {resent === 'error' && <div className="error-message submit-error">{t('auth.errors.rate_limit')}</div>}
