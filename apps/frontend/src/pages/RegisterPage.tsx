@@ -46,10 +46,11 @@ export function RegisterPage() {
     e.preventDefault();
     setSubmitError('');
     if (!validate()) return;
-    if (TURNSTILE_SITE_KEY && !captcha) return setSubmitError(t('auth.errors.captcha'));
+    const captchaToken = TURNSTILE_SITE_KEY ? captcha || (await turnstile.current?.getToken()) : undefined;
+    if (TURNSTILE_SITE_KEY && !captchaToken) return setSubmitError(t('auth.errors.captcha'));
     try {
       if (referralCode) rememberReferral(referralCode);
-      const result = await register({ email: email.trim(), password, referralCode: referralCode || undefined, captchaToken: captcha });
+      const result = await register({ email: email.trim(), password, referralCode: referralCode || undefined, captchaToken });
       if (result.needsEmailConfirmation) {
         setSent(true);
         cooldown.start();

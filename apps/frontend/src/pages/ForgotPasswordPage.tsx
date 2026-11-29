@@ -33,13 +33,14 @@ export function ForgotPasswordPage() {
       return;
     }
 
-    if (TURNSTILE_SITE_KEY && !captcha) {
+    const captchaToken = TURNSTILE_SITE_KEY ? captcha || (await turnstile.current?.getToken()) : undefined;
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
       setError(t('auth.errors.captcha'));
       return;
     }
 
     try {
-      await resetPassword(email, captcha);
+      await resetPassword(email, captchaToken);
       setSuccess(true);
     } catch (error) {
       setError(t(`auth.errors.${error instanceof AuthFlowError ? error.code : 'generic'}`));
