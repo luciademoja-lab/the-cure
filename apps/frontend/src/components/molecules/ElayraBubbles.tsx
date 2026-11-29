@@ -24,6 +24,8 @@ export function splitElayra(content: string): ElayraPart[] {
           consent = true;
           return '';
         })
+        // Segni per il feedback sull'app: non si vedono.
+        .replace(/\[\[\s*(?:ascolto|nota)\s*\]\]/gi, '')
         .replace(/\[\[\s*(?:pagina|page)\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, key: string) => {
           const page = pageByKey(key);
           if (page && !pages.includes(page.key)) pages.push(page.key);

@@ -28,7 +28,19 @@ export type DiscoveryFacts = {
   trainingConsent?: boolean | null;
   /** Quando Elayra l'ha chiesto l'ultima volta in chat. */
   consentAskedAt?: string | null;
+  /** Quando Elayra ha fatto l'ultima domanda sull'esperienza con l'app. */
+  feedbackAskedAt?: string | null;
 };
+
+/** Ogni quanti giorni, al massimo, Elayra fa una domanda sull'esperienza con l'app. */
+export const FEEDBACK_ASK_EVERY_DAYS = 7;
+
+/** Elayra può fare una domanda sull'esperienza: dopo qualche giorno d'uso, non più di una volta a settimana. */
+export function feedbackToAsk(facts: Pick<DiscoveryFacts, 'feedbackAskedAt' | 'activeDays' | 'journalEntries'>, now = Date.now()) {
+  if (facts.activeDays < 2 || facts.journalEntries < 1) return false;
+  if (!facts.feedbackAskedAt) return true;
+  return now - Date.parse(facts.feedbackAskedAt) > FEEDBACK_ASK_EVERY_DAYS * 86_400_000;
+}
 
 /** Dopo quanti giorni, se la persona non ha risposto, Elayra può chiederlo un'altra (ultima) volta. */
 export const CONSENT_ASK_AGAIN_DAYS = 14;
@@ -112,6 +124,12 @@ export function discoveryContext(facts: DiscoveryFacts): string {
     lines.push('Consenso a crescere: l’hai già chiesto da poco. Non chiederlo di nuovo; se la persona ne parla, ricordale che può scegliere dal profilo.');
   }
 
+  lines.push(
+    feedbackToAsk(facts)
+      ? "Domanda sull'esperienza con l'app: puoi farla oggi, una sola, se arriva un momento calmo (vedi ASCOLTARE COME VA CON L'APP)."
+      : "Domanda sull'esperienza con l'app: non farla oggi. Se però la persona ti racconta da sola un problema, un desiderio o un apprezzamento sull'app, raccoglilo con [[nota]]."
+  );
+
   const ready: string[] = [];
   if (!visible.includes('daily-light')) ready.push('daily-light: è la prima da proporre, appena la persona risponde al saluto');
   if (visible.includes('daily-light') && !visible.includes('path')) ready.push('path: quando ha fatto almeno una pratica o salvato una pagina');
@@ -162,7 +180,7 @@ export const pageMark = (k: PageKey) => `[[pagina:${k}]]`;
 export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
-    .replace(/\[\[\s*consenso\s*\]\]/gi, '')
+    .replace(/\[\[\s*(?:consenso|ascolto|nota)\s*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

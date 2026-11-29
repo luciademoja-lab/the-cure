@@ -8,6 +8,9 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { fakeSupabase } from '../test/setup';
 import { supabase } from '../lib/supabase';
 
+// Il conteggio d'uso fa le sue chiamate: qui si controllano solo quelle del cancello.
+vi.mock('../components/auth/UsageTracker', () => ({ UsageTracker: () => null }));
+
 const json = (body: unknown, status = 200) =>
   new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 

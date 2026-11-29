@@ -5,6 +5,7 @@ import { loadDiscovery } from '../../lib/discovery';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { useAuth, pendingReferral, clearReferral } from '../../contexts/AuthContext';
 import { Account, AccountContext } from '../../contexts/AccountContext';
+import { UsageTracker } from './UsageTracker';
 
 type Step =
   | { kind: 'checking' }
@@ -87,6 +88,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
   if (step.kind === 'ready') {
     return (
       <AccountContext.Provider value={{ account, refresh: async () => void (await loadAccount()) }}>
+        <UsageTracker />
         {children}
       </AccountContext.Provider>
     );

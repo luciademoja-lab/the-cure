@@ -9,6 +9,23 @@ import { FORGE_AREAS, FORGE_PROJECT_TYPES, FORGE_STYLES, ForgeDraft, sanitizeDra
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
+export const FEEDBACK_CATEGORIES = ['problema', 'confusione', 'desiderio', 'apprezzamento', 'altro'] as const;
+export type FeedbackNote = { category: (typeof FEEDBACK_CATEGORIES)[number]; area: string | null; summary: string; severity: 1 | 2 | 3 };
+
+export function sanitizeFeedback(raw: unknown): FeedbackNote | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const summary = typeof r.summary === 'string' ? r.summary.trim().slice(0, 1200) : '';
+  if (!summary) return null;
+  const category = (FEEDBACK_CATEGORIES as readonly string[]).includes(r.category as string)
+    ? (r.category as FeedbackNote['category'])
+    : 'altro';
+  const area = typeof r.area === 'string' && r.area.trim() ? r.area.trim().slice(0, 60) : null;
+  const sev = Number(r.severity);
+  const severity = (sev === 2 || sev === 3 ? sev : 1) as FeedbackNote['severity'];
+  return { category, area, summary, severity };
+}
+
 let client: Anthropic | null = null;
 function anthropic(): Anthropic {
   if (!config.anthropicApiKey) {
@@ -264,6 +281,58 @@ export const aiService = {
     const input = (block?.input || {}) as Record<string, unknown>;
     if (input.has_project !== true) return null;
     return sanitizeDraft(input);
+  },
+  /**
+   * Il feedback sull'app che la persona ha dato in chat, riassunto in forma anonima per la bacheca di Lumira.
+   * Riceve gli ultimi scambi; restituisce zero o più note (mai dettagli personali).
+   */
+  async extractFeedback(turns: ChatTurn[]): Promise<FeedbackNote[]> {
+    const transcript = turns
+      .slice(-8)
+      .map((t) => `${t.role === 'user' ? 'PERSONA' : 'ELAYRA'}: ${t.content}`)
+      .join('\n')
+      .slice(-12000);
+    if (!transcript.trim()) return [];
+    const message = await createMetered(tuned({
+      model: config.lightModel,
+      max_tokens: 1200,
+      system:
+        "Sei l'assistente di chi ha creato l'app Elayra (diario con un'intelligenza artificiale, pratiche quotidiane, tarocchi, pagine che si sbloccano, Forgia). " +
+        "Leggi la conversazione e raccogli SOLO ciò che la persona dice dell'app: problemi o errori, punti in cui si è confusa, desideri o idee, apprezzamenti, effetti dell'app su di lei. " +
+        'Ignora tutto il resto. Scrivi ogni nota in italiano, in terza persona neutra ("la persona"), concreta e utile a chi sviluppa l\'app. ' +
+        "Non mettere MAI dettagli personali: niente nomi, luoghi, salute, famiglia, relazioni, soldi, contenuti del diario. Se non c'è feedback sull'app, restituisci una lista vuota.",
+      tools: [
+        {
+          name: 'registra_feedback',
+          description: 'Registra le note di feedback sull\'app.',
+          input_schema: {
+            type: 'object',
+            properties: {
+              notes: {
+                type: 'array',
+                maxItems: 3,
+                items: {
+                  type: 'object',
+                  properties: {
+                    category: { type: 'string', enum: [...FEEDBACK_CATEGORIES] },
+                    area: { type: 'string', description: "La parte dell'app, in 1-3 parole (es. Diario, Accesso, Tarocchi, Chat, Menu)" },
+                    summary: { type: 'string', description: 'Una o due frasi, senza dettagli personali' },
+                    severity: { type: 'integer', minimum: 1, maximum: 3, description: '3 = blocca la persona, 2 = fastidio, 1 = idea o dettaglio' },
+                  },
+                  required: ['category', 'summary'],
+                },
+              },
+            },
+            required: ['notes'],
+          },
+        },
+      ],
+      tool_choice: { type: 'tool', name: 'registra_feedback' },
+      messages: [{ role: 'user', content: transcript }],
+    }));
+    const block = message.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+    const notes = ((block?.input || {}) as { notes?: unknown }).notes;
+    return Array.isArray(notes) ? notes.map(sanitizeFeedback).filter((n): n is FeedbackNote => n !== null).slice(0, 3) : [];
   },
   /**
    * Elayra dentro una stanza della Forgia: aiuta due persone a organizzare il progetto comune.

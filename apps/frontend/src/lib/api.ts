@@ -82,6 +82,10 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+export async function apiPatch(path: string, body: unknown): Promise<void> {
+  await request(path, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
 export async function apiDelete(path: string): Promise<void> {
   await request(path, { method: 'DELETE' });
 }
