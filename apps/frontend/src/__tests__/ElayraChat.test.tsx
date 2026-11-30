@@ -323,3 +323,45 @@ describe('voce e piani', () => {
 
 
 });
+
+import { FairyLayer } from '../components/fairy/FairyLayer';
+
+describe('la lucciola c’è in tutte le pagine', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setFairyGate({ uid: null, account: null });
+  });
+
+  it('anche sulla home, per chi è entrato, si può svegliarla', async () => {
+    fakeSupabase.signInAs();
+    setFairyGate({ uid: null, account: null });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/me' ? json({ nickname: 'Lucia', onboarded: true, plan: 'h24' }) : json({ messages: [] }))));
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <I18nProvider>
+          <AuthProvider>
+            <FairyLayer />
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('button', { name: 'Wake Elayra' })).toBeInTheDocument();
+  });
+
+  it('non c’è nelle pagine di accesso', async () => {
+    fakeSupabase.signInAs();
+    setFairyGate({ uid: null, account: null });
+    vi.stubGlobal('fetch', vi.fn(async () => json({ nickname: 'Lucia', onboarded: true })));
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <I18nProvider>
+          <AuthProvider>
+            <FairyLayer />
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Wake Elayra' })).toBeNull();
+  });
+});

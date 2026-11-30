@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { AccountContext } from '../../contexts/AccountContext';
 import { useTranslation } from '../../i18n/I18nProvider';
-import { useFairyGate } from '../../lib/fairyGate';
+import { setFairyGate, useFairyGate } from '../../lib/fairyGate';
+import { apiGet } from '../../lib/api';
+import type { Account } from '../../contexts/AccountContext';
 import { pageByKey } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
@@ -11,7 +13,7 @@ import { TextArea } from '../atoms/TextArea';
 import { DictationButton } from '../atoms/DictationButton';
 import { UpgradeVoiceButton } from '../atoms/UpgradeVoiceButton';
 import { appendDictated } from '../../hooks/useDictation';
-import { FairyArt } from './FairyArt';
+import { Firefly } from './Firefly';
 import { FountainScene, fountainLayout } from './FountainScene';
 import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
@@ -20,8 +22,8 @@ import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
 export const FAIRY_HOME = '/journal';
-/** Pagine dove la fata non c'è: la vetrina e l'accesso. */
-const NO_FAIRY = ['/', '/login', '/register', '/forgot-password', '/reset-password'];
+/** Pagine dove la lucciola non c'è: solo quelle per entrare. */
+const NO_FAIRY = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 const WAKE_DELAY_MS = 2000;
 const STRETCH_MS = 1400;
@@ -58,6 +60,22 @@ export function FairyLayer() {
   const { isAuthenticated, user } = useAuth();
   const gate = useFairyGate();
   const { pathname } = useLocation();
+  // Sulle pagine aperte a tutti (la home) il controllo d'accesso non passa: qui si chiede l'account
+  // direttamente. Se la persona deve ancora inserire il codice o finire il primo accesso, la lucciola aspetta.
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || gate.uid === user.id) return;
+    let alive = true;
+    apiGet<Account>('/api/me')
+      .then((me) => {
+        if (alive && me.onboarded) {
+          setFairyGate({ uid: user.id, account: me, refresh: async () => setFairyGate({ account: await apiGet<Account>('/api/me') }) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isAuthenticated, user?.id, gate.uid]);
   const enabled = isAuthenticated && !!user?.id && gate.uid === user.id && !NO_FAIRY.includes(pathname);
   if (!enabled) return null;
   return (
@@ -220,25 +238,25 @@ export function FairyStage() {
   let x: number;
   let y: number;
   if (home) {
-    size = mobile ? Math.min(170, f.width * 0.5) : Math.min(260, f.width * 0.48);
+    size = mobile ? 76 : 96;
     x = f.bowlX - size / 2;
-    y = phase === 'asleep' ? f.bowlY - size * 0.66 : f.bowlY - size * (mobile ? 1.02 : 1.08);
+    y = phase === 'asleep' ? f.bowlY - size * 0.8 : f.bowlY - size * (mobile ? 2 : 2.3);
   } else if (phase === 'asleep') {
-    size = mobile ? 74 : 96;
-    x = vp.w - size - (mobile ? 6 : 16);
-    y = vp.h - size * 0.92 - (mobile ? 4 : 10);
+    size = mobile ? 56 : 72;
+    x = vp.w - size - (mobile ? 10 : 18);
+    y = vp.h - size - (mobile ? 10 : 18);
   } else {
-    size = mobile ? 128 : 230;
-    x = mobile ? vp.w / 2 - size / 2 : Math.max(16, vp.w * 0.14);
-    y = mobile ? vp.nav + 6 : vp.h / 2 - size * 0.72;
+    size = mobile ? 84 : 110;
+    x = mobile ? vp.w / 2 - size / 2 : Math.max(16, vp.w * 0.16);
+    y = mobile ? vp.nav + 6 : vp.h / 2 - size * 0.9;
   }
   const fairyStyle: CSSProperties = { transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, width: size };
 
   // La nuvoletta: accanto alla fata su schermi larghi, sopra il box di testo sui telefoni.
   const bubbleStyle: CSSProperties = {};
-  const roomRight = vp.w - (x + size * 0.92) - 24;
+  const roomRight = vp.w - (x + size * 0.9) - 24;
   if (!mobile && roomRight >= 300) {
-    bubbleStyle.left = x + size * 0.92;
+    bubbleStyle.left = x + size * 0.9;
     bubbleStyle.top = Math.max(vp.nav + 14, y - 6);
     bubbleStyle.maxWidth = Math.min(480, roomRight);
   } else {
@@ -281,7 +299,7 @@ export function FairyStage() {
   const showBubble = (phase === 'awake' || phase === 'waking') && !!bubble && !scrollOpen;
   const waiting = chat.thinking || (bubble && fullLength === 0 && chat.streaming);
   const lightX = x + size / 2;
-  const lightY = y + size * 0.45;
+  const lightY = y + size / 2;
 
   return (
     <>
@@ -304,8 +322,7 @@ export function FairyStage() {
         aria-label={phase === 'asleep' ? t('fairy.wake') : 'Elayra'}
         tabIndex={phase === 'asleep' ? 0 : -1}
       >
-        <FairyArt pose={pose} talking={phase === 'awake' && !doneTyping && !chat.thinking} sparkle={home ? 1.2 : 1} />
-        {phase === 'asleep' && <span className="fairy-zzz" aria-hidden="true">z<span>z</span><span>z</span></span>}
+        <Firefly pose={pose} />
       </button>
 
       {showBubble && (
