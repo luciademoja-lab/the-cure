@@ -26,6 +26,7 @@ import { TermsPage } from './pages/legal/TermsPage';
 import { CookiePage } from './pages/legal/CookiePage';
 import { DisclaimerPage } from './pages/legal/DisclaimerPage';
 import { Footer } from './components/organisms/Footer';
+import { FairyLayer } from './components/fairy/FairyLayer';
 
 function App() {
   return (
@@ -101,6 +102,7 @@ function App() {
             </ProtectedRoute>
           } />
         </Routes>
+        <FairyLayer />
         <Footer />
       </BrowserRouter>
     </AuthProvider>

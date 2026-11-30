@@ -127,8 +127,13 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
       const n = rows.filter((m) => m.role === 'user').length;
       return json([], { headers: { 'content-range': `0-0/${n}` } });
     }
+    const lt = (url.searchParams.get('created_at') || '').match(/^lt\.(.*)$/)?.[1];
+    if (lt) rows = rows.filter((m) => m.created_at < lt);
+    const total = rows.length;
     if ((url.searchParams.get('order') || '').endsWith('.desc')) rows.reverse();
-    return json(rows);
+    const limit = Number(url.searchParams.get('limit')) || 0;
+    if (limit) rows = rows.slice(0, limit);
+    return json(rows, { headers: { 'content-range': `0-${Math.max(0, rows.length - 1)}/${total}` } });
   }
   if (url.pathname === '/rest/v1/journal_entries') {
     if (method === 'POST') {
@@ -374,6 +379,38 @@ describe('chat', () => {
     const res = await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
     expect(res.text).toContain('event: error');
     expect(messages.filter((m) => m.role === 'assistant')).toHaveLength(0);
+  });
+
+  it('la pergamena dà tutte le conversazioni, 20 alla volta, senza i segni nascosti', async () => {
+    const base = Date.parse('2026-11-01T10:00:00Z');
+    messages = Array.from({ length: 45 }, (_, i) => ({
+      id: `m${i}`,
+      role: i % 2 ? 'assistant' : 'user',
+      content: i % 2 ? `[[umore:felice]]\nrisposta ${i}\n[[saluto]]` : `messaggio ${i}`,
+      journaled: true,
+      created_at: new Date(base + i * 60_000).toISOString(),
+    }));
+    const first = await request(app).get('/api/chat/archive').set(authed);
+    expect(first.status).toBe(200);
+    expect(first.body.messages).toHaveLength(20);
+    expect(first.body.hasMore).toBe(true);
+    expect(first.body.messages[19].id).toBe('m44');
+    expect(first.body.messages[18].content).toBe('risposta 43');
+    const older = await request(app).get(`/api/chat/archive?before=${encodeURIComponent(first.body.messages[0].created_at)}`).set(authed);
+    expect(older.body.messages[19].id).toBe('m24');
+    const oldest = await request(app).get(`/api/chat/archive?before=${encodeURIComponent(older.body.messages[0].created_at)}`).set(authed);
+    expect(oldest.body.messages).toHaveLength(5);
+    expect(oldest.body.hasMore).toBe(false);
+  });
+
+  it('il saluto della fata si salva solo al primissimo incontro', async () => {
+    messages = [];
+    const first = await request(app).post('/api/chat/greet').set(authed).send({ content: 'Ciao! Io sono Elayra! Come posso chiamarti?' });
+    expect(first.body.saved).toBe(true);
+    expect(messages[0]).toMatchObject({ role: 'assistant' });
+    const again = await request(app).post('/api/chat/greet').set(authed).send({ content: 'Ciao!' });
+    expect(again.body.saved).toBe(false);
+    expect(messages).toHaveLength(1);
   });
 
   it('restituisce la cronologia in ordine di tempo', async () => {
@@ -818,6 +855,13 @@ describe('consenso a crescere', () => {
     const res = await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
     expect(res.status).toBe(200);
     expect(profilePatches.some((p) => p.body.training_consent_asked_at)).toBe(true);
+  });
+
+  it('quando la persona dice come vuole essere chiamata, il nome si salva', async () => {
+    streamReply = '[[umore:felice]]\nPiacere, Lu.\n[[nome:Lu]]';
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'chiamami Lu' });
+    expect(res.status).toBe(200);
+    expect(profilePatches.some((p) => p.body.nickname === 'Lu')).toBe(true);
   });
 });
 

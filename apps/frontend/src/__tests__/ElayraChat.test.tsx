@@ -2,20 +2,31 @@ import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { EntryEditor } from '../components/organisms/EntryEditor';
+import { FairyStage } from '../components/fairy/FairyLayer';
+import { setFairyGate } from '../lib/fairyGate';
+import { Account } from '../contexts/AccountContext';
+import { fairySignals } from '../components/fairy/fairySignals';
 import { fakeSupabase } from '../test/setup';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { MemoryRouter } from 'react-router-dom';
 import { ElayraBubbles, splitElayra } from '../components/molecules/ElayraBubbles';
 
-const renderChat = (onFinish: () => Promise<unknown> = vi.fn()) =>
+const PERSON = { nickname: 'Lucia', plan: 'h24' } as unknown as Account;
+
+/** La fata su una pagina qualsiasi: si sveglia toccandola. */
+const renderChat = async () => {
+  setFairyGate({ uid: 'u', account: PERSON });
+  const user = userEvent.setup();
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/daily-light']}>
       <I18nProvider>
-        <EntryEditor onFinish={onFinish} />
+        <FairyStage />
       </I18nProvider>
     </MemoryRouter>
   );
+  await user.click(screen.getByRole('button', { name: 'Wake Elayra' }));
+  return user;
+};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -35,95 +46,158 @@ function sse(events: Array<[string, unknown]>) {
   return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
 
-describe('Chat con Elayra', () => {
+type Route = (url: string, init?: RequestInit) => Response | Promise<Response> | undefined;
+
+describe('Elayra fata: la conversazione', () => {
   const fetchMock = vi.fn();
+  let routes: Route = () => undefined;
 
   beforeEach(() => {
     fakeSupabase.signInAs();
     fetchMock.mockReset();
+    // Niente animazione: la nuvoletta mostra subito tutto il testo.
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (await routes(url, init)) ?? json({}));
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('mostra un saluto quando non c’è ancora una storia', async () => {
-    fetchMock.mockResolvedValueOnce(json({ messages: [] }));
-    renderChat();
-    expect(await screen.findByText("I'm here. How are you, right now?")).toBeInTheDocument();
+  it('al primissimo incontro chiede come chiamarti e lo ricorda nella conversazione', async () => {
+    routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [], hasMore: false }) : undefined);
+    await renderChat();
+    expect(await screen.findByText("Hi! I'm Elayra! What should I call you?")).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === '/api/chat/greet')).toBe(true));
   });
 
-  it('riprende la conversazione salvata', async () => {
-    fetchMock.mockResolvedValueOnce(
-      json({ messages: [{ id: '1', role: 'user', content: 'ieri ero giù' }, { id: '2', role: 'assistant', content: 'Raccontami.' }] })
-    );
-    renderChat();
-    expect(await screen.findByText('ieri ero giù')).toBeInTheDocument();
-    expect(screen.getByText('Raccontami.')).toBeInTheDocument();
+  it('a chi torna dice il nome', async () => {
+    routes = (url) =>
+      url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{ id: '1', role: 'user', content: 'x' }], hasMore: true }) : undefined;
+    await renderChat();
+    expect(await screen.findByText("Here I am, Lucia. I'm listening.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/chat/greet')).toBe(false);
+  });
+
+  it('riprende da dove si era rimaste oggi', async () => {
+    routes = (url) =>
+      url.includes('/history')
+        ? json({ messages: [{ id: '1', role: 'user', content: 'ieri ero giù' }, { id: '2', role: 'assistant', content: '[[umore:compassionevole]]\nRaccontami.' }] })
+        : undefined;
+    await renderChat();
+    expect(await screen.findByText('Raccontami.')).toBeInTheDocument();
+    expect(screen.getByText('ieri ero giù')).toBeInTheDocument();
+    expect(screen.queryByText(/umore/)).toBeNull();
   });
 
   it('invia il messaggio e mostra la risposta di Elayra arrivata in streaming', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(json({ messages: [] }));
-    renderChat();
-    await screen.findByText("I'm here. How are you, right now?");
-
-    fetchMock.mockResolvedValueOnce(
-      sse([['user', { id: 'u1' }], ['delta', { text: 'Sono ' }], ['delta', { text: 'qui.' }], ['done', { id: 'a1', content: 'Sono qui.' }]])
-    );
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/chat') return sse([['user', { id: 'u1' }], ['delta', { text: '[[umore:felice]]\nSono ' }], ['delta', { text: 'qui.' }], ['done', { id: 'a1', content: 'Sono qui.' }]]);
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
     await user.type(screen.getByLabelText('Write to Elayra'), 'mi sento sola{Enter}');
-
     expect(await screen.findByText('Sono qui.')).toBeInTheDocument();
     expect(screen.getByText('mi sento sola')).toBeInTheDocument();
-    const [url, init] = fetchMock.mock.calls[1];
-    expect(url).toBe('/api/chat');
-    expect(JSON.parse(init.body)).toEqual({ content: 'mi sento sola' });
-    expect(init.headers.Authorization).toBe('Bearer test-token');
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
+    expect(JSON.parse(call[1].body)).toEqual({ content: 'mi sento sola' });
+    expect(call[1].headers.Authorization).toBe('Bearer test-token');
     expect(screen.getByLabelText('Write to Elayra')).toHaveValue('');
   });
 
   it('mostra l’errore del server invece di una risposta finta', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(json({ messages: [] }));
-    renderChat();
-    await screen.findByText("I'm here. How are you, right now?");
-
-    fetchMock.mockResolvedValueOnce(json({ error: 'Per oggi ci siamo dette tanto. Torniamo a parlarci domani.' }, 429));
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/chat') return json({ error: 'Per oggi ci siamo dette tanto. Torniamo a parlarci domani.' }, 429);
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
     await user.type(screen.getByLabelText('Write to Elayra'), 'ciao');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('Per oggi ci siamo dette tanto. Torniamo a parlarci domani.')).toBeInTheDocument();
   });
 
-  it('se la connessione cade a metà risposta, recupera la risposta già salvata invece di mostrare l’errore', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(json({ messages: [] }));
-    renderChat();
-    await screen.findByText("I'm here. How are you, right now?");
-
-    const enc = new TextEncoder();
-    const broken = new ReadableStream({
-      start(controller) {
-        controller.enqueue(enc.encode('event: user\ndata: {"id":"u1"}\n\nevent: delta\ndata: {"text":"Ti ascolto, dopo così"}\n\n'));
-        controller.error(new TypeError('network error'));
-      },
-    });
-    fetchMock.mockResolvedValueOnce(new Response(broken, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
-    fetchMock.mockResolvedValueOnce(
-      json({ messages: [{ id: 'u1', role: 'user', content: 'sto tornando da mia mamma' }, { id: 'a1', role: 'assistant', content: 'Ti ascolto, dopo così tanto tempo.' }] })
-    );
+  it('se la connessione cade a metà risposta, recupera la risposta già salvata', async () => {
+    let historyCalls = 0;
+    routes = (url) => {
+      if (url.includes('/history')) {
+        historyCalls += 1;
+        return historyCalls === 1
+          ? json({ messages: [] })
+          : json({ messages: [{ id: 'u1', role: 'user', content: 'sto tornando da mia mamma' }, { id: 'a1', role: 'assistant', content: 'Ti ascolto, dopo così tanto tempo.' }] });
+      }
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/chat') {
+        const enc = new TextEncoder();
+        const broken = new ReadableStream({
+          start(controller) {
+            controller.enqueue(enc.encode('event: user\ndata: {"id":"u1"}\n\nevent: delta\ndata: {"text":"Ti ascolto, dopo così"}\n\n'));
+            controller.error(new TypeError('network error'));
+          },
+        });
+        return new Response(broken, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
     await user.type(screen.getByLabelText('Write to Elayra'), 'sto tornando da mia mamma{Enter}');
-
     expect(await screen.findByText('Ti ascolto, dopo così tanto tempo.', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(/network error/i)).toBeNull();
-    expect(screen.queryByText(/interrupted/i)).toBeNull();
   });
 
-  it('non c’è più “Finish and save”: a mezzanotte la conversazione diventa una pagina del Diario', async () => {
-    fetchMock.mockResolvedValueOnce(json({ messages: [{ id: '1', role: 'user', content: 'oggi bene' }] }));
-    renderChat();
-    await screen.findByText('oggi bene');
-    expect(screen.queryByRole('button', { name: 'Finish and save' })).not.toBeInTheDocument();
-    expect(screen.getByText(/At midnight this conversation becomes a page of your Diary/)).toBeInTheDocument();
+  it('la pergamena mostra tutte le conversazioni, 20 alla volta', async () => {
+    const line = (i: number) => ({ id: `m${i}`, role: i % 2 ? 'assistant' : 'user', content: `frase ${i}`, created_at: new Date(Date.UTC(2026, 10, 1, 10, i)).toISOString() });
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive?limit=1')) return json({ messages: [{}], hasMore: true });
+      if (url.includes('/archive') && url.includes('before=')) return json({ messages: [line(0), line(1)], hasMore: false });
+      if (url.includes('/archive')) return json({ messages: Array.from({ length: 20 }, (_, i) => line(i + 2)), hasMore: true });
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
+    await user.click(screen.getByRole('button', { name: 'Open the scroll of your conversations' }));
+    expect(await screen.findByText('frase 21')).toBeInTheDocument();
+    expect(screen.queryByText('frase 0')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Load older messages' }));
+    expect(await screen.findByText('frase 0')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load older messages' })).toBeNull();
+  });
+
+  it('quando ci si saluta, la fata saluta con la mano e torna a dormire', async () => {
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/chat') return sse([['delta', { text: 'Buonanotte, a domani.\n[[saluto]]' }], ['done', { id: 'a1', content: 'x' }]]);
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
+    await user.type(screen.getByLabelText('Write to Elayra'), 'buonanotte{Enter}');
+    expect(await screen.findByText('Buonanotte, a domani.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Wake Elayra' })).toBeInTheDocument(), { timeout: 7000 });
+    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
+  }, 10000);
+
+  it('al posto della voce di Elayra c’è l’invito a H24', async () => {
+    routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{}] }) : undefined);
+    await renderChat();
+    expect(await screen.findByRole('button', { name: /Upgrade to H24 to hear my voice/ })).toBeInTheDocument();
+  });
+});
+
+describe('segnali per la fata', () => {
+  it('legge l’umore e il saluto, e nella nuvoletta non si vedono', () => {
+    const reply = '[[umore:curiosa]]\nE poi?\n[[saluto]]\n[[nome:Lu]]';
+    expect(fairySignals(reply)).toEqual({ mood: 'curious', goodbye: true });
+    expect(fairySignals('ciao')).toEqual({ mood: null, goodbye: false });
+    expect(splitElayra(reply)).toEqual([{ text: 'E poi?', pages: [] }]);
   });
 });
 
@@ -245,13 +319,5 @@ describe('voce e piani', () => {
     expect(canDictate('h24')).toBe(true);
   });
 
-  it('al posto della voce di Elayra c’è l’invito a H24', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({ messages: [] }));
-    vi.stubGlobal('fetch', fetchMock);
-    fakeSupabase.signInAs();
-    renderChat();
-    expect(await screen.findByRole('button', { name: /Upgrade to H24 to hear my voice/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Talk with Elayra/ })).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
-  });
+
 });

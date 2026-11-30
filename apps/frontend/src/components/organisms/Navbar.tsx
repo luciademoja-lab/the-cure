@@ -65,7 +65,6 @@ export function Navbar() {
   const publicLinks: { path: string; label: string }[] = [];
 
   const authenticatedLinks = [
-    { path: '/journal', label: t('nav.journal') },
     { path: '/daily-light', label: t('nav.dailyLight') },
     { path: '/gaming', label: t('nav.path') },
     { path: '/synchronicities', label: t('nav.synchronicities') },
@@ -89,7 +88,7 @@ export function Navbar() {
     <nav className="navbar" role="navigation" aria-label={t('nav.home')}>
       <div className="navbar-container">
         <div className="navbar-brand">
-          <a href="/" className="brand-link">
+          <a href={isAuthenticated ? '/journal' : '/'} className="brand-link">
             <SacredSymbol kind="all" size={26} className="brand-symbol" />
             <span className="brand-name">{t('nav.home')}</span>
           </a>
