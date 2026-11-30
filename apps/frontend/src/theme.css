@@ -3516,3 +3516,15 @@ html.is-home body {
 .cta-button.admin-btn-danger { background: #8f2f2a; color: #fff; border-color: #8f2f2a; justify-self: start; }
 .cta-button.admin-btn-danger:hover:not(:disabled) { background: #a93a34; }
 .admin-done { color: #8fd18f; font-size: 0.9rem; margin: 0.5rem 0 0; }
+
+/* Forgia: più progetti */
+.forge-projects-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.forge-project { margin-bottom: 1rem; }
+.forge-project.is-declined { opacity: 0.75; }
+.forge-skills { margin: 0.2rem 0; font-size: 0.9rem; color: var(--text-body); }
+.forge-skills strong { color: var(--gold-light); font-weight: 600; margin-right: 0.3rem; }
+.forge-project-matches { margin: 1.1rem 0 0.4rem; font-size: 0.95rem; color: var(--text-muted); border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.forge-project .forge-matches { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.forge-project .forge-match { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.9rem; }
+.forge-new { text-align: center; }
+.forge-new textarea { width: 100%; margin: 0.5rem 0; }

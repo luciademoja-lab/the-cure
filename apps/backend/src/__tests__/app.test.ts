@@ -161,16 +161,17 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     }
     return json(reflections);
   }
-  if (url.pathname === '/rest/v1/forge_profiles') {
+  if (url.pathname === '/rest/v1/forge_projects') {
+    const only = (url.searchParams.get('id') || '').replace('eq.', '');
     if (method === 'POST') {
-      forgeProfiles = [JSON.parse(init.body)];
+      forgeProfiles.push({ id: uuid(), created_at: new Date().toISOString(), skills_offered: [], skills_needed: [], ...JSON.parse(init.body) });
       return json([], { status: 201 });
     }
     if (method === 'PATCH') {
-      forgeProfiles = forgeProfiles.map((p) => ({ ...p, ...JSON.parse(init.body) }));
+      forgeProfiles = forgeProfiles.map((p) => (!only || p.id === only ? { ...p, ...JSON.parse(init.body) } : p));
       return json(null, { status: 204 });
     }
-    return json(forgeProfiles);
+    return json(forgeProfiles.filter((p) => !only || p.id === only));
   }
   // Chiamate con la chiave segreta del server
   if (init.headers?.apikey === 'sb_secret_test') {
@@ -491,33 +492,52 @@ describe('forgia', () => {
     expect(messages[messages.length - 1].content).toContain('Forgia');
   });
 
-  it('non propone niente se non c’è un progetto, o se un profilo esiste già', async () => {
+  it('non propone niente se non c’è un progetto, o se c’è già un invito in attesa', async () => {
     seedUserMessages(11);
     const none = await request(app).post('/api/chat').set(authed).send({ content: 'oggi sono stanca' });
     expect(none.text).not.toContain('event: elayra');
     expect(forgeProfiles).toHaveLength(0);
 
     forgeAnswer = project;
-    forgeProfiles = [{ status: 'declined' }];
+    forgeProfiles = [{ id: 'p0', status: 'draft', topic: 'altro' }];
     messages = [];
     seedUserMessages(11);
     const again = await request(app).post('/api/chat').set(authed).send({ content: 'sto creando un gioco' });
     expect(again.text).not.toContain('event: elayra');
   });
 
-  it('cerca incontri solo dopo il sì, con le correzioni della persona', async () => {
-    forgeProfiles = [{ ...sanitizeDraft(project), status: 'draft' }];
-    const res = await request(app).post('/api/forge/profile').set(authed).send({ action: 'accept', summary: 'Versione mia.' });
+  it('chi ha già un progetto attivo può riceverne un secondo, diverso dal primo', async () => {
+    forgeAnswer = { ...project, topic: 'Un podcast sui funghi', skills_needed: ['musica e audio', 'boh'] };
+    forgeProfiles = [{ id: 'p0', status: 'active', topic: 'Un gioco da tavolo', created_at: '2026-01-01' }];
+    seedUserMessages(11);
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'e poi vorrei fare un podcast' });
+    expect(res.text).toContain('event: elayra');
+    expect(forgeProfiles).toHaveLength(2);
+    expect(forgeProfiles[1]).toMatchObject({ status: 'draft', topic: 'Un podcast sui funghi', skills_needed: ['musica e audio'] });
+    const sys = JSON.stringify(createCalls[createCalls.length - 1].system);
+    expect(sys).toContain('Un gioco da tavolo');
+  });
+
+  it('cerca incontri solo dopo il sì, per quel progetto, con le correzioni della persona', async () => {
+    forgeProfiles = [{ id: '11111111-1111-4111-8111-111111111111', ...sanitizeDraft(project), status: 'draft' }];
+    const res = await request(app)
+      .patch('/api/forge/projects/11111111-1111-4111-8111-111111111111')
+      .set(authed)
+      .send({ action: 'accept', summary: 'Versione mia.', skillsOffered: ['cucina'] });
     expect(res.status).toBe(200);
-    expect(res.body.profile).toMatchObject({ status: 'active', summary: 'Versione mia.' });
+    expect(res.body.projects[0]).toMatchObject({ status: 'active', summary: 'Versione mia.', skills_offered: ['cucina'] });
     expect(rpcCalls).toContain('forge_find_matches');
   });
 
-  it('il no viene registrato e non cerca incontri', async () => {
-    forgeProfiles = [{ ...sanitizeDraft(project), status: 'draft' }];
-    const res = await request(app).post('/api/forge/profile').set(authed).send({ action: 'decline' });
-    expect(res.body.profile.status).toBe('declined');
+  it('il no viene registrato e non cerca incontri; archiviare lo toglie dalla lista', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    forgeProfiles = [{ id, ...sanitizeDraft(project), status: 'draft' }];
+    const res = await request(app).patch(`/api/forge/projects/${id}`).set(authed).send({ action: 'decline' });
+    expect(res.body.projects[0].status).toBe('declined');
     expect(rpcCalls).not.toContain('forge_find_matches');
+    const gone = await request(app).patch(`/api/forge/projects/${id}`).set(authed).send({ action: 'archive' });
+    expect(gone.body.projects).toHaveLength(0);
+    expect((await request(app).patch('/api/forge/projects/xyz').set(authed).send({ action: 'archive' })).status).toBe(400);
   });
 
   it('valida gli identificativi delle stanze', async () => {

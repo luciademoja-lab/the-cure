@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { areaLabel } from '../lib/forgeLabels';
+import { areaLabel, skillLabel } from '../lib/forgeLabels';
 import { useTranslation } from '../i18n/I18nProvider';
-import { apiGet, apiPost } from '../lib/api';
+import { apiGet, apiPatch, apiPost } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { PlanId, planOf, useAccount } from '../contexts/AccountContext';
 import { LiriaPopup } from '../components/organisms/LiriaPopup';
 
-type ForgeProfile = {
+type ForgeProject = {
+  id: string;
   topic: string;
   summary: string;
   areas: string[];
   project_type: string;
   style: string;
+  skills_offered: string[];
+  skills_needed: string[];
   status: 'draft' | 'active' | 'declined';
 };
 
 type ForgeMatch = {
   id: string;
   topic: string;
+  reason: string | null;
+  my_project_id: string | null;
+  my_project_topic: string | null;
+  other_topic: string | null;
   my_status: 'pending' | 'accepted' | 'declined';
   their_status: 'pending' | 'accepted' | 'declined';
   is_open: boolean;
@@ -25,7 +32,7 @@ type ForgeMatch = {
   other_summary: string | null;
 };
 
-type ForgeState = { profile: ForgeProfile | null; matches: ForgeMatch[]; areas: string[] };
+type ForgeState = { projects: ForgeProject[]; matches: ForgeMatch[]; areas: string[]; skills: string[]; maxProjects: number };
 type RoomMessage = { id: string; from: 'me' | 'them' | 'elayra'; content: string };
 
 /**
@@ -33,39 +40,30 @@ type RoomMessage = { id: string; from: 'me' | 'them' | 'elayra'; content: string
  * e solo dopo il suo sì si cercano incontri. La stanza privata si apre quando accettano entrambi.
  */
 export function TheForge() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const [state, setState] = useState<ForgeState | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [topic, setTopic] = useState('');
-  const [summary, setSummary] = useState('');
-  const [areas, setAreas] = useState<string[]>([]);
   const [roomId, setRoomId] = useState<string | null>(null);
-  const [searchNote, setSearchNote] = useState('');
-  const [searching, setSearching] = useState(false);
-
-  const apply = useCallback((next: ForgeState) => {
-    setState(next);
-    if (next.profile) {
-      setTopic(next.profile.topic);
-      setSummary(next.profile.summary);
-      setAreas(next.profile.areas);
-    }
-  }, []);
+  const [searchNote, setSearchNote] = useState<{ project: string; text: string } | null>(null);
+  const [hint, setHint] = useState('');
+  const [askOpen, setAskOpen] = useState(false);
 
   const run = useCallback(
     async (action: () => Promise<ForgeState>) => {
       setBusy(true);
       setError('');
       try {
-        apply(await action());
+        setState(await action());
+        return true;
       } catch (e) {
         setError(e instanceof Error ? e.message : t('chat.error.generic'));
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [apply, t]
+    [t]
   );
 
   useEffect(() => {
@@ -73,29 +71,40 @@ export function TheForge() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleArea = (area: string) =>
-    setAreas((prev) => (prev.includes(area) ? prev.filter((a) => a !== area) : prev.length < 4 ? [...prev, area] : prev));
-
-  const search = async () => {
-    setSearching(true);
-    setSearchNote('');
+  const search = async (projectId: string) => {
+    setSearchNote(null);
     let found = 0;
     await run(async () => {
-      const next = await apiPost<ForgeState & { found?: number }>('/api/forge/matches/search');
+      const next = await apiPost<ForgeState & { found?: number }>('/api/forge/matches/search', { projectId });
       found = next.found || 0;
       return next;
     });
-    setSearching(false);
-    setSearchNote(found > 0 ? t('forge.search.found', { count: found }) : t('forge.search.none'));
+    setSearchNote({ project: projectId, text: found > 0 ? t('forge.search.found', { count: found }) : t('forge.search.none') });
+  };
+
+  const act = (id: string, body: Record<string, unknown>) =>
+    run(async () => {
+      await apiPatch(`/api/forge/projects/${id}`, body);
+      return apiGet<ForgeState>('/api/forge');
+    });
+
+  const askDraft = async () => {
+    const ok = await run(() => apiPost<ForgeState>('/api/forge/draft', hint.trim() ? { hint } : {}));
+    if (ok) {
+      setHint('');
+      setAskOpen(false);
+    }
   };
 
   const respond = (id: string, accept: boolean) =>
     run(() => apiPost<ForgeState>(`/api/forge/matches/${id}/respond`, { accept }));
 
-  const profile = state?.profile || null;
   const { account } = useAccount();
   const hasForge = Boolean(planOf(account)?.forgeRooms);
   const room = state?.matches.find((m) => m.id === roomId && m.is_open) || null;
+  const projects = state?.projects || [];
+  const live = projects.filter((p) => p.status !== 'declined').length;
+  const canAdd = state ? live < state.maxProjects : false;
 
   if (room) {
     return (
@@ -126,146 +135,321 @@ export function TheForge() {
         </p>
       )}
 
-      {state && (!profile || profile.status === 'declined') && (
-        <section className="card forge-card">
-          <p>{profile ? t('forge.declined') : t('forge.none')}</p>
-          <button
-            type="button"
-            className="cta-button primary"
-            disabled={busy}
-            onClick={() => run(() => apiPost<ForgeState>('/api/forge/draft'))}
-          >
-            {busy ? t('forge.preparing') : t('forge.askDraft')}
-          </button>
-        </section>
-      )}
-
-      {profile && profile.status === 'draft' && (
-        <section className="card forge-card">
-          <h2>{t('forge.draftTitle')}</h2>
-          <p>{t('forge.draftLead')}</p>
-          <div className="form-group">
-            <label htmlFor="forge-topic">{t('forge.field.topic')}</label>
-            <input id="forge-topic" type="text" maxLength={160} value={topic} onChange={(e) => setTopic(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label htmlFor="forge-summary">{t('forge.field.summary')}</label>
-            <textarea
-              id="forge-summary"
-              className="journal-textarea"
-              rows={4}
-              maxLength={1200}
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-            />
-          </div>
-          <fieldset className="forge-areas">
-            <legend>{t('forge.field.areas')}</legend>
-            {state?.areas.map((area) => (
-              <button
-                key={area}
-                type="button"
-                className={`forge-chip ${areas.includes(area) ? 'selected' : ''}`}
-                aria-pressed={areas.includes(area)}
-                onClick={() => toggleArea(area)}
-              >
-                {areaLabel(locale, area)}
-              </button>
-            ))}
-          </fieldset>
-          <p className="forge-privacy">{t('forge.privacy')}</p>
-          <div className="forge-actions">
-            <button
-              type="button"
-              className="cta-button primary"
-              disabled={busy || !topic.trim() || !summary.trim() || areas.length === 0}
-              onClick={() => run(() => apiPost<ForgeState>('/api/forge/profile', { action: 'accept', topic, summary, areas }))}
-            >
-              {t('forge.accept')}
-            </button>
-            <button
-              type="button"
-              className="cta-button secondary"
-              disabled={busy}
-              onClick={() => run(() => apiPost<ForgeState>('/api/forge/profile', { action: 'decline' }))}
-            >
-              {t('forge.decline')}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {profile && profile.status === 'active' && (
+      {state && (
         <>
-          <section className="card forge-card">
-            <h2>{t('forge.activeTitle')}</h2>
-            <h3>{profile.topic}</h3>
-            <p>{profile.summary}</p>
-            <p className="forge-tags">{profile.areas.map((a) => areaLabel(locale, a)).join(' · ')}</p>
-            <div className="forge-actions">
-              <button
-                type="button"
-                className="cta-button secondary"
-                disabled={busy}
-                onClick={() => void search()}
-              >
-                {searching ? t('forge.searching') : t('forge.search')}
+          <div className="forge-projects-head">
+            <h2 className="forge-section-title">{t('forge.projects.title')}</h2>
+            <span className="forge-tags">{t('forge.projects.count', { n: live, max: state.maxProjects })}</span>
+          </div>
+          {projects.length === 0 && <p className="forge-lead">{t('forge.none')}</p>}
+
+          {projects.map((p) => (
+            <ProjectCard
+              key={p.id}
+              project={p}
+              areas={state.areas}
+              skills={state.skills}
+              busy={busy}
+              matches={state.matches.filter((m) => m.my_project_id === p.id)}
+              searchNote={searchNote?.project === p.id ? searchNote.text : ''}
+              onAct={(body) => act(p.id, body)}
+              onSearch={() => void search(p.id)}
+              onRespond={respond}
+              onOpenRoom={setRoomId}
+            />
+          ))}
+
+          <section className="card forge-card forge-new">
+            {!askOpen ? (
+              <button type="button" className="cta-button primary" disabled={busy || !canAdd} onClick={() => setAskOpen(true)}>
+                {projects.length ? t('forge.projects.add') : t('forge.askDraft')}
               </button>
-              <button
-                type="button"
-                className="forge-link"
-                disabled={busy}
-                onClick={() => run(() => apiPost<ForgeState>('/api/forge/profile', { action: 'decline' }))}
-              >
-                {t('forge.leave')}
-              </button>
-            </div>
-            {searchNote && (
-              <p className="forge-search-note" role="status">
-                {searchNote}
-              </p>
+            ) : (
+              <>
+                <h3>{t('forge.projects.newTitle')}</h3>
+                <p className="profile-muted">{t('forge.projects.newLead')}</p>
+                <textarea
+                  className="journal-textarea"
+                  rows={3}
+                  maxLength={600}
+                  value={hint}
+                  placeholder={t('forge.projects.hintPlaceholder')}
+                  aria-label={t('forge.projects.hintPlaceholder')}
+                  onChange={(e) => setHint(e.target.value)}
+                />
+                <div className="forge-actions">
+                  <button type="button" className="cta-button primary" disabled={busy} onClick={() => void askDraft()}>
+                    {busy ? t('forge.preparing') : t('forge.projects.prepare')}
+                  </button>
+                  <button type="button" className="forge-link" disabled={busy} onClick={() => setAskOpen(false)}>
+                    {t('forge.projects.cancel')}
+                  </button>
+                </div>
+              </>
             )}
+            {!canAdd && <p className="profile-muted profile-small">{t('forge.projects.full', { max: state.maxProjects })}</p>}
           </section>
 
-          <h2 className="forge-section-title">{t('forge.matchesTitle')}</h2>
-          {state?.matches.length === 0 && <p className="forge-lead">{t('forge.noMatches')}</p>}
-          <ul className="forge-matches">
-            {state?.matches.map((m) => {
-              const closed = m.my_status === 'declined' || m.their_status === 'declined';
-              return (
-                <li key={m.id} className={`card forge-card forge-match ${closed ? 'closed' : ''}`}>
-                  <p className="forge-tags">{t('forge.match.common', { topic: m.topic })}</p>
-                  {closed && <p>{t('forge.match.closed')}</p>}
-                  {!closed && m.my_status === 'pending' && (
-                    <>
-                      <p>{t('forge.match.question')}</p>
-                      <div className="forge-actions">
-                        <button type="button" className="cta-button primary" disabled={busy} onClick={() => respond(m.id, true)}>
-                          {t('forge.match.yes')}
-                        </button>
-                        <button type="button" className="cta-button secondary" disabled={busy} onClick={() => respond(m.id, false)}>
-                          {t('forge.match.no')}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                  {!closed && m.my_status === 'accepted' && !m.is_open && <p>{t('forge.match.waiting')}</p>}
-                  {m.is_open && (
-                    <>
-                      <h3>{t('forge.match.with', { name: m.other_nickname || '…' })}</h3>
-                      {m.other_summary && <p>{m.other_summary}</p>}
-                      <button type="button" className="cta-button primary" onClick={() => setRoomId(m.id)}>
-                        {t('forge.match.open')}
-                      </button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          {/* Incontri rimasti senza progetto (dalla Forgia di prima) */}
+          {state.matches.some((m) => !m.my_project_id) && (
+            <>
+              <h2 className="forge-section-title">{t('forge.matchesTitle')}</h2>
+              <MatchList
+                matches={state.matches.filter((m) => !m.my_project_id)}
+                busy={busy}
+                onRespond={respond}
+                onOpenRoom={setRoomId}
+              />
+            </>
+          )}
         </>
       )}
     </main>
+  );
+}
+
+function Chips({ all, chosen, max, label, onChange, render }: {
+  all: string[];
+  chosen: string[];
+  max: number;
+  label: string;
+  onChange: (next: string[]) => void;
+  render: (v: string) => string;
+}) {
+  const toggle = (v: string) =>
+    onChange(chosen.includes(v) ? chosen.filter((x) => x !== v) : chosen.length < max ? [...chosen, v] : chosen);
+  return (
+    <fieldset className="forge-areas">
+      <legend>{label}</legend>
+      {all.map((v) => (
+        <button key={v} type="button" className={`forge-chip ${chosen.includes(v) ? 'selected' : ''}`} aria-pressed={chosen.includes(v)} onClick={() => toggle(v)}>
+          {render(v)}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+type Suggestion = { topic: string; summary: string; areas: string[]; skills_offered: string[]; skills_needed: string[] };
+
+/** Un progetto: bozza da confermare, oppure attivo con i suoi incontri. */
+function ProjectCard({ project, areas, skills, busy, matches, searchNote, onAct, onSearch, onRespond, onOpenRoom }: {
+  project: ForgeProject;
+  areas: string[];
+  skills: string[];
+  busy: boolean;
+  matches: ForgeMatch[];
+  searchNote: string;
+  onAct: (body: Record<string, unknown>) => Promise<boolean>;
+  onSearch: () => void;
+  onRespond: (id: string, accept: boolean) => Promise<boolean>;
+  onOpenRoom: (id: string) => void;
+}) {
+  const { t, locale } = useTranslation();
+  const [editing, setEditing] = useState(project.status === 'draft');
+  const [topic, setTopic] = useState(project.topic);
+  const [summary, setSummary] = useState(project.summary);
+  const [chosenAreas, setChosenAreas] = useState(project.areas);
+  const [offered, setOffered] = useState(project.skills_offered || []);
+  const [needed, setNeeded] = useState(project.skills_needed || []);
+  const [rewriting, setRewriting] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    setTopic(project.topic);
+    setSummary(project.summary);
+    setChosenAreas(project.areas);
+    setOffered(project.skills_offered || []);
+    setNeeded(project.skills_needed || []);
+    setEditing(project.status === 'draft');
+  }, [project]);
+
+  const fields = { topic, summary, areas: chosenAreas, skillsOffered: offered, skillsNeeded: needed };
+  const valid = topic.trim() && summary.trim() && chosenAreas.length > 0;
+
+  const rewrite = async () => {
+    setRewriting(true);
+    setNote('');
+    try {
+      const { suggestion } = await apiPost<{ suggestion: Suggestion }>(`/api/forge/projects/${project.id}/rewrite`);
+      setSummary(suggestion.summary);
+      setChosenAreas(suggestion.areas);
+      if (suggestion.skills_offered.length) setOffered(suggestion.skills_offered);
+      if (suggestion.skills_needed.length) setNeeded(suggestion.skills_needed);
+      setEditing(true);
+      setNote(t('forge.projects.rewritten'));
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : t('chat.error.generic'));
+    } finally {
+      setRewriting(false);
+    }
+  };
+
+  if (project.status === 'declined') {
+    return (
+      <section className="card forge-card forge-project is-declined">
+        <h3>{project.topic}</h3>
+        <p className="profile-muted">{t('forge.declined')}</p>
+        <div className="forge-actions">
+          <button type="button" className="cta-button secondary" disabled={busy} onClick={() => void onAct({ action: 'reopen' })}>
+            {t('forge.projects.reopen')}
+          </button>
+          <button type="button" className="forge-link" disabled={busy} onClick={() => void onAct({ action: 'archive' })}>
+            {t('forge.projects.archive')}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className={`card forge-card forge-project is-${project.status}`}>
+      {project.status === 'draft' && (
+        <>
+          <h2>{t('forge.draftTitle')}</h2>
+          <p>{t('forge.draftLead')}</p>
+        </>
+      )}
+      {editing ? (
+        <>
+          <div className="form-group">
+            <label htmlFor={`ft-${project.id}`}>{t('forge.field.topic')}</label>
+            <input id={`ft-${project.id}`} type="text" maxLength={160} value={topic} onChange={(e) => setTopic(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label htmlFor={`fs-${project.id}`}>{t('forge.field.summary')}</label>
+            <textarea id={`fs-${project.id}`} className="journal-textarea" rows={4} maxLength={1200} value={summary} onChange={(e) => setSummary(e.target.value)} />
+          </div>
+          <Chips all={areas} chosen={chosenAreas} max={4} label={t('forge.field.areas')} onChange={setChosenAreas} render={(a) => areaLabel(locale, a)} />
+          <Chips all={skills} chosen={offered} max={6} label={t('forge.field.offered')} onChange={setOffered} render={(a) => skillLabel(locale, a)} />
+          <Chips all={skills} chosen={needed} max={6} label={t('forge.field.needed')} onChange={setNeeded} render={(a) => skillLabel(locale, a)} />
+          <p className="forge-privacy">{t('forge.privacy')}</p>
+        </>
+      ) : (
+        <>
+          <h3>{project.topic}</h3>
+          <p>{project.summary}</p>
+          <p className="forge-tags">{project.areas.map((a) => areaLabel(locale, a)).join(' · ')}</p>
+          {project.skills_offered?.length > 0 && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.offeredShort')}</strong> {project.skills_offered.map((a) => skillLabel(locale, a)).join(', ')}
+            </p>
+          )}
+          {project.skills_needed?.length > 0 && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.neededShort')}</strong> {project.skills_needed.map((a) => skillLabel(locale, a)).join(', ')}
+            </p>
+          )}
+        </>
+      )}
+      {note && <p className="forge-search-note" role="status">{note}</p>}
+
+      <div className="forge-actions">
+        {project.status === 'draft' && (
+          <>
+            <button type="button" className="cta-button primary" disabled={busy || !valid} onClick={() => void onAct({ action: 'accept', ...fields })}>
+              {t('forge.accept')}
+            </button>
+            <button type="button" className="cta-button secondary" disabled={busy} onClick={() => void onAct({ action: 'decline' })}>
+              {t('forge.decline')}
+            </button>
+          </>
+        )}
+        {project.status === 'active' && editing && (
+          <>
+            <button
+              type="button"
+              className="cta-button primary"
+              disabled={busy || !valid}
+              onClick={async () => {
+                if (await onAct({ action: 'save', ...fields })) setEditing(false);
+              }}
+            >
+              {t('forge.projects.save')}
+            </button>
+            <button type="button" className="forge-link" disabled={busy} onClick={() => setEditing(false)}>
+              {t('forge.projects.cancel')}
+            </button>
+          </>
+        )}
+        {project.status === 'active' && !editing && (
+          <>
+            <button type="button" className="cta-button secondary" disabled={busy} onClick={onSearch}>
+              {t('forge.search')}
+            </button>
+            <button type="button" className="forge-link" disabled={busy} onClick={() => setEditing(true)}>
+              {t('forge.projects.edit')}
+            </button>
+          </>
+        )}
+        <button type="button" className="forge-link" disabled={busy || rewriting} onClick={() => void rewrite()}>
+          {rewriting ? t('forge.preparing') : t('forge.projects.rewrite')}
+        </button>
+        {project.status === 'active' && (
+          <button type="button" className="forge-link" disabled={busy} onClick={() => void onAct({ action: 'archive' })}>
+            {t('forge.projects.archive')}
+          </button>
+        )}
+      </div>
+      {searchNote && <p className="forge-search-note" role="status">{searchNote}</p>}
+
+      {project.status === 'active' && (
+        <>
+          <h4 className="forge-project-matches">{t('forge.matchesTitle')}</h4>
+          {matches.length === 0 ? (
+            <p className="profile-muted profile-small">{t('forge.noMatches')}</p>
+          ) : (
+            <MatchList matches={matches} busy={busy} onRespond={onRespond} onOpenRoom={onOpenRoom} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function MatchList({ matches, busy, onRespond, onOpenRoom }: {
+  matches: ForgeMatch[];
+  busy: boolean;
+  onRespond: (id: string, accept: boolean) => Promise<boolean>;
+  onOpenRoom: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ul className="forge-matches">
+      {matches.map((m) => {
+        const closed = m.my_status === 'declined' || m.their_status === 'declined';
+        return (
+          <li key={m.id} className={`forge-match ${closed ? 'closed' : ''}`}>
+            <p className="forge-tags">{m.reason ? t('forge.match.reason', { reason: m.reason }) : t('forge.match.common', { topic: m.topic })}</p>
+            {closed && <p>{t('forge.match.closed')}</p>}
+            {!closed && m.my_status === 'pending' && (
+              <>
+                <p>{t('forge.match.question')}</p>
+                <div className="forge-actions">
+                  <button type="button" className="cta-button primary" disabled={busy} onClick={() => void onRespond(m.id, true)}>
+                    {t('forge.match.yes')}
+                  </button>
+                  <button type="button" className="cta-button secondary" disabled={busy} onClick={() => void onRespond(m.id, false)}>
+                    {t('forge.match.no')}
+                  </button>
+                </div>
+              </>
+            )}
+            {!closed && m.my_status === 'accepted' && !m.is_open && <p>{t('forge.match.waiting')}</p>}
+            {m.is_open && (
+              <>
+                <h3>{t('forge.match.with', { name: m.other_nickname || '…' })}</h3>
+                {m.other_topic && <p className="forge-tags">{m.other_topic}</p>}
+                {m.other_summary && <p>{m.other_summary}</p>}
+                <button type="button" className="cta-button primary" onClick={() => onOpenRoom(m.id)}>
+                  {t('forge.match.open')}
+                </button>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

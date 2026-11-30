@@ -27,3 +27,32 @@ const AREA_EN: Record<string, string> = {
 };
 
 export const areaLabel = (locale: string, area: string) => (locale === 'it' ? area : AREA_EN[area] || area);
+
+/** Le competenze sono salvate in italiano (servono per gli incontri): qui le etichette inglesi. */
+const SKILL_EN: Record<string, string> = {
+  'scrittura e testi': 'writing and copy',
+  'illustrazione e grafica': 'illustration and graphics',
+  'fotografia e video': 'photo and video',
+  'musica e audio': 'music and audio',
+  'sviluppo software': 'software development',
+  'dati e intelligenza artificiale': 'data and AI',
+  'design e esperienza utente': 'design and UX',
+  'marketing e social': 'marketing and social media',
+  'vendita e relazioni': 'sales and relationships',
+  'gestione di progetti': 'project management',
+  'fondi e finanza': 'funding and finance',
+  'leggi e burocrazia': 'law and paperwork',
+  'ricerca e analisi': 'research and analysis',
+  'insegnamento e formazione': 'teaching and training',
+  'artigianato e manualità': 'crafts and making',
+  'agricoltura e natura': 'farming and nature',
+  'cura e benessere': 'care and wellbeing',
+  'organizzazione di eventi': 'event organising',
+  'comunità e facilitazione': 'community and facilitation',
+  'lingue e traduzione': 'languages and translation',
+  'scienza e laboratorio': 'science and lab work',
+  'spazi e architettura': 'spaces and architecture',
+  cucina: 'cooking',
+};
+
+export const skillLabel = (locale: string, skill: string) => (locale === 'it' ? skill : SKILL_EN[skill] || skill);
