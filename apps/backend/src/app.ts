@@ -23,7 +23,7 @@ import {
   canOpen,
   stripMarks,
 } from './discovery';
-import { forgeInvitation, FORGE_AREAS, sanitizeDraft, shouldCheckForge } from './forge';
+import { forgeInvitation, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
 type AuthedRequest = Request & { user: AuthedUser };
 type Handler = (req: AuthedRequest, res: Response) => Promise<unknown>;
@@ -55,18 +55,28 @@ interface RitualRow {
   light_points: number;
 }
 
-interface ForgeProfileRow {
+interface ForgeProjectRow {
+  id: string;
   topic: string;
   summary: string;
   areas: string[];
   project_type: string;
   style: string;
-  status: 'draft' | 'active' | 'declined';
+  skills_offered: string[];
+  skills_needed: string[];
+  status: 'draft' | 'active' | 'declined' | 'archived';
+  created_at: string;
 }
+
+const PROJECT_COLS = 'id,topic,summary,areas,project_type,style,skills_offered,skills_needed,status,created_at';
 
 interface ForgeMatchRow {
   id: string;
   topic: string;
+  reason: string | null;
+  my_project_id: string | null;
+  my_project_topic: string | null;
+  other_topic: string | null;
   my_status: string;
   their_status: string;
   is_open: boolean;
@@ -268,7 +278,7 @@ export function createApp() {
       db<{ id: string }[]>(user, 'tarot_readings?select=id&reading=neq.&limit=1'),
       db<{ day: string }[]>(user, 'rpc/my_active_days', { method: 'POST', body: {} }),
       db(user, 'rituals?select=id&limit=1', { prefer: 'count=exact' }),
-      db<{ user_id: string }[]>(user, 'forge_profiles?select=user_id&limit=1'),
+      db<{ id: string }[]>(user, 'forge_projects?select=id&limit=1'),
     ]);
     return {
       rituals: rituals.count ?? 0,
@@ -492,14 +502,18 @@ export function createApp() {
 
   // ── Forgia: quando proporla ────────────────────────────────────────────
 
-  const createForgeDraft = async (user: AuthedUser, turns: ChatTurn[]): Promise<string | null> => {
-    const draft = await aiService.assessForge(turns);
+  const loadProjects = async (user: AuthedUser) =>
+    (await db<ForgeProjectRow[]>(user, `forge_projects?select=${PROJECT_COLS}&order=created_at.asc`)).data || [];
+
+  /** Elayra cerca nei racconti un progetto nuovo (o quello indicato dalla persona) e lo prepara come bozza. */
+  const createForgeDraft = async (user: AuthedUser, turns: ChatTurn[], hint?: string): Promise<string | null> => {
+    const projects = await loadProjects(user);
+    if (projects.filter((p) => p.status === 'draft' || p.status === 'active').length >= MAX_FORGE_PROJECTS) {
+      throw new HttpError(409, `Puoi avere al massimo ${MAX_FORGE_PROJECTS} progetti nella Forgia: archiviane uno per aggiungerne un altro.`);
+    }
+    const draft = await aiService.assessForge(turns, { existing: projects.map((p) => p.topic), focus: hint });
     if (!draft) return null;
-    await db(user, 'forge_profiles?on_conflict=user_id', {
-      method: 'POST',
-      body: { ...draft, status: 'draft', updated_at: new Date().toISOString() },
-      prefer: 'resolution=merge-duplicates',
-    });
+    await db(user, 'forge_projects', { method: 'POST', body: { ...draft, status: 'draft' } });
     const invite = forgeInvitation(draft.topic);
     await db(user, 'chat_messages', { method: 'POST', body: { role: 'assistant', content: invite, journaled: true } });
     return invite;
@@ -508,10 +522,12 @@ export function createApp() {
   const maybeProposeForge = async (user: AuthedUser, turns: ChatTurn[]): Promise<string | null> => {
     const { count } = await db(user, 'chat_messages?select=id&role=eq.user&limit=1', { prefer: 'count=exact' });
     if (!shouldCheckForge(count ?? 0)) return null;
-    // Se un profilo esiste già (bozza, attivo o rifiutato) Elayra non insiste.
-    const { data: existing } = await db<{ status: string }[]>(user, 'forge_profiles?select=status');
-    if (existing && existing.length > 0) return null;
-    return createForgeDraft(user, turns);
+    const projects = await loadProjects(user);
+    // Non insiste: se c'è già un invito in attesa, se la persona ha detto di no all'ultimo, o se ha già il massimo.
+    if (projects.some((p) => p.status === 'draft')) return null;
+    if (projects.length && projects[projects.length - 1].status === 'declined') return null;
+    if (projects.filter((p) => p.status === 'active').length >= MAX_FORGE_PROJECTS) return null;
+    return createForgeDraft(user, turns).catch(() => null);
   };
 
   // ── Feedback sull'app raccolti da Elayra ──────────────────────────────
@@ -1124,11 +1140,41 @@ export function createApp() {
   // ── Forgia ─────────────────────────────────────────────────────────────
 
   const forgeState = async (user: AuthedUser) => {
-    const [profile, matches] = await Promise.all([
-      db<ForgeProfileRow[]>(user, 'forge_profiles?select=topic,summary,areas,project_type,style,status'),
+    const [projects, matches] = await Promise.all([
+      loadProjects(user),
       db<ForgeMatchRow[]>(user, 'rpc/forge_my_matches', { method: 'POST', body: {} }),
     ]);
-    return { profile: profile.data?.[0] || null, matches: matches.data || [], areas: FORGE_AREAS };
+    return {
+      projects: projects.filter((p) => p.status !== 'archived'),
+      matches: matches.data || [],
+      areas: FORGE_AREAS,
+      skills: FORGE_SKILLS,
+      maxProjects: MAX_FORGE_PROJECTS,
+    };
+  };
+
+  /** Le ultime cose che la persona ha raccontato a Elayra. */
+  const recentWords = async (user: AuthedUser, limit = 60): Promise<ChatTurn[]> => {
+    const { data } = await db<MessageRow[]>(
+      user,
+      `chat_messages?select=id,role,content,journaled,created_at&role=eq.user&order=created_at.desc&limit=${limit}`
+    );
+    return (data || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+  };
+
+  const projectOf = async (user: AuthedUser, id: string) => {
+    if (!UUID.test(id)) throw new HttpError(400, 'Identificativo non valido');
+    const { data } = await db<ForgeProjectRow[]>(user, `forge_projects?select=${PROJECT_COLS}&id=eq.${id}`);
+    const row = data?.[0];
+    if (!row) throw new HttpError(404, 'Progetto non trovato');
+    return row;
+  };
+
+  const limitError = (e: unknown) => {
+    if (dbErrorText(e).includes('forge_projects_limit')) {
+      throw new HttpError(409, `Puoi avere al massimo ${MAX_FORGE_PROJECTS} progetti nella Forgia: archiviane uno per aggiungerne un altro.`);
+    }
+    throw e;
   };
 
   app.get(
@@ -1139,51 +1185,59 @@ export function createApp() {
     })
   );
 
-  /** La persona chiede a Elayra di preparare la bozza senza aspettare l'invito. */
+  /**
+   * Un nuovo progetto: Elayra lo cerca nei racconti (diverso da quelli che ci sono già).
+   * Se la persona scrive di quale progetto si tratta, Elayra parte da lì.
+   */
   app.post(
     '/api/forge/draft',
     requireAuth,
     route(async (req, res) => {
-      const { data: recent } = await db<MessageRow[]>(
-        req.user,
-        'chat_messages?select=id,role,content,journaled,created_at&role=eq.user&order=created_at.desc&limit=40'
-      );
-      const turns: ChatTurn[] = (recent || []).reverse().map((m) => ({ role: m.role, content: m.content }));
-      if (turns.length < 3) throw new HttpError(400, 'Parla ancora un po’ con Elayra: non ho abbastanza per capire a cosa stai lavorando.');
-      const invite = await createForgeDraft(req.user, turns);
-      if (!invite) throw new HttpError(404, 'Nelle nostre conversazioni non ho ancora trovato un progetto. Raccontamelo in chat.');
+      const hint = typeof req.body?.hint === 'string' ? req.body.hint.trim().slice(0, 600) : '';
+      const turns = await recentWords(req.user, 40);
+      if (turns.length < 3 && hint.length < 20) {
+        throw new HttpError(400, 'Parla ancora un po’ con Elayra, o raccontami qui in qualche riga di quale progetto si tratta.');
+      }
+      const invite = await createForgeDraft(req.user, turns, hint || undefined).catch(limitError);
+      if (!invite) throw new HttpError(404, 'Nelle nostre conversazioni non ho trovato un progetto nuovo. Raccontamelo in chat, o scrivilo qui.');
       res.status(201).json(await forgeState(req.user));
     })
   );
 
-  /** Accettare (con eventuali correzioni), rifiutare o lasciare la Forgia. Niente è condiviso prima del sì. */
-  app.post(
-    '/api/forge/profile',
+  /** Accettare (con correzioni), salvare modifiche, dire di no, archiviare o riprendere un progetto. */
+  app.patch(
+    '/api/forge/projects/:id',
     requireAuth,
     route(async (req, res) => {
+      const current = await projectOf(req.user, String(req.params.id));
       const action = req.body?.action;
-      const { data: rows } = await db<ForgeProfileRow[]>(req.user, 'forge_profiles?select=topic,summary,areas,project_type,style,status');
-      const current = rows?.[0];
-      if (!current) throw new HttpError(404, 'Non c’è ancora un invito alla Forgia');
-
-      if (action === 'decline') {
-        await db(req.user, `forge_profiles?user_id=eq.${req.user.id}`, {
-          method: 'PATCH',
-          body: { status: 'declined', updated_at: new Date().toISOString() },
-        });
-      } else if (action === 'accept') {
+      const now = new Date().toISOString();
+      const edited = () => {
         const draft = sanitizeDraft({
           ...current,
           topic: typeof req.body?.topic === 'string' ? req.body.topic : current.topic,
           summary: typeof req.body?.summary === 'string' ? req.body.summary : current.summary,
           areas: Array.isArray(req.body?.areas) ? req.body.areas : current.areas,
+          skills_offered: Array.isArray(req.body?.skillsOffered) ? req.body.skillsOffered : current.skills_offered,
+          skills_needed: Array.isArray(req.body?.skillsNeeded) ? req.body.skillsNeeded : current.skills_needed,
         });
         if (!draft) throw new HttpError(400, 'Servono un titolo, una descrizione e almeno un’area');
-        await db(req.user, `forge_profiles?user_id=eq.${req.user.id}`, {
-          method: 'PATCH',
-          body: { ...draft, status: 'active', updated_at: new Date().toISOString() },
-        });
-        await db(req.user, 'rpc/forge_find_matches', { method: 'POST', body: {} });
+        return draft;
+      };
+      const patch = (body: Record<string, unknown>) =>
+        db(req.user, `forge_projects?id=eq.${current.id}`, { method: 'PATCH', body: { ...body, updated_at: now } }).catch(limitError);
+
+      if (action === 'accept') {
+        await patch({ ...edited(), status: 'active' });
+        await db(req.user, 'rpc/forge_find_matches', { method: 'POST', body: { p_project: current.id } });
+      } else if (action === 'save') {
+        await patch({ ...edited() });
+      } else if (action === 'decline') {
+        await patch({ status: 'declined' });
+      } else if (action === 'archive') {
+        await patch({ status: 'archived' });
+      } else if (action === 'reopen') {
+        await patch({ status: 'draft' });
       } else {
         throw new HttpError(400, 'Azione non valida');
       }
@@ -1191,11 +1245,26 @@ export function createApp() {
     })
   );
 
+  /** Elayra riscrive la descrizione di un progetto da ciò che la persona ne ha raccontato (proposta, non salvata). */
+  app.post(
+    '/api/forge/projects/:id/rewrite',
+    requireAuth,
+    route(async (req, res) => {
+      const current = await projectOf(req.user, String(req.params.id));
+      const turns = await recentWords(req.user, 60);
+      const draft = await aiService.assessForge(turns, { focus: `${current.topic}. ${current.summary}` });
+      await recordUsage(req.user, 'forge', config.lightModel);
+      if (!draft) throw new HttpError(404, 'Non ho trovato abbastanza nei tuoi racconti su questo progetto. Parlamene un po’ in chat.');
+      res.json({ suggestion: draft });
+    })
+  );
+
   app.post(
     '/api/forge/matches/search',
     requireAuth,
     route(async (req, res) => {
-      const { data: found } = await db<number>(req.user, 'rpc/forge_find_matches', { method: 'POST', body: {} });
+      const project = typeof req.body?.projectId === 'string' && UUID.test(req.body.projectId) ? req.body.projectId : null;
+      const { data: found } = await db<number>(req.user, 'rpc/forge_find_matches', { method: 'POST', body: { p_project: project } });
       res.json({ ...(await forgeState(req.user)), found: typeof found === 'number' ? found : 0 });
     })
   );
