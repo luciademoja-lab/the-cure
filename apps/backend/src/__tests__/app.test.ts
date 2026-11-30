@@ -177,8 +177,17 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     adminCalls.push({ path: url.pathname + url.search, method, body: init.body ? JSON.parse(init.body) : null });
     if (url.pathname === '/rest/v1/rpc/ai_cost_today') return json(costToday);
     if (url.pathname === '/rest/v1/rpc/has_totp') return json(hasTotp);
-    if (url.pathname === '/rest/v1/admins') return json(adminUsers.map((user_id) => ({ user_id })));
+    if (url.pathname === '/rest/v1/admins') {
+      const only = (url.searchParams.get('user_id') || '').replace('eq.', '');
+      return json(adminUsers.filter((u) => !only || u === only).map((user_id) => ({ user_id })));
+    }
     if (url.pathname === '/rest/v1/rpc/admin_stats') return json({ totals: { users: 9 } });
+    if (url.pathname === '/rest/v1/rpc/admin_user_files') return json([{ bucket: 'avatars', name: 'user-9/a.png' }]);
+    if (url.pathname.startsWith('/rest/v1/rpc/admin_')) return json(null, { status: 204 });
+    if (url.pathname === '/storage/v1/object/avatars') return json([]);
+    if (url.pathname === '/rest/v1/plan_grants' && method === 'POST') return json([{ id: 'g1' }], { status: 201 });
+    if (url.pathname === '/rest/v1/plan_grants' && method === 'PATCH') return json(null, { status: 204 });
+    if (url.pathname === '/rest/v1/blocked_emails') return json([{ email: 'x@y.it' }]);
     if (url.pathname === '/rest/v1/app_feedback' && method === 'GET') return json([{ id: 'f1', summary: 'x' }]);
     if (url.pathname === '/rest/v1/forge_matches') return json(adminMatches);
     if (url.pathname === '/rest/v1/subscriptions') return json([]);
@@ -925,6 +934,43 @@ describe('backoffice e uso dell’app', () => {
     expect(ok.status).toBe(204);
     const patch = adminCalls.find((c: Row) => c.method === 'PATCH' && c.path.startsWith('/rest/v1/app_feedback'));
     expect(patch.body).toMatchObject({ status: 'in_lavoro', admin_note: 'da guardare' });
+  });
+
+  it('l’amministratrice gestisce le persone: disattiva, banna, regala un piano, cancella', async () => {
+    hasTotp = false;
+    adminUsers = ['user-2'];
+    const authed = { Authorization: `Bearer ${NO_MFA_FREE}` };
+    const target = '11111111-1111-4111-8111-111111111111';
+    const call = (fn: string) => adminCalls.find((c: Row) => c.path === `/rest/v1/rpc/${fn}`);
+
+    expect((await request(app).post(`/api/admin/users/user-2/disable`).set(authed)).status).toBe(400);
+    expect((await request(app).post(`/api/admin/users/${target}/disable`).set(authed).send({ reason: ' spam ' })).status).toBe(204);
+    expect(call('admin_set_disabled').body).toEqual({ uid: target, disabled: true, reason: 'spam' });
+
+    expect((await request(app).post(`/api/admin/users/${target}/ban`).set(authed)).status).toBe(204);
+    expect(call('admin_ban').body).toMatchObject({ uid: target });
+    expect((await request(app).get('/api/admin/blocked').set(authed)).body.blocked).toHaveLength(1);
+    expect((await request(app).post('/api/admin/unban').set(authed).send({ email: 'x@y.it' })).status).toBe(204);
+
+    expect((await request(app).post(`/api/admin/users/${target}/grants`).set(authed).send({ plan: 'free', endsAt: 'forever' })).status).toBe(400);
+    expect((await request(app).post(`/api/admin/users/${target}/grants`).set(authed).send({ plan: 'h24', endsAt: '2001-01-01' })).status).toBe(400);
+    const grant = await request(app).post(`/api/admin/users/${target}/grants`).set(authed).send({ plan: 'h24', endsAt: 'forever' });
+    expect(grant.status).toBe(201);
+    expect(adminCalls.find((c: Row) => c.path === '/rest/v1/plan_grants' && c.method === 'POST').body).toMatchObject({
+      user_id: target, plan: 'h24', ends_at: 'infinity', source: 'admin',
+    });
+    expect((await request(app).delete('/api/admin/grants/22222222-2222-4222-8222-222222222222').set(authed)).status).toBe(204);
+
+    const del = await request(app).delete(`/api/admin/users/${target}`).set(authed);
+    expect(del.status).toBe(204);
+    expect(adminCalls.some((c: Row) => c.path === '/storage/v1/object/avatars' && c.method === 'DELETE')).toBe(true);
+    expect(call('admin_delete_user').body).toEqual({ uid: target });
+  });
+
+  it('chi non è amministratrice non può gestire le persone', async () => {
+    const res = await request(app).delete('/api/admin/users/11111111-1111-4111-8111-111111111111').set(authed);
+    expect(res.status).toBe(404);
+    expect(adminCalls.some((c: Row) => c.path === '/rest/v1/rpc/admin_delete_user')).toBe(false);
   });
 
   it('quando la persona parla dell’app, Elayra lo raccoglie in forma anonima nella bacheca', async () => {

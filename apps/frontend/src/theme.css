@@ -3488,3 +3488,31 @@ html.is-home body {
 .admin-fb footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; margin-top: 0.4rem; }
 .admin-fb select { background: var(--surface-1); color: var(--text-body); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 0.4rem; font: inherit; font-size: 0.8rem; }
 @media (max-width: 900px) { .admin-board { grid-template-columns: repeat(4, 80vw); } }
+.admin-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.admin-search { background: var(--surface-2); color: var(--text-body); border: 1px solid var(--line); border-radius: 999px; padding: 0.35rem 0.8rem; font: inherit; font-size: 0.85rem; min-width: 14rem; }
+.admin-status { font-size: 0.75rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--surface-2); color: #8fd18f; }
+.admin-status--disabled { color: var(--gold-light); }
+.admin-status--banned { color: #f08a84; }
+.admin-link-btn { background: none; border: 1px solid var(--line); color: var(--gold-light); border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.admin-link-btn:hover { border-color: var(--gold); }
+.admin-link-btn:disabled { opacity: 0.5; cursor: default; }
+.admin-modal-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(6, 4, 12, 0.72); backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto; }
+.admin-modal { width: min(560px, 100%); padding: 1.2rem 1.3rem; }
+.admin-modal-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.admin-modal-head h2 { margin: 0 0 0.2rem; }
+.admin-modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.admin-modal-section { border-top: 1px solid var(--line); padding-top: 0.9rem; margin-top: 0.9rem; display: grid; gap: 0.6rem; }
+.admin-modal-section h3 { margin: 0; font-size: 1rem; }
+.admin-modal-section h4 { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.admin-form-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.admin-form-row label, .admin-form-inline { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--text-muted); }
+.admin-modal select, .admin-modal input[type='date'], .admin-modal input[type='text'] { background: var(--surface-2); color: var(--text-body); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.5rem; font: inherit; font-size: 0.9rem; color-scheme: dark; }
+.admin-modal-btn { justify-self: start; }
+.admin-grants { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.85rem; }
+.admin-grants li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; background: var(--surface-2); border-radius: 8px; padding: 0.35rem 0.6rem; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.admin-danger { border-top-color: rgba(240, 138, 132, 0.4); }
+.admin-danger h3 { color: #f08a84; }
+.cta-button.admin-btn-danger { background: #8f2f2a; color: #fff; border-color: #8f2f2a; justify-self: start; }
+.cta-button.admin-btn-danger:hover:not(:disabled) { background: #a93a34; }
+.admin-done { color: #8fd18f; font-size: 0.9rem; margin: 0.5rem 0 0; }

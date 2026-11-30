@@ -24,7 +24,7 @@ const stats = {
   hours: [{ hour: 20, messages: 5 }],
   retention: { active_1_day: 2, active_2_6_days: 5, active_7_plus_days: 0 },
   feedback: { by_status: {}, by_category: {} },
-  people: [{ nickname: 'Carla', provider: 'google', plan: 'free', signed_up: '2026-11-22T10:00:00Z', onboarded: true, confirmed: true, last_seen: null, active_days: 3, messages: 20, diary_pages: 2, pages: ['journal', 'diary'], training_consent: null }],
+  people: [{ id: '11111111-1111-4111-8111-111111111111', email: 'carla@example.com', status: 'active', is_admin: false, paid: null, grants: [], nickname: 'Carla', provider: 'google', plan: 'free', signed_up: '2026-11-22T10:00:00Z', onboarded: true, confirmed: true, last_seen: null, active_days: 3, messages: 20, diary_pages: 2, pages: ['journal', 'diary'], training_consent: null }],
 };
 
 const account = (isAdmin: boolean) => ({ nickname: 'Lucia', onboarded: true, isAdmin } as unknown as Account);
@@ -75,5 +75,28 @@ describe('Backoffice', () => {
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
     expect(patch?.[0]).toBe('/api/admin/feedback/f1');
     expect(JSON.parse(patch?.[1].body)).toEqual({ status: 'in_lavoro' });
+  });
+
+  it('da “Gestisci” regala un piano e cancella solo dopo aver scritto il nome', async () => {
+    fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      if (url.startsWith('/api/admin/stats')) return json(stats);
+      if (init.method === 'POST') return new Response(JSON.stringify({ id: 'g1' }), { status: 201 });
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      return json({});
+    });
+    const user = userEvent.setup();
+    renderAdmin(true);
+    await user.click(await screen.findByRole('button', { name: 'Gestisci' }));
+    await user.click(screen.getByRole('button', { name: 'Per sempre' }));
+    await user.click(screen.getByRole('button', { name: /Regala H24 per sempre/ }));
+    const grant = fetchMock.mock.calls.find(([u, init]) => u.includes('/grants') && init?.method === 'POST');
+    expect(JSON.parse(grant?.[1].body)).toMatchObject({ plan: 'h24', endsAt: 'forever' });
+
+    const del = screen.getByRole('button', { name: 'Cancella tutto' });
+    expect(del).toBeDisabled();
+    await user.type(screen.getByLabelText(/Per confermare scrivi/), 'Carla');
+    expect(del).toBeEnabled();
+    await user.click(del);
+    expect(fetchMock.mock.calls.some(([u, init]) => u === '/api/admin/users/11111111-1111-4111-8111-111111111111' && init?.method === 'DELETE')).toBe(true);
   });
 });

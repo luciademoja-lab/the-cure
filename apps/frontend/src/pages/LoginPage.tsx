@@ -18,7 +18,10 @@ export function LoginPage() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitError, setSubmitError] = useState('');
+  // Arriva qui con ?sospeso=1 chi è stato disattivato mentre era dentro.
+  const [submitError, setSubmitError] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('sospeso') ? t('auth.errors.banned') : ''
+  );
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [captcha, setCaptcha] = useState<string | undefined>();

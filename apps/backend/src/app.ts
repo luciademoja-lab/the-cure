@@ -2,8 +2,8 @@ import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { config } from './config';
 import { aiService, ChatTurn } from './services/ai.service';
-import { adminDb, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
-import { activeSubscription, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
+import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
+import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
 import { isPlanId, PLANS, PlanId, startOfMonthUtc } from './plans';
 import { buildProgress, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
 import { currentLocale, localeMiddleware, translateError } from './locale';
@@ -153,6 +153,19 @@ export function createApp() {
     return value;
   };
 
+  // Account disattivati o bannati dal backoffice: la risposta resta in memoria un minuto.
+  const disabledCache = new Map<string, { value: boolean; at: number }>();
+  const userDisabled = async (uid: string) => {
+    const hit = disabledCache.get(uid);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    const { data } = await adminDb<{ disabled_at: string | null }[]>(`profiles?select=disabled_at&id=eq.${uid}`).catch(() => ({
+      data: [] as { disabled_at: string | null }[],
+    }));
+    const value = Boolean(data?.[0]?.disabled_at);
+    disabledCache.set(uid, { value, at: Date.now() });
+    return value;
+  };
+
   const requireAuth = async (req: Request, _res: Response, next: NextFunction) => {
     try {
       const header = req.headers.authorization || '';
@@ -160,6 +173,9 @@ export function createApp() {
       if (!token) throw new HttpError(401, 'Accesso richiesto');
       const user = await getUserFromToken(token);
       // 2FA facoltativa: chi l'ha attivata deve inserire il codice, chi non l'ha attivata entra con la password.
+      if (await userDisabled(user.id)) {
+        throw Object.assign(new HttpError(403, 'Questo account è sospeso. Scrivici a write@elayra.app.'), { code: 'account_disabled' });
+      }
       if (user.aal !== 'aal2' && (await userHasTotp(user.id))) {
         throw new HttpError(403, 'Serve il codice dell’app di autenticazione');
       }
@@ -595,6 +611,156 @@ export function createApp() {
         body.admin_note = (req.body.adminNote || '').trim().slice(0, 4000) || null;
       }
       await adminDb(`app_feedback?id=eq.${id}`, { method: 'PATCH', body });
+      res.status(204).end();
+    })
+  );
+
+  // ── Backoffice: gestione delle persone ───────────────────────────────
+
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const targetId = (req: Request) => {
+    const id = String(req.params.id || '');
+    if (!UUID_RE.test(id)) throw new HttpError(400, 'Persona non valida');
+    if (id === (req as AuthedRequest).user.id) throw new HttpError(400, 'Non puoi farlo sul tuo account');
+    return id;
+  };
+  const cleanReason = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) || null : null);
+  /** Errori delle funzioni del database tradotti in messaggi chiari. */
+  const adminRpc = async (fn: string, body: Record<string, unknown>) => {
+    try {
+      return await adminDb(`rpc/${fn}`, { method: 'POST', body });
+    } catch (e) {
+      const text = dbErrorText(e);
+      if (text.includes('cannot_touch_admin')) throw new HttpError(400, 'Non si può fare su un account amministratore');
+      if (text.includes('user_not_found')) throw new HttpError(404, 'Persona non trovata');
+      throw e;
+    }
+  };
+  const forgetCaches = (id: string) => {
+    disabledCache.delete(id);
+    adminCache.delete(id);
+  };
+
+  app.post(
+    '/api/admin/users/:id/disable',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const id = targetId(req);
+      const disabled = req.body?.disabled !== false;
+      await adminRpc('admin_set_disabled', { uid: id, disabled, reason: cleanReason(req.body?.reason) });
+      forgetCaches(id);
+      res.status(204).end();
+    })
+  );
+
+  app.post(
+    '/api/admin/users/:id/ban',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const id = targetId(req);
+      await adminRpc('admin_ban', { uid: id, reason: cleanReason(req.body?.reason) });
+      forgetCaches(id);
+      res.status(204).end();
+    })
+  );
+
+  app.get(
+    '/api/admin/blocked',
+    requireAuth,
+    requireAdmin,
+    route(async (_req, res) => {
+      const { data } = await adminDb<Record<string, unknown>[]>(
+        'blocked_emails?select=email,shown_email,reason,created_at&order=created_at.desc&limit=500'
+      );
+      res.json({ blocked: data || [] });
+    })
+  );
+
+  app.post(
+    '/api/admin/unban',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 320) : '';
+      if (!email.includes('@')) throw new HttpError(400, 'Email non valida');
+      await adminRpc('admin_unban', { addr: email });
+      disabledCache.clear();
+      res.status(204).end();
+    })
+  );
+
+  app.delete(
+    '/api/admin/users/:id',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const id = targetId(req);
+      if (await isAdmin(id)) throw new HttpError(400, 'Non si può fare su un account amministratore');
+      // Un abbonamento pagato va chiuso su Stripe, altrimenti continuerebbe a essere addebitato.
+      const { data: subs } = await adminDb<{ stripe_subscription_id: string; status: string }[]>(
+        `subscriptions?select=stripe_subscription_id,status&user_id=eq.${id}`
+      );
+      for (const sub of subs || []) {
+        if (['active', 'trialing', 'past_due', 'unpaid', 'incomplete'].includes(sub.status)) {
+          await cancelSubscriptionNow(sub.stripe_subscription_id);
+        }
+      }
+      // Foto e documenti caricati.
+      const { data: files } = await adminDb<{ bucket: string; name: string }[]>('rpc/admin_user_files', {
+        method: 'POST',
+        body: { uid: id },
+      });
+      const byBucket = new Map<string, string[]>();
+      for (const f of files || []) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) || []), f.name]);
+      for (const [bucket, names] of byBucket) await adminStorageRemove(bucket, names);
+      await adminRpc('admin_delete_user', { uid: id });
+      forgetCaches(id);
+      res.status(204).end();
+    })
+  );
+
+  const GRANTABLE: PlanId[] = ['forgia', 'part', 'full', 'h24'];
+
+  app.post(
+    '/api/admin/users/:id/grants',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const id = String(req.params.id || '');
+      if (!UUID_RE.test(id)) throw new HttpError(400, 'Persona non valida');
+      const plan = req.body?.plan;
+      if (!GRANTABLE.includes(plan)) throw new HttpError(400, 'Piano non valido');
+      const startsAt = req.body?.startsAt ? new Date(req.body.startsAt) : new Date();
+      if (Number.isNaN(startsAt.getTime())) throw new HttpError(400, 'Data di inizio non valida');
+      let endsAt: string;
+      if (req.body?.endsAt === 'forever') {
+        endsAt = 'infinity';
+      } else {
+        const end = new Date(req.body?.endsAt);
+        if (Number.isNaN(end.getTime())) throw new HttpError(400, 'Data di fine non valida');
+        if (end.getTime() <= Math.max(startsAt.getTime(), Date.now())) throw new HttpError(400, 'La fine deve essere nel futuro');
+        endsAt = end.toISOString();
+      }
+      const { data } = await adminDb<{ id: string }[]>('plan_grants', {
+        method: 'POST',
+        body: { user_id: id, plan, starts_at: startsAt.toISOString(), ends_at: endsAt, source: 'admin' },
+        prefer: 'return=representation',
+      });
+      res.status(201).json({ id: data?.[0]?.id });
+    })
+  );
+
+  app.delete(
+    '/api/admin/grants/:grantId',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const grantId = String(req.params.grantId || '');
+      if (!UUID_RE.test(grantId)) throw new HttpError(400, 'Piano non valido');
+      // Si chiude adesso invece di cancellare la riga: resta la storia di cosa era stato regalato.
+      await adminDb(`plan_grants?id=eq.${grantId}`, { method: 'PATCH', body: { ends_at: new Date().toISOString() } });
       res.status(204).end();
     })
   );
@@ -1525,7 +1691,10 @@ export function createApp() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return res.end();
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof HttpError) {
+      const code = (err as HttpError & { code?: string }).code;
+      return res.status(err.status).json(code ? { error: err.message, code } : { error: err.message });
+    }
     console.error('Unhandled error:', err instanceof Error ? err.message : err);
     // Gli errori di Stripe hanno un tipo che inizia con "Stripe": si dice che il pagamento non è partito.
     const type = (err as { type?: unknown })?.type;

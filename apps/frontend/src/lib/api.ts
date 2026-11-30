@@ -60,11 +60,20 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   }
   if (!res.ok) {
     let message = msg('generic');
+    let code = '';
     try {
       const body = await res.json();
       if (body?.error) message = body.error;
+      if (typeof body?.code === 'string') code = body.code;
     } catch {
       /* risposta senza corpo JSON */
+    }
+    // Account sospeso dal backoffice: si esce e si torna all'accesso, dove compare il messaggio.
+    if (res.status === 403 && code === 'account_disabled') {
+      await supabase.auth.signOut().catch(() => undefined);
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login?sospeso=1');
+      }
     }
     throw new ApiError(res.status, message);
   }

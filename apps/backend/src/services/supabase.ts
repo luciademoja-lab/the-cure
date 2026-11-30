@@ -96,3 +96,18 @@ export function adminDb<T = any>(path: string, init: DbInit = {}) {
 export function dbErrorText(e: unknown): string {
   return String((e as { detail?: string })?.detail || '');
 }
+
+/** Toglie dei file da un bucket di Supabase Storage con la chiave del server. */
+export async function adminStorageRemove(bucket: string, names: string[]): Promise<void> {
+  if (!names.length) return;
+  if (!config.supabaseSecretKey) throw new HttpError(503, 'Manca SUPABASE_SECRET_KEY sul server');
+  const key = config.supabaseSecretKey;
+  const hdrs: Record<string, string> = { apikey: key, 'Content-Type': 'application/json' };
+  if (key.startsWith('eyJ')) hdrs.Authorization = `Bearer ${key}`;
+  const res = await fetch(`${config.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}`, {
+    method: 'DELETE',
+    headers: hdrs,
+    body: JSON.stringify({ prefixes: names }),
+  });
+  if (!res.ok) throw new HttpError(502, 'Non riesco a togliere i file della persona');
+}
