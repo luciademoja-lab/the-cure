@@ -24,8 +24,9 @@ export function splitElayra(content: string): ElayraPart[] {
           consent = true;
           return '';
         })
-        // Segni per il feedback sull'app: non si vedono.
-        .replace(/\[\[\s*(?:ascolto|nota)\s*\]\]/gi, '')
+        // Segni per il feedback sull'app e per la fata (umore, saluto, nome): non si vedono.
+        .replace(/\[\[\s*(?:ascolto|nota|saluto)\s*\]\]/gi, '')
+        .replace(/\[\[\s*(?:umore|nome)\s*:[^\]]*\]\]/gi, '')
         .replace(/\[\[\s*(?:pagina|page)\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, key: string) => {
           const page = pageByKey(key);
           if (page && !pages.includes(page.key)) pages.push(page.key);

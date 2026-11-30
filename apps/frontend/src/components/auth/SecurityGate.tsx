@@ -6,6 +6,7 @@ import { useTranslation } from '../../i18n/I18nProvider';
 import { useAuth, pendingReferral, clearReferral } from '../../contexts/AuthContext';
 import { Account, AccountContext } from '../../contexts/AccountContext';
 import { UsageTracker } from './UsageTracker';
+import { setFairyGate } from '../../lib/fairyGate';
 
 type Step =
   | { kind: 'checking' }
@@ -84,6 +85,12 @@ export function SecurityGate({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   };
+
+  // La fata si sveglia solo per chi è entrato davvero (password, codice se serve, primo accesso fatto).
+  const ready = step.kind === 'ready';
+  useEffect(() => {
+    if (ready && user?.id) setFairyGate({ uid: user.id, account, refresh: async () => void (await loadAccount()) });
+  }, [ready, user?.id, account, loadAccount]);
 
   if (step.kind === 'ready') {
     return (

@@ -21,6 +21,7 @@ import {
   PAGE_KEYS,
   visiblePages,
   canOpen,
+  stripMarks,
 } from './discovery';
 import { forgeInvitation, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
@@ -801,6 +802,40 @@ export function createApp() {
     })
   );
 
+  // La pergamena: tutte le conversazioni come una sola, dalla più recente, 20 messaggi alla volta.
+  app.get(
+    '/api/chat/archive',
+    requireAuth,
+    route(async (req, res) => {
+      const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+      const before = typeof req.query.before === 'string' && !Number.isNaN(Date.parse(req.query.before)) ? req.query.before : '';
+      const filter = before ? `&created_at=lt.${encodeURIComponent(new Date(before).toISOString())}` : '';
+      const { data } = await db<MessageRow[]>(
+        req.user,
+        `chat_messages?select=id,role,content,created_at&order=created_at.desc&limit=${limit + 1}${filter}`
+      );
+      const rows = data || [];
+      res.json({
+        messages: rows.slice(0, limit).reverse().map((m) => ({ ...m, content: m.role === 'assistant' ? stripMarks(m.content) : m.content })),
+        hasMore: rows.length > limit,
+      });
+    })
+  );
+
+  // Il primo incontro con la fata: il suo saluto resta nella conversazione, così Elayra sa cosa ha chiesto.
+  app.post(
+    '/api/chat/greet',
+    requireAuth,
+    route(async (req, res) => {
+      const text = typeof req.body?.content === 'string' ? req.body.content.trim().slice(0, 300) : '';
+      if (!text) throw new HttpError(400, 'Saluto vuoto');
+      const { count } = await db(req.user, 'chat_messages?select=id&limit=1', { prefer: 'count=exact' });
+      if ((count ?? 0) > 0) return res.json({ saved: false });
+      await db(req.user, 'chat_messages', { method: 'POST', body: { role: 'assistant', content: text } });
+      res.json({ saved: true });
+    })
+  );
+
   app.post(
     '/api/chat',
     requireAuth,
@@ -867,6 +902,9 @@ export function createApp() {
         const asked: Record<string, string> = {};
         if (/\[\[\s*consenso\s*\]\]/i.test(reply)) asked.training_consent_asked_at = new Date().toISOString();
         if (/\[\[\s*ascolto\s*\]\]/i.test(reply)) asked.feedback_asked_at = new Date().toISOString();
+        // La persona ha detto come vuole essere chiamata.
+        const named = /\[\[\s*nome\s*:\s*([^\]\n]{2,40}?)\s*\]\]/i.exec(reply)?.[1]?.replace(/[<>"]/g, '').trim();
+        if (named && named.length >= 2) asked.nickname = named;
         if (Object.keys(asked).length) {
           await db(req.user, `profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: asked }).catch(() => undefined);
         }

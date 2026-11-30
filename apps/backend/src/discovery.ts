@@ -180,7 +180,8 @@ export const pageMark = (k: PageKey) => `[[pagina:${k}]]`;
 export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
-    .replace(/\[\[\s*(?:consenso|ascolto|nota)\s*\]\]/gi, '')
+    .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto)\s*\]\]/gi, '')
+    .replace(/\[\[\s*(?:umore|nome)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

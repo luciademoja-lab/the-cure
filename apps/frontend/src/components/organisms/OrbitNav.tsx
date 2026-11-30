@@ -68,8 +68,9 @@ export function OrbitNav() {
 
   // Chi non è entrato vede tutto il cerchio (è la vetrina); chi è entrato solo ciò che ha scoperto.
   const shown = (key: string) => !isAuthenticated || (visible ? visible.includes(key as never) : key === 'journal');
-  const links = PAGES.map((p) => ({ path: p.path, label: t(p.label), shown: shown(p.key) }));
-  const guide = isAuthenticated && isHome && visible !== null && visible.length === 1;
+  // Elayra non è più una voce del menu: la si raggiunge toccando la fata.
+  const links = PAGES.filter((p) => p.key !== 'journal').map((p) => ({ path: p.path, label: t(p.label), shown: shown(p.key) }));
+  const guide = false;
 
   useEffect(() => {
     const onResize = () => {
@@ -190,11 +191,6 @@ export function OrbitNav() {
                     {label}
                   </button>
                   <span className="orbit-spark" aria-hidden="true" />
-                  {guide && path === '/journal' && (
-                    <span className="orbit-guide-hint">
-                      <ElayraWhisper text={t('guide.home')} delay={1400} />
-                    </span>
-                  )}
                   </>
                   )}
                 </span>
