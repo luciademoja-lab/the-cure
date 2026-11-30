@@ -23,6 +23,22 @@ import './fairy.css';
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
 export const FAIRY_HOME = '/journal';
 /** Pagine dove la lucciola non c'è: solo quelle per entrare. */
+const HINT_KEY = 'elayra.sleepHint.hidden';
+function readHintHidden() {
+  try {
+    return window.localStorage.getItem(HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeHintHidden() {
+  try {
+    window.localStorage.setItem(HINT_KEY, '1');
+  } catch {
+    /* niente storage: resta nascosto solo per questa visita */
+  }
+}
+
 const NO_FAIRY = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 const WAKE_DELAY_MS = 2000;
@@ -99,6 +115,7 @@ export function FairyStage() {
   const [typed, setTyped] = useState(0);
   const [idle, setIdle] = useState(false);
   const [scrollOpen, setScrollOpen] = useState(false);
+  const [hintHidden, setHintHidden] = useState(readHintHidden);
   const chat = useFairyChat();
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => {
@@ -324,6 +341,27 @@ export function FairyStage() {
       >
         <Firefly pose={pose} />
       </button>
+
+      {phase === 'asleep' && !hintHidden && (
+        <div
+          className={`fairy-sleep-hint ${home ? 'is-home' : ''}`}
+          style={home ? { left: x + size / 2, bottom: vp.h - y + 6 } : { right: vp.w - x - size, bottom: vp.h - y + 6 }}
+        >
+          <button type="button" className="fairy-sleep-hint-text" onClick={() => wake(home ? 'home' : 'page')}>
+            {t('fairy.sleepHint')}
+          </button>
+          <button
+            type="button"
+            className="fairy-sleep-hint-hide"
+            onClick={() => {
+              setHintHidden(true);
+              writeHintHidden();
+            }}
+          >
+            {t('fairy.sleepHintHide')}
+          </button>
+        </div>
+      )}
 
       {showBubble && (
         <div className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`} style={bubbleStyle} role="log" aria-live="polite">

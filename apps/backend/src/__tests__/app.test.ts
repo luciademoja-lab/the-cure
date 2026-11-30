@@ -340,9 +340,27 @@ describe('chat', () => {
     const call = streamCalls[0];
     expect(call.system[0].text).toContain('Sei Elayra');
     expect(call.system[0].text).toContain("Il nome dell'utente è: Lumira");
-    expect(call.messages).toEqual([
-      { role: 'user', content: [{ type: 'text', text: 'mi sento sola', cache_control: { type: 'ephemeral' } }] },
-    ]);
+    expect(call.messages).toHaveLength(1);
+    expect(call.messages[0].content[0].text).toMatch(/^\[adesso è .+\] mi sento sola$/);
+    // Nel database il messaggio resta com'è stato scritto, senza l'ora.
+    expect(messages[0].content).toBe('mi sento sola');
+  });
+
+  it('dice a Elayra quando sono state scritte le frasi passate e quanto tempo è passato', async () => {
+    messages = [
+      { id: 'o1', role: 'user', content: 'stasera pizzeria con gli amici', journaled: true, created_at: '2026-11-26T20:40:00.000Z' },
+      { id: 'o2', role: 'assistant', content: 'Che bello, divertiti.', journaled: true, created_at: '2026-11-26T20:41:00.000Z' },
+    ];
+    vi.setSystemTime(new Date('2026-11-30T09:39:00.000Z'));
+    await request(app).post('/api/chat').set(authed).set('X-Timezone', 'Europe/Rome').send({ content: 'buongiorno' });
+    vi.useRealTimers();
+    const sent = streamCalls[0].messages;
+    const flat = JSON.stringify(sent);
+    expect(flat).toContain('[giovedì 26 novembre');
+    expect(flat).toContain('stasera pizzeria');
+    expect(flat).toContain('adesso è lunedì 30 novembre');
+    expect(flat).toContain('4 giorni fa');
+    expect(streamCalls[0].system[0].text).toContain('IL TEMPO');
   });
 
   it('porta con sé la storia della conversazione', async () => {
