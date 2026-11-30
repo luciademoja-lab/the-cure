@@ -5,7 +5,7 @@ import { buildElayraSystemPrompt } from '../elayra.prompt';
 import { stripMarks } from '../discovery';
 import { HttpError } from './supabase';
 import { reportUsage } from '../metering';
-import { FORGE_AREAS, FORGE_PROJECT_TYPES, FORGE_STYLES, ForgeDraft, sanitizeDraft } from '../forge';
+import { FORGE_AREAS, FORGE_PROJECT_TYPES, FORGE_SKILLS, FORGE_STYLES, ForgeDraft, sanitizeDraft } from '../forge';
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -242,20 +242,38 @@ export const aiService = {
    * Valuta se nella conversazione c'è un progetto o un'idea creativa che la persona sta sviluppando.
    * Restituisce una bozza di profilo per la Forgia, oppure null se non c'è (ancora) niente del genere.
    */
-  async assessForge(turns: ChatTurn[]): Promise<ForgeDraft | null> {
+  /**
+   * Cerca nei racconti della persona un progetto per la Forgia e lo descrive.
+   * - existing: i progetti che ha già (se ne cerca uno diverso);
+   * - focus: un progetto preciso da (ri)descrivere, o ciò che la persona ha scritto per indicarlo.
+   */
+  async assessForge(turns: ChatTurn[], opts: { existing?: string[]; focus?: string } = {}): Promise<ForgeDraft | null> {
     const transcript = turns
       .filter((t) => t.role === 'user')
       .map((t) => `UTENTE: ${t.content}`)
       .join('\n')
       .slice(-16000);
-    if (!transcript.trim()) return null;
+    if (!transcript.trim() && !opts.focus) return null;
+    const existing = (opts.existing || []).filter(Boolean).slice(0, 10);
+    const guide = [
+      opts.focus
+        ? `Concentrati SOLO su questo progetto, e ignora gli altri: «${opts.focus.slice(0, 600)}». Descrivilo con ciò che la persona ne racconta.`
+        : '',
+      existing.length && !opts.focus
+        ? `La persona ha già questi progetti: ${existing.map((e) => `«${e}»`).join(', ')}. Cerca un progetto DIVERSO da questi; se non c'è, has_project è false.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const message = await createMetered(tuned({
       model: config.lightModel,
       max_tokens: 2000,
       system:
         "Leggi i messaggi di una persona e stabilisci se sta sviluppando un progetto o un'idea creativa concreta (qualcosa che vuole costruire, scrivere, avviare). " +
         `Non basta un desiderio vago o uno sfogo. Se il progetto c'è, descrivilo ${lang()} usando solo ciò che la persona ha detto del progetto. ` +
-        'Nel riassunto non mettere MAI dettagli intimi: niente salute, famiglia, relazioni, soldi, stati d\'animo, luoghi o nomi di persone.',
+        'Nel riassunto non mettere MAI dettagli intimi: niente salute, famiglia, relazioni, soldi, stati d\'animo, luoghi o nomi di persone. ' +
+        'Indica anche le competenze: quelle che la persona dimostra o dice di avere (skills_offered) e quelle che al progetto mancano e servirebbero da qualcun altro (skills_needed). Solo se emergono da ciò che racconta. ' +
+        guide,
       tools: [
         {
           name: 'valuta_forgia',
@@ -269,13 +287,15 @@ export const aiService = {
               areas: { type: 'array', items: { type: 'string', enum: [...FORGE_AREAS] }, minItems: 1, maxItems: 3 },
               project_type: { type: 'string', enum: [...FORGE_PROJECT_TYPES] },
               style: { type: 'string', enum: [...FORGE_STYLES], description: 'Come comunica la persona' },
+              skills_offered: { type: 'array', items: { type: 'string', enum: [...FORGE_SKILLS] }, maxItems: 4, description: 'Cosa la persona sa fare e porta al progetto' },
+              skills_needed: { type: 'array', items: { type: 'string', enum: [...FORGE_SKILLS] }, maxItems: 4, description: 'Cosa manca al progetto e servirebbe da altri' },
             },
             required: ['has_project'],
           },
         },
       ],
       tool_choice: { type: 'tool', name: 'valuta_forgia' },
-      messages: [{ role: 'user', content: transcript }],
+      messages: [{ role: 'user', content: transcript || `UTENTE: ${opts.focus}` }],
     }));
     const block = message.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
     const input = (block?.input || {}) as Record<string, unknown>;
