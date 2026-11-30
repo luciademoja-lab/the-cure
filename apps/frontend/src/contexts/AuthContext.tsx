@@ -10,6 +10,7 @@ function authCode(error: { code?: string; status?: number; message?: string }): 
   if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'email_not_confirmed';
   if (code === 'user_already_exists' || /already registered|already exists/i.test(msg)) return 'user_already_exists';
   if (code === 'weak_password' || /password should/i.test(msg)) return 'weak_password';
+  if (code === 'user_banned' || /banned/i.test(msg)) return 'banned';
   if (/captcha/i.test(code + msg)) return 'captcha';
   if (error.status === 429 || /rate limit/i.test(code + msg)) return 'rate_limit';
   if (code === 'invalid_credentials' || /invalid login/i.test(msg)) return 'invalid_credentials';

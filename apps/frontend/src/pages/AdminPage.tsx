@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { apiGet, apiPatch } from '../lib/api';
 import { useAccount } from '../contexts/AccountContext';
+import { BlacklistView, Grant, ManagedPerson, PersonManager, STATUS_LABEL } from '../components/admin/PersonManager';
 
 /**
  * Il backoffice di Lumira (solo amministratrici): come viene usata l'app e la bacheca dei feedback
@@ -23,6 +24,12 @@ type Daily = {
 };
 
 type Person = {
+  id: string;
+  email: string | null;
+  status: ManagedPerson['status'];
+  is_admin: boolean;
+  paid: string | null;
+  grants: Grant[];
   nickname: string;
   provider: string;
   plan: string;
@@ -163,6 +170,8 @@ function StatsView() {
   const [days, setDays] = useState(30);
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState('');
+  const [managing, setManaging] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -183,6 +192,11 @@ function StatsView() {
   if (!stats) return <p className="profile-muted">Carico le statistiche…</p>;
 
   const T = stats.totals;
+  const managed = managing ? stats.people.find((p) => p.id === managing) : undefined;
+  const q = filter.trim().toLowerCase();
+  const people = q
+    ? stats.people.filter((p) => p.nickname.toLowerCase().includes(q) || (p.email || '').toLowerCase().includes(q))
+    : stats.people;
   const onboarded = T.onboarded || 0;
   return (
     <>
@@ -307,8 +321,11 @@ function StatsView() {
       </section>
 
       <section className="card admin-panel">
-        <h3>Persone ({stats.people.length})</h3>
-        <p className="profile-muted profile-small">Solo dati d'uso: nessun contenuto delle conversazioni o del diario.</p>
+        <div className="admin-panel-head">
+          <h3>Persone ({stats.people.length})</h3>
+          <input type="search" className="admin-search" placeholder="Cerca nome o email" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        </div>
+        <p className="profile-muted profile-small">Solo dati d'uso: nessun contenuto delle conversazioni o del diario. Clicca “Gestisci” per piani, disattivazione, ban o cancellazione.</p>
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -322,13 +339,16 @@ function StatsView() {
                 <th>Pagine</th>
                 <th>Piano</th>
                 <th>Accesso</th>
+                <th>Stato</th>
+                <th />
               </tr>
             </thead>
             <tbody>
-              {stats.people.map((p, i) => (
-                <tr key={i} className={p.onboarded ? '' : 'is-muted'}>
-                  <td>
+              {people.map((p) => (
+                <tr key={p.id || p.signed_up} className={p.onboarded && (p.status || 'active') === 'active' ? '' : 'is-muted'}>
+                  <td title={p.email || ''}>
                     {p.nickname}
+                    {p.is_admin && <span className="admin-tag">admin</span>}
                     {!p.confirmed && <span className="admin-tag">da confermare</span>}
                     {p.confirmed && !p.onboarded && <span className="admin-tag">non entrata</span>}
                   </td>
@@ -338,14 +358,26 @@ function StatsView() {
                   <td>{p.messages}</td>
                   <td>{p.diary_pages}</td>
                   <td title={p.pages.map((k) => PAGE_LABEL[k] || k).join(', ')}>{p.pages.length}/9</td>
-                  <td>{p.plan}</td>
+                  <td>
+                    {p.plan}
+                    {(p.grants || []).length > 0 && <span className="admin-tag">regalo</span>}
+                  </td>
                   <td>{p.provider}</td>
+                  <td>
+                    <span className={`admin-status admin-status--${p.status || 'active'}`}>{STATUS_LABEL[p.status || 'active']}</span>
+                  </td>
+                  <td>
+                    <button disabled={!p.id} type="button" className="admin-link-btn" onClick={() => setManaging(p.id)}>
+                      Gestisci
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+      {managed && <PersonManager person={{ ...managed, grants: managed.grants || [] }} onClose={() => setManaging(null)} onChanged={() => void load()} />}
     </>
   );
 }
@@ -471,7 +503,7 @@ function BoardView() {
 
 export function AdminPage() {
   const { account } = useAccount();
-  const [tab, setTab] = useState<'stats' | 'board'>('stats');
+  const [tab, setTab] = useState<'stats' | 'board' | 'blacklist'>('stats');
   if (account && !account.isAdmin) return <Navigate to="/journal" replace />;
   if (!account) return null;
   return (
@@ -485,9 +517,12 @@ export function AdminPage() {
           <button type="button" role="tab" aria-selected={tab === 'board'} className={tab === 'board' ? 'is-on' : ''} onClick={() => setTab('board')}>
             Bacheca feedback
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'blacklist'} className={tab === 'blacklist' ? 'is-on' : ''} onClick={() => setTab('blacklist')}>
+            Blacklist
+          </button>
         </div>
       </header>
-      {tab === 'stats' ? <StatsView /> : <BoardView />}
+      {tab === 'stats' ? <StatsView /> : tab === 'board' ? <BoardView /> : <BlacklistView />}
     </main>
   );
 }

@@ -247,3 +247,15 @@ export async function handleWebhook(rawBody: Buffer, signature: string | undefin
   }
   return event.type;
 }
+
+/** Chiude subito un abbonamento su Stripe (usato quando un account viene cancellato dal backoffice). */
+export async function cancelSubscriptionNow(subscriptionId: string): Promise<void> {
+  if (!subscriptionId || !config.stripeSecretKey) return;
+  try {
+    await stripe().subscriptions.cancel(subscriptionId);
+  } catch (e) {
+    // Già chiuso su Stripe: va bene così.
+    if ((e as { code?: string })?.code === 'resource_missing') return;
+    throw e;
+  }
+}
