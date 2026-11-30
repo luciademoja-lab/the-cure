@@ -7,7 +7,7 @@ import { TextArea } from '../components/atoms/TextArea';
 
 describe('TextArea', () => {
   it('renders textarea with placeholder', () => {
-    render(<TextArea placeholder="Enter text here" />);
+    render(<TextArea value="" onChange={vi.fn()} placeholder="Enter text here" />);
     
     const textarea = screen.getByPlaceholderText('Enter text here');
     expect(textarea).toBeInTheDocument();
@@ -49,14 +49,14 @@ describe('TextArea', () => {
   });
 
   it('disables textarea when disabled prop is true', () => {
-    render(<TextArea disabled />);
+    render(<TextArea value="" onChange={vi.fn()} disabled />);
     
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     expect(textarea.disabled).toBe(true);
   });
 
   it('applies custom className', () => {
-    render(<TextArea className="custom-textarea" />);
+    render(<TextArea value="" onChange={vi.fn()} className="custom-textarea" />);
     
     const textarea = screen.getByRole('textbox');
     expect(textarea).toHaveClass('custom-textarea');
@@ -85,7 +85,7 @@ describe('TextArea', () => {
   });
 
   it('respects rows prop', () => {
-    const { container } = render(<TextArea rows={10} />);
+    const { container } = render(<TextArea value="" onChange={vi.fn()} rows={10} />);
     
     const textarea = container.querySelector('textarea');
     expect(textarea).toHaveAttribute('rows', '10');
@@ -108,7 +108,7 @@ describe('TextArea', () => {
   });
 
   it('supports autoFocus', () => {
-    render(<TextArea autoFocus />);
+    render(<TextArea value="" onChange={vi.fn()} autoFocus />);
     
     const textarea = screen.getByRole('textbox');
     expect(textarea).toHaveFocus();

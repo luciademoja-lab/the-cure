@@ -48,7 +48,9 @@ describe('Backoffice', () => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('chi non è amministratrice viene rimandata al diario', () => {
     renderAdmin(false);

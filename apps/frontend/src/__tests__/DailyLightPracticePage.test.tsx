@@ -58,8 +58,8 @@ describe('DailyLightPracticePage', () => {
     renderWithProviders(<DailyLightPracticePage />);
     
     await waitFor(() => {
-      expect(screen.getByText(/Morning/i)).toBeInTheDocument();
-      expect(screen.getByText(/Evening|Rest/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Morning Light Activation' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Evening Reflection & Rest' })).toBeInTheDocument();
     });
   });
 
