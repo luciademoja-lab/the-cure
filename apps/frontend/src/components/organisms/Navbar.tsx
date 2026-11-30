@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NavLink } from '../atoms/NavLink';
 import { SacredSymbol } from '../atoms/SacredSymbol';
 import { useTranslation } from '../../i18n/I18nProvider';
@@ -88,10 +88,10 @@ export function Navbar() {
     <nav className="navbar" role="navigation" aria-label={t('nav.home')}>
       <div className="navbar-container">
         <div className="navbar-brand">
-          <a href={isAuthenticated ? '/journal' : '/'} className="brand-link">
+          <Link to={isAuthenticated ? '/journal' : '/'} className="brand-link">
             <SacredSymbol kind="all" size={26} className="brand-symbol" />
             <span className="brand-name">{t('nav.home')}</span>
-          </a>
+          </Link>
         </div>
         <ul className="navbar-links">
           {links.map(({ path, label }) => (

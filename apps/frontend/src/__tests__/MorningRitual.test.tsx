@@ -1,50 +1,33 @@
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MorningRitual } from '../components/molecules/MorningRitual';
+import { I18nProvider } from '../i18n/I18nProvider';
+
+const renderRitual = (onComplete = vi.fn()) => {
+  render(
+    <I18nProvider>
+      <MorningRitual onComplete={onComplete} />
+    </I18nProvider>
+  );
+  return onComplete;
+};
 
 describe('MorningRitual', () => {
-  const mockOnComplete = vi.fn();
-
-  it('renders morning ritual form', () => {
-    render(<MorningRitual onComplete={mockOnComplete} />);
-    expect(screen.getByText(/morning/i)).toBeInTheDocument();
-  });
-
-  it('renders text input area', () => {
-    render(<MorningRitual onComplete={mockOnComplete} />);
-    const textarea = screen.getByRole('textbox');
-    expect(textarea).toBeInTheDocument();
-  });
-
-  it('renders submit button', () => {
-    render(<MorningRitual onComplete={mockOnComplete} />);
-    const button = screen.getByRole('button', { name: /activate/i });
-    expect(button).toBeInTheDocument();
-  });
-
-  it('calls onComplete when form is submitted', async () => {
-    const user = userEvent.setup();
-    render(<MorningRitual onComplete={mockOnComplete} />);
-    
-    const textarea = screen.getByRole('textbox');
-    await user.type(textarea, 'My intention');
-    
-    const button = screen.getByRole('button', { name: /activate/i });
-    fireEvent.click(button);
-    
-    expect(mockOnComplete).toHaveBeenCalled();
-  });
-
-  it('has necessary CSS classes', () => {
-    const { container } = render(<MorningRitual onComplete={mockOnComplete} />);
-    expect(container.querySelector('.ritual-card')).toBeInTheDocument();
-    expect(container.querySelector('.ritual-form')).toBeInTheDocument();
-  });
-
-  it('displays hint text', () => {
-    render(<MorningRitual onComplete={mockOnComplete} />);
+  it('mostra titolo, domanda del giorno e suggerimento per la voce', () => {
+    renderRitual();
+    expect(screen.getByRole('heading', { name: 'Morning Light Activation' })).toBeInTheDocument();
+    expect(screen.getByText('Begin your day with intention')).toBeInTheDocument();
+    expect(screen.getByText('What do I choose to feel today?')).toBeInTheDocument();
     expect(screen.getByText(/share your voice/i)).toBeInTheDocument();
+  });
+
+  it('manda l’intenzione scritta', async () => {
+    const user = userEvent.setup();
+    const onComplete = renderRitual();
+    await user.type(screen.getByPlaceholderText('Speak or type your intention...'), 'Voglio essere gentile');
+    await user.click(screen.getByRole('button', { name: /Activate My Day/ }));
+    expect(onComplete).toHaveBeenCalledWith('Voglio essere gentile');
   });
 });

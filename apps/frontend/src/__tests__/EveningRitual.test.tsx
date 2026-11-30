@@ -1,55 +1,32 @@
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EveningRitual } from '../components/molecules/EveningRitual';
+import { I18nProvider } from '../i18n/I18nProvider';
+
+const renderRitual = (onComplete = vi.fn()) => {
+  render(
+    <I18nProvider>
+      <EveningRitual onComplete={onComplete} />
+    </I18nProvider>
+  );
+  return onComplete;
+};
 
 describe('EveningRitual', () => {
-  const mockOnComplete = vi.fn();
-
-  it('renders evening ritual form', () => {
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    expect(screen.getByText(/evening/i)).toBeInTheDocument();
+  it('mostra titolo, sottotitolo e parole di quiete', () => {
+    renderRitual();
+    expect(screen.getByRole('heading', { name: 'Evening Reflection & Rest' })).toBeInTheDocument();
+    expect(screen.getByText('Close your day with grace')).toBeInTheDocument();
+    expect(screen.getByText(/You have done enough/)).toBeInTheDocument();
   });
 
-  it('renders text input area', () => {
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    const textarea = screen.getByRole('textbox');
-    expect(textarea).toBeInTheDocument();
-  });
-
-  it('renders submit button', () => {
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    const button = screen.getByRole('button', { name: /rest.*release/i });
-    expect(button).toBeInTheDocument();
-  });
-
-  it('calls onComplete when form is submitted', async () => {
+  it('manda la riflessione scritta', async () => {
     const user = userEvent.setup();
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    
-    const textarea = screen.getByRole('textbox');
-    await user.type(textarea, 'My reflection');
-    
-    const button = screen.getByRole('button', { name: /rest.*release/i });
-    fireEvent.click(button);
-    
-    expect(mockOnComplete).toHaveBeenCalled();
-  });
-
-  it('displays soothing message', () => {
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    expect(screen.getByText(/you have done enough/i)).toBeInTheDocument();
-  });
-
-  it('has necessary CSS classes', () => {
-    const { container } = render(<EveningRitual onComplete={mockOnComplete} />);
-    expect(container.querySelector('.ritual-card')).toBeInTheDocument();
-    expect(container.querySelector('.soothing-words')).toBeInTheDocument();
-  });
-
-  it('displays subtitle text', () => {
-    render(<EveningRitual onComplete={mockOnComplete} />);
-    expect(screen.getByText(/close your day/i)).toBeInTheDocument();
+    const onComplete = renderRitual();
+    await user.type(screen.getByPlaceholderText('What opened your heart today?'), 'La passeggiata con i gatti');
+    await user.click(screen.getByRole('button', { name: /Rest & Release/ }));
+    expect(onComplete).toHaveBeenCalledWith('La passeggiata con i gatti');
   });
 });

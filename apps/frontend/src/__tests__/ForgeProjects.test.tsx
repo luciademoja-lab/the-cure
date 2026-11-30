@@ -31,7 +31,9 @@ describe('Forgia con più progetti', () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (init?.method === 'PATCH' ? new Response(null, { status: 204 }) : json(state)));
     vi.stubGlobal('fetch', fetchMock);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('mostra ogni progetto con le sue competenze e i suoi incontri, e conferma una bozza', async () => {
     const user = userEvent.setup();

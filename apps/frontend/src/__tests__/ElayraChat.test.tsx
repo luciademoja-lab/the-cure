@@ -208,7 +208,9 @@ describe('consenso a crescere in chat', () => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('il marcatore diventa due pulsanti; scelto “sì”, resta la conferma', async () => {
     const user = userEvent.setup();
