@@ -7,7 +7,7 @@
 
 .fairy-aura { opacity: calc(var(--glow, 0.8) * 0.9); transition: opacity 1.2s ease; transform-origin: 100px 112px; animation: fairy-aura 5.5s ease-in-out infinite; }
 .fairy-pose-stretch .fairy-aura { animation: fairy-burst 1.6s ease-out 1; }
-.fairy-svg { filter: drop-shadow(0 0 calc(var(--glow, 0.8) * 10px) rgba(255, 216, 130, 0.75)); transition: filter 1.2s ease; }
+.fairy-svg { filter: drop-shadow(0 0 calc(var(--glow, 0.8) * 6px) rgba(255, 216, 130, 0.6)); transition: filter 1.2s ease; }
 
 /* Respira e galleggia */
 .fairy-float { animation: fairy-float 6s ease-in-out infinite; transform-origin: 100px 120px; }
@@ -16,7 +16,7 @@
 .fairy-pose-sad .fairy-float { animation-duration: 10s; }
 .fairy-breath { animation: fairy-breath 4.6s ease-in-out infinite; transform-origin: 100px 118px; }
 .fairy-pose-sleep .fairy-breath { animation-duration: 6.4s; }
-.fairy-skirt { animation: fairy-sway 7s ease-in-out infinite; transform-origin: 100px 114px; }
+.fairy-gown { animation: fairy-sway 7s ease-in-out infinite; transform-origin: 100px 104px; }
 
 /* Ali che vibrano: veloci da sveglia, quasi ferme quando dorme */
 .fairy-wing { transform-origin: 99px 101px; animation: fairy-wing 0.9s ease-in-out infinite alternate; }
@@ -24,8 +24,8 @@
 .fairy-pose-yogi .fairy-wing, .fairy-pose-sad .fairy-wing { animation-duration: 2.6s; }
 .fairy-pose-energetic .fairy-wing, .fairy-pose-happy .fairy-wing, .fairy-pose-stretch .fairy-wing { animation-duration: 0.35s; }
 
-.fairy-eyes { animation: fairy-blink 5.2s infinite; transform-origin: 100px 66px; }
-.fairy-mouth-talk { animation: fairy-talk 0.32s ease-in-out infinite alternate; transform-origin: 100px 73.4px; }
+.fairy-eyes { animation: fairy-blink 5.2s infinite; transform-origin: 100px 46px; }
+.fairy-mouth-talk { animation: fairy-talk 0.32s ease-in-out infinite alternate; transform-origin: 100px 53.6px; }
 .fairy-waving { animation: fairy-wave 0.55s ease-in-out infinite alternate; }
 
 /* Triste: un po' più fredda; compassionevole: più calda */
@@ -35,7 +35,7 @@
 @keyframes fairy-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes fairy-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes fairy-breath { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.025, 1.035); } }
-@keyframes fairy-sway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }
+@keyframes fairy-sway { 0%, 100% { transform: rotate(-0.8deg); } 50% { transform: rotate(0.8deg); } }
 @keyframes fairy-wing { from { transform: rotate(-7deg) scaleX(1); } to { transform: rotate(3deg) scaleX(0.88); } }
 @keyframes fairy-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes fairy-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.15); } }
@@ -171,3 +171,6 @@ body.fairy-open { overflow: hidden; }
   .fairy-input { bottom: 8px; border-radius: 18px; }
   .fairy-disclaimer { display: none; }
 }
+.fairy-gown { transition: opacity 0.9s ease; }
+.fairy-hair-strands { animation: fairy-hair 7s ease-in-out infinite; transform-origin: 100px 40px; }
+@keyframes fairy-hair { 0%, 100% { transform: rotate(-0.6deg); } 50% { transform: rotate(0.8deg); } }

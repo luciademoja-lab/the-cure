@@ -17,87 +17,76 @@ type Joints = {
   lF: number; // gomito
   rU: number;
   rF: number;
-  lT: number; // gamba sinistra: anca
-  lS: number; // ginocchio
-  rT: number;
-  rS: number;
   wings: number; // 1 = aperte, meno = chiuse
   glow: number;
   eyes: 'open' | 'closed' | 'up' | 'soft';
   mouth: 'smile' | 'big' | 'sad' | 'small' | 'o';
+  /** La veste: lunga in piedi, raccolta quando è seduta. */
+  seated?: boolean;
 };
 
 const BASE: Joints = {
   root: 0, x: 0, y: 0, head: 0,
-  lU: 14, lF: -18, rU: -14, rF: 18,
-  lT: 4, lS: -2, rT: -4, rS: 2,
+  lU: 8, lF: -12, rU: -8, rF: 12,
   wings: 1, glow: 0.8, eyes: 'open', mouth: 'smile',
 };
 
 export const POSES: Record<FairyPose, Joints> = {
   serene: BASE,
   sleep: {
-    ...BASE, root: -80, x: 4, y: 34, head: -14,
-    lU: -30, lF: -128, rU: 22, rF: 128,
-    lT: 28, lS: -58, rT: 18, rS: -42,
-    wings: 0.5, glow: 0.34, eyes: 'closed', mouth: 'small',
+    ...BASE, root: -82, x: 6, y: 28, head: -12,
+    lU: -12, lF: -138, rU: 14, rF: 138,
+    wings: 0.55, glow: 0.34, eyes: 'closed', mouth: 'small',
   },
   stretch: {
-    ...BASE, y: -8, head: -5,
-    lU: 165, lF: 4, rU: -165, rF: -4,
-    lT: 6, lS: 4, rT: -6, rS: -4,
-    wings: 1.25, glow: 1.5, eyes: 'open', mouth: 'o',
+    ...BASE, y: -6, head: -4,
+    lU: 168, lF: 6, rU: -168, rF: -6,
+    wings: 1.2, glow: 1.5, eyes: 'open', mouth: 'o',
   },
   happy: {
-    ...BASE, y: -4, head: -7,
-    lU: 118, lF: 26, rU: -118, rF: -26,
-    lT: 12, lS: 26, rT: -6, rS: 10,
-    wings: 1.15, glow: 1.15, mouth: 'big',
+    ...BASE, y: -3, head: -6,
+    lU: 68, lF: 22, rU: -68, rF: -22,
+    wings: 1.12, glow: 1.15, mouth: 'big',
   },
   sad: {
-    ...BASE, y: 8, head: 11,
-    lU: 3, lF: -34, rU: -3, rF: 34,
-    lT: 2, lS: 0, rT: -2, rS: 0,
+    ...BASE, y: 6, head: 10,
+    lU: 5, lF: -37, rU: -5, rF: 37,
     wings: 0.72, glow: 0.45, eyes: 'soft', mouth: 'sad',
   },
   compassion: {
-    ...BASE, y: 2, head: -10,
-    lU: 20, lF: -145, rU: -20, rF: 145,
-    lT: 5, lS: -4, rT: -5, rS: 4,
+    ...BASE, y: 2, head: -9,
+    lU: 15, lF: -141, rU: -15, rF: 141,
     wings: 0.95, glow: 1, eyes: 'soft', mouth: 'smile',
   },
   curious: {
-    ...BASE, root: 4, head: 15,
-    lU: 38, lF: -100, rU: -20, rF: 171,
-    lT: 8, lS: 14, rT: -4, rS: 0,
+    ...BASE, root: 3, head: 13,
+    lU: 34, lF: -96, rU: 79, rF: 144,
     wings: 1.05, glow: 0.9, eyes: 'open', mouth: 'small',
   },
   energetic: {
-    ...BASE, root: -6, y: -10, head: -6,
-    lU: 152, lF: -12, rU: -152, rF: 12,
-    lT: 32, lS: -14, rT: -36, rS: 44,
-    wings: 1.25, glow: 1.3, mouth: 'big',
+    ...BASE, root: -5, y: -8, head: -6,
+    lU: 150, lF: -14, rU: -150, rF: 14,
+    wings: 1.22, glow: 1.3, mouth: 'big',
   },
   think: {
-    ...BASE, head: 9,
-    lU: -24, lF: -96, rU: -20, rF: 171,
+    ...BASE, head: 8,
+    lU: -22, lF: -92, rU: 79, rF: 144,
     wings: 0.95, glow: 0.85, eyes: 'up', mouth: 'small',
   },
   yogi: {
-    ...BASE, y: 12, head: 0,
-    lU: 30, lF: -62, rU: -30, rF: 62,
-    lT: 78, lS: -140, rT: -78, rS: 140,
-    wings: 0.9, glow: 0.75, eyes: 'closed', mouth: 'smile',
+    ...BASE, y: 24, head: 0,
+    lU: 25, lF: -12, rU: -25, rF: 12,
+    wings: 0.9, glow: 0.75, eyes: 'closed', mouth: 'smile', seated: true,
   },
   listen: {
-    ...BASE, head: 10,
-    lU: 10, lF: -40, rU: -10, rF: 40,
+    ...BASE, head: 8,
+    lU: 10, lF: -32, rU: -10, rF: 32,
     wings: 1, glow: 0.85, eyes: 'open', mouth: 'smile',
   },
   wave: {
-    ...BASE, head: -8,
-    lU: 10, lF: -24, rU: -158, rF: -22,
-    wings: 1.1, glow: 1, eyes: 'open', mouth: 'big',
+    ...BASE, head: -7,
+    lU: 8, lF: -18, rU: -150, rF: -28,
+    wings: 1.08, glow: 1, eyes: 'open', mouth: 'big',
   },
 };
 
@@ -105,6 +94,17 @@ export const POSES: Record<FairyPose, Joints> = {
 const rot = (deg: number, ox: number, oy: number): CSSProperties => ({
   transform: `rotate(${deg}deg)`,
   transformOrigin: `${ox}px ${oy}px`,
+});
+
+/** Capelli sottili: tante ciocche leggere, sempre uguali. */
+const STRANDS = Array.from({ length: 22 }, (_, i) => {
+  const side = i % 2 ? 1 : -1;
+  const k = Math.floor(i / 2);
+  const startX = 100 + side * (2 + k * 0.85);
+  const outX = 100 + side * (9.5 + k * 0.55);
+  const end = 128 + ((i * 37) % 30);
+  const sway = side * (2 + (k % 4));
+  return `M${startX} 36.5 C ${outX + side * 1.5} 42, ${outX} 70, ${outX + sway * 0.4} 95 S ${outX + sway} ${end - 12}, ${outX + sway * 0.6} ${end}`;
 });
 
 type Props = {
@@ -143,15 +143,15 @@ export function FairyArt({ pose, talking = false, className = '', sparkle = 1 }:
             <stop offset="100%" stopColor="#e7b993" />
           </linearGradient>
           <linearGradient id={g('hair')} x1="0" y1="0" x2="0.3" y2="1">
-            <stop offset="0%" stopColor="#fff3cf" />
-            <stop offset="25%" stopColor="#f6d27c" />
-            <stop offset="65%" stopColor="#dca447" />
-            <stop offset="100%" stopColor="#b9792a" stopOpacity="0.7" />
+            <stop offset="0%" stopColor="#fffbea" />
+            <stop offset="30%" stopColor="#f8e3a6" />
+            <stop offset="70%" stopColor="#e6bd62" />
+            <stop offset="100%" stopColor="#c99a45" stopOpacity="0.55" />
           </linearGradient>
           <linearGradient id={g('dress')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fffef6" />
-            <stop offset="45%" stopColor="#fdf0c8" />
-            <stop offset="100%" stopColor="#f2cd72" stopOpacity="0.95" />
+            <stop offset="0%" stopColor="#fff6e0" />
+            <stop offset="40%" stopColor="#efd49a" />
+            <stop offset="100%" stopColor="#c08a3c" stopOpacity="0.96" />
           </linearGradient>
           <linearGradient id={g('petal')} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#fffdf2" stopOpacity="0.95" />
@@ -162,6 +162,12 @@ export function FairyArt({ pose, talking = false, className = '', sparkle = 1 }:
             <stop offset="0%" stopColor="#fffbe8" stopOpacity="0.75" />
             <stop offset="45%" stopColor="#ffe7a6" stopOpacity="0.38" />
             <stop offset="100%" stopColor="#f5c860" stopOpacity="0.12" />
+          </radialGradient>
+          <radialGradient id={g('iris')} cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stopColor="#c9f0ff" />
+            <stop offset="35%" stopColor="#4aa8f0" />
+            <stop offset="80%" stopColor="#1b4f9c" />
+            <stop offset="100%" stopColor="#0a1f45" />
           </radialGradient>
           <filter id={g('soft')} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="6" />
@@ -176,107 +182,86 @@ export function FairyArt({ pose, talking = false, className = '', sparkle = 1 }:
         </defs>
 
         {/* Luce attorno */}
-        <circle className="fairy-aura" cx="100" cy="112" r="92" fill={url('aura')} />
+        <circle className="fairy-aura" cx="100" cy="112" r="96" fill={url('aura')} />
 
         <g className="fairy-float">
           <g className="fairy-joint" style={{ transform: `translate(${j.x}px, ${j.y}px) rotate(${j.root}deg)`, transformOrigin: '100px 130px' }}>
-            {/* Ali: quattro, sottili come vetro, con le nervature d'oro */}
-            <g className="fairy-joint" style={{ transform: `scale(${j.wings}, ${0.85 + j.wings * 0.15})`, transformOrigin: '100px 100px' }}>
+            {/* Ali: lunghe e sottili, come vetro, con le nervature d'oro */}
+            <g className="fairy-joint" style={{ transform: `scale(${j.wings}, ${0.85 + j.wings * 0.15})`, transformOrigin: '100px 86px' }}>
               {[false, true].map((mirror) => (
                 <g key={String(mirror)} transform={mirror ? 'matrix(-1 0 0 1 200 0)' : undefined}>
                   <g className={`fairy-wing ${mirror ? 'is-right' : 'is-left'}`}>
-                    <path
-                      d="M99 97 C 86 72, 56 40, 36 50 C 20 58, 30 86, 58 98 C 74 105, 88 104, 98 103 Z"
-                      fill={url('wing')}
-                      stroke="#fff1c2"
-                      strokeOpacity="0.85"
-                      strokeWidth="0.8"
-                    />
-                    <path d="M98 100 C 80 88, 60 70, 42 56 M96 101 C 78 96, 58 90, 40 74 M95 102 C 80 102, 66 100, 52 94" fill="none" stroke="#fff3c4" strokeOpacity="0.55" strokeWidth="0.5" />
-                    <path
-                      d="M99 104 C 84 110, 58 122, 54 142 C 51 158, 70 160, 82 140 C 89 128, 95 116, 99 108 Z"
-                      fill={url('wing')}
-                      stroke="#fff1c2"
-                      strokeOpacity="0.8"
-                      strokeWidth="0.7"
-                    />
-                    <path d="M98 107 C 86 120, 70 134, 60 148 M97 109 C 90 124, 82 136, 76 146" fill="none" stroke="#fff3c4" strokeOpacity="0.5" strokeWidth="0.45" />
-                    <circle cx="48" cy="62" r="1.2" fill="#fffbe6" opacity="0.9" />
-                    <circle cx="62" cy="140" r="0.9" fill="#fffbe6" opacity="0.8" />
+                    <path d="M99 82 C 86 60, 62 24, 42 16 C 30 13, 30 30, 46 50 C 60 67, 80 80, 98 88 Z" fill={url('wing')} stroke="#fff1c2" strokeOpacity="0.8" strokeWidth="0.6" />
+                    <path d="M98 85 C 82 66, 62 40, 44 22 M97 86 C 80 76, 60 58, 42 38 M96 87 C 82 82, 66 70, 52 58" fill="none" stroke="#fff3c4" strokeOpacity="0.5" strokeWidth="0.4" />
+                    <path d="M99 90 C 86 100, 66 122, 60 146 C 57 158, 67 158, 74 146 C 84 128, 94 106, 99 94 Z" fill={url('wing')} stroke="#fff1c2" strokeOpacity="0.75" strokeWidth="0.55" />
+                    <path d="M98 93 C 86 110, 72 132, 64 150" fill="none" stroke="#fff3c4" strokeOpacity="0.45" strokeWidth="0.4" />
+                    <circle cx="40" cy="20" r="1" fill="#fffbe6" opacity="0.9" />
                   </g>
                 </g>
               ))}
             </g>
 
-            {/* Capelli lunghi, dietro */}
-            <g className="fairy-joint" style={rot(j.head * 0.6, 100, 82)}>
-              <path
-                className="fairy-hair-back"
-                d="M86 50 C 89 37, 111 37, 114 50 C 121 62, 120 84, 123 104 C 126 124, 121 142, 127 160 C 117 154, 113 136, 110 120 C 108 108, 105 99, 100 97 C 95 99, 92 108, 90 120 C 87 136, 83 154, 73 160 C 79 142, 74 124, 77 104 C 80 84, 79 62, 86 50 Z"
-                fill={url('hair')}
-              />
-              <path d="M114 70 C 118 96, 118 124, 124 152 M86 70 C 82 96, 82 124, 76 152 M110 80 C 112 104, 112 124, 115 142 M90 80 C 88 104, 88 124, 85 142" fill="none" stroke="#fff4d0" strokeOpacity="0.45" strokeWidth="0.6" />
+            {/* Capelli lunghi e sottili, dietro */}
+            <g className="fairy-joint" style={rot(j.head * 0.5, 100, 66)}>
+              <path d="M90 38 C 92 31, 108 31, 110 38 C 115 56, 114 92, 117 132 C 108 138, 92 138, 83 132 C 86 92, 85 56, 90 38 Z" fill={url('hair')} opacity="0.55" />
+              <g className="fairy-hair-strands" fill="none" stroke={url('hair')} strokeLinecap="round">
+                {STRANDS.map((d, i) => (
+                  <path key={i} d={d} strokeWidth={i % 3 ? 0.7 : 1.1} opacity={0.75 + (i % 3) * 0.08} />
+                ))}
+              </g>
             </g>
 
-            {/* Gambe (sotto la gonna) */}
-            <Leg hip={[96, 138]} thigh={j.lT} shin={j.lS} fill={url('limb')} />
-            <Leg hip={[104, 138]} thigh={j.rT} shin={j.rS} fill={url('limb')} />
-
-            {/* Gonna di petali di luce */}
-            <g className="fairy-skirt">
-              {[-54, -36, -18, 0, 18, 36, 54].map((a) => (
-                <path
-                  key={`b${a}`}
-                  d="M100 114 C 90 126, 88 144, 100 162 C 112 144, 110 126, 100 114 Z"
-                  fill={url('petal')}
-                  opacity="0.7"
-                  transform={`rotate(${a} 100 114)`}
-                />
-              ))}
-              {[-40, -20, 0, 20, 40].map((a) => (
-                <path
-                  key={`f${a}`}
-                  d="M100 114 C 92 124, 91 138, 100 152 C 109 138, 108 124, 100 114 Z"
-                  fill={url('dress')}
-                  stroke="#fff6d2"
-                  strokeOpacity="0.7"
-                  strokeWidth="0.5"
-                  transform={`rotate(${a} 100 114)`}
-                />
-              ))}
+            {/* La veste: seta chiara, lunga fino ai piedi, con ricami d'oro */}
+            <g className="fairy-gown" style={{ opacity: j.seated ? 0 : 1 }}>
+              <path d="M93 104 C 86 140, 72 180, 58 224 Q 100 236 144 224 C 128 180, 114 140, 107 104 Z" fill={url('petal')} opacity="0.55" />
+              <path d="M94 104 C 91 132, 84 172, 70 220 C 86 228, 116 228, 131 220 C 117 172, 109 132, 106 104 Z" fill={url('dress')} />
+              <path d="M97 110 C 95 140, 90 180, 82 222 M100.5 110 C 100 150, 99 190, 98 226 M103 110 C 106 140, 112 180, 119 222 M95 120 C 91 150, 84 185, 74 220 M105 120 C 110 150, 117 185, 126 220" fill="none" stroke="#a06d2c" strokeOpacity="0.38" strokeWidth="0.9" />
+              <path d="M98.5 112 C 97.5 150, 95 190, 91 224 M102 112 C 103 150, 105.5 190, 108 224" fill="none" stroke="#fff7e2" strokeOpacity="0.45" strokeWidth="0.7" />
+              <path d="M70 220 C 86 228, 116 228, 131 220" fill="none" stroke="#f3d27a" strokeWidth="1.2" opacity="0.9" />
+              <path d="M74 214 c 3 -3 6 0 9 -2 c 3 -3 6 0 9 -2 c 3 -2 6 1 9 -1 c 3 -2 6 1 9 -1 c 3 -2 6 1 9 0 c 3 -1 5 1 7 1" fill="none" stroke="#f6dc94" strokeWidth="0.5" opacity="0.8" />
+            </g>
+            <g className="fairy-gown" style={{ opacity: j.seated ? 1 : 0 }}>
+              <path d="M93 104 C 86 116, 66 124, 52 138 C 66 154, 134 154, 148 138 C 134 124, 114 116, 107 104 Z" fill={url('petal')} opacity="0.6" />
+              <path d="M94 104 C 90 116, 74 124, 62 136 C 76 148, 124 148, 138 136 C 126 124, 110 116, 106 104 Z" fill={url('dress')} />
+              <path d="M62 136 C 76 148, 124 148, 138 136" fill="none" stroke="#f3d27a" strokeWidth="1.1" opacity="0.9" />
+              <path d="M80 138 C 88 134, 112 134, 120 138" fill="none" stroke="#e8c374" strokeOpacity="0.5" strokeWidth="0.5" />
             </g>
 
             {/* Busto */}
             <g className="fairy-breath">
-              <ellipse cx="100" cy="90" rx="11.5" ry="4" fill={url('skin')} />
-              <path d="M89 90 C 92 85, 108 85, 111 90 C 110 100, 106 108, 105 118 L 95 118 C 94 108, 90 100, 89 90 Z" fill={url('dress')} />
-              <path d="M92 90 C 96 96, 104 96, 108 90" fill="none" stroke="#fff8dc" strokeWidth="0.8" opacity="0.9" />
-              <path d="M95 117 C 98 112, 102 112, 105 117" fill="none" stroke="#fff8dc" strokeWidth="0.6" opacity="0.8" />
-              <circle cx="100" cy="98" r="1.7" fill="#fffbe8" filter={url('shine')} />
+              <path d="M97.6 54 L 97.3 70 C 98.5 72.5, 101.5 72.5, 102.7 70 L 102.4 54 Z" fill={url('skin')} />
+              <path d="M89.5 72 C 93 69, 107 69, 110.5 72 C 109.5 86, 106.5 96, 106 105 L 94 105 C 93.5 96, 90.5 86, 89.5 72 Z" fill={url('dress')} />
+              <path d="M91 72 C 95 79, 98.5 81, 100 84 C 101.5 81, 105 79, 109 72" fill={url('skin')} />
+              <path d="M91 72.5 C 95 79.5, 98.5 81.5, 100 84.5 C 101.5 81.5, 105 79.5, 109 72.5" fill="none" stroke="#f3d27a" strokeWidth="0.8" />
+              <path d="M100 86 C 98 90, 96 92, 95 97 M100 86 C 102 90, 104 92, 105 97 M100 90 L 100 102" fill="none" stroke="#a8742c" strokeWidth="0.45" opacity="0.6" />
+              <path d="M96.6 92 q -1.6 -0.6 -1.8 -2 M103.4 92 q 1.6 -0.6 1.8 -2 M98 97 q -1.4 -0.4 -1.6 -1.6 M102 97 q 1.4 -0.4 1.6 -1.6" fill="none" stroke="#f6dc94" strokeWidth="0.4" />
+              {/* Cintura sottile con un nastro che scende davanti */}
+              <path d="M93.6 104 C 97 106, 103 106, 106.4 104" fill="none" stroke="#f3d27a" strokeWidth="1.1" />
+              <path d="M100 105.5 C 99.4 125, 100.8 145, 99.6 168" fill="none" stroke="#f3d27a" strokeWidth="0.7" opacity={j.seated ? 0 : 0.9} style={{ transition: 'opacity 0.8s' }} />
+              <circle cx="100" cy="105.5" r="1.3" fill="#9fd8ff" stroke="#f3d27a" strokeWidth="0.4" filter={url('shine')} />
             </g>
 
-            {/* Collo */}
-            <path d="M97 76 L 97 87 L 103 87 L 103 76 Z" fill={url('skin')} />
-
-            {/* Braccia */}
-            <Arm shoulder={[90, 90]} upper={j.lU} fore={j.lF} fill={url('limb')} />
-            <Arm shoulder={[110, 90]} upper={j.rU} fore={j.rF} fill={url('limb')} waving={pose === 'wave'} />
+            {/* Braccia con le maniche lunghe da elfa */}
+            <Arm shoulder={[90, 72]} upper={j.lU} fore={j.lF} sleeve={url('dress')} skin={url('limb')} />
+            <Arm shoulder={[110, 72]} upper={j.rU} fore={j.rF} sleeve={url('dress')} skin={url('limb')} waving={pose === 'wave'} mirror />
 
             {/* Testa */}
-            <g className="fairy-joint" style={rot(j.head, 100, 82)}>
-              <path d="M88 62 C 84 60, 80 55, 78 50 C 83 53, 86 56, 89 58 Z" fill={url('skin')} />
-              <path d="M112 62 C 116 60, 120 55, 122 50 C 117 53, 114 56, 111 58 Z" fill={url('skin')} />
-              <ellipse cx="100" cy="64" rx="12.5" ry="14" fill={url('skin')} />
-              <Face eyes={j.eyes} mouth={talking ? 'o' : j.mouth} talking={talking} />
-              {/* Ciuffo a ciocche e ciocche lunghe davanti alle spalle */}
-              <path d="M86.5 58 C 86 44, 98 38, 108 42 C 115 45, 117 52, 115 60 C 113 55, 110 52, 106 51 C 107 55, 106 58, 104 61 C 103 56, 100 53, 96 52 C 96 56, 94 58, 91 60 C 91 56, 90 54, 88 54 C 87 55, 86.5 56, 86.5 58 Z" fill={url('hair')} />
-              <path d="M95 44 C 99 41, 104 41, 108 43 M92 48 C 96 45, 101 44, 106 46" fill="none" stroke="#fffbe8" strokeOpacity="0.7" strokeWidth="0.6" strokeLinecap="round" />
-              <path d="M87.5 57 C 84 68, 86 80, 82 94 C 81 99, 84 102, 86 99 C 88 88, 89 72, 89.5 61 Z" fill={url('hair')} />
-              <path d="M112.5 57 C 116 68, 114 80, 118 94 C 119 99, 116 102, 114 99 C 112 88, 111 72, 110.5 61 Z" fill={url('hair')} />
-              {/* Diadema: una piccola luna crescente con una stella */}
+            <g className="fairy-joint" style={rot(j.head, 100, 66)}>
+              {/* Orecchie lunghe e appuntite */}
+              <path d="M91.4 45.6 C 88 43.8, 84.6 39, 83.2 35.2 C 86.4 37.6, 89.6 41.2, 91.6 43.2 Z" fill={url('skin')} stroke="rgba(176,108,70,0.35)" strokeWidth="0.3" />
+              <path d="M108.6 45.6 C 112 43.8, 115.4 39, 116.8 35.2 C 113.6 37.6, 110.4 41.2, 108.4 43.2 Z" fill={url('skin')} stroke="rgba(176,108,70,0.35)" strokeWidth="0.3" />
+              <path d="M91 43.5 C 91 35, 109 35, 109 43.5 C 109 50, 105.8 55.2, 100 58.2 C 94.2 55.2, 91 50, 91 43.5 Z" fill={url('skin')} />
+              <Face eyes={j.eyes} mouth={talking ? 'o' : j.mouth} talking={talking} iris={url('iris')} />
+              {/* Capelli davanti: riga in mezzo, due ciocche dietro le orecchie e due lunghe sul petto */}
+              <path d="M100 34.6 C 95 34.2, 91 37, 90.4 43 C 92 39.6, 95.6 37.2, 100 36.6 C 104.4 37.2, 108 39.6, 109.6 43 C 109 37, 105 34.2, 100 34.6 Z" fill={url('hair')} />
+              <path d="M90.6 41 C 88.6 52, 89.6 66, 86.6 86 C 86 92, 87.6 98, 88.8 96 C 90 80, 91.6 60, 91.8 46 Z" fill={url('hair')} opacity="0.9" />
+              <path d="M109.4 41 C 111.4 52, 110.4 66, 113.4 86 C 114 92, 112.4 98, 111.2 96 C 110 80, 108.4 60, 108.2 46 Z" fill={url('hair')} opacity="0.9" />
+              <path d="M90.2 44 C 89.4 58, 90 74, 87.6 92 M109.8 44 C 110.6 58, 110 74, 112.4 92" fill="none" stroke="#fff6dc" strokeWidth="0.35" opacity="0.7" />
+              {/* Diadema: un filo d'oro sulla fronte con una goccia blu */}
               <g filter={url('shine')}>
-                <path d="M89 45 a 5.6 5.6 0 1 0 7.6 5.4 a 4.2 4.2 0 1 1 -7.6 -5.4 Z" fill="#fff3c2" />
-                <path d="M100.5 40.5 l 0.9 2 l 2.1 0.3 l -1.6 1.4 l 0.5 2.1 l -1.9 -1.1 l -1.9 1.1 l 0.5 -2.1 l -1.6 -1.4 l 2.1 -0.3 Z" fill="#fffbe6" />
+                <path d="M91.2 40.6 Q 100 36.6 108.8 40.6" fill="none" stroke="#f6d684" strokeWidth="0.6" />
+                <path d="M100 37.2 C 101.2 38.6, 101.2 40.2, 100 41 C 98.8 40.2, 98.8 38.6, 100 37.2 Z" fill="#7cc8ff" stroke="#f6d684" strokeWidth="0.35" />
+                <path d="M96 38.8 q 1.2 -1.4 2.4 -0.6 M104 38.8 q -1.2 -1.4 -2.4 -0.6" fill="none" stroke="#f6d684" strokeWidth="0.4" />
               </g>
             </g>
           </g>
@@ -286,78 +271,102 @@ export function FairyArt({ pose, talking = false, className = '', sparkle = 1 }:
   );
 }
 
-const LIMB_LINE = 'rgba(176, 108, 70, 0.55)';
+const LIMB_LINE = 'rgba(176, 108, 70, 0.45)';
 
 /** Un segmento affusolato da (x, y) in giù, largo w1 in alto e w2 in basso. */
 const seg = (x: number, y: number, len: number, w1: number, w2: number) =>
   `M${x - w1 / 2} ${y} C ${x - w1 / 2} ${y - w1 / 1.6}, ${x + w1 / 2} ${y - w1 / 1.6}, ${x + w1 / 2} ${y} L ${x + w2 / 2} ${y + len} C ${x + w2 / 2} ${y + len + w2 / 1.6}, ${x - w2 / 2} ${y + len + w2 / 1.6}, ${x - w2 / 2} ${y + len} Z`;
 
-function Arm({ shoulder, upper, fore, fill, waving = false }: { shoulder: [number, number]; upper: number; fore: number; fill: string; waving?: boolean }) {
+const UPPER = 26;
+const FORE = 23;
+
+function Arm({ shoulder, upper, fore, sleeve, skin, waving = false, mirror = false }: {
+  shoulder: [number, number];
+  upper: number;
+  fore: number;
+  sleeve: string;
+  skin: string;
+  waving?: boolean;
+  mirror?: boolean;
+}) {
   const [x, y] = shoulder;
+  const e = y + UPPER;
+  const w = e + FORE;
+  const s = mirror ? -1 : 1;
   return (
     <g className="fairy-joint" style={rot(upper, x, y)}>
-      <path d={seg(x, y, 22, 4.8, 3.6)} fill={fill} stroke={LIMB_LINE} strokeWidth="0.35" />
-      <path d={`M${x - 3.6} ${y - 0.5} C ${x - 3.4} ${y - 5}, ${x + 3.4} ${y - 5}, ${x + 3.6} ${y - 0.5} C ${x + 2.2} ${y + 4.5}, ${x - 2.2} ${y + 4.5}, ${x - 3.6} ${y - 0.5} Z`} fill="#fdf3d2" stroke="#f0cf7a" strokeWidth="0.4" />
-      <g className="fairy-joint" style={rot(fore, x, y + 22)}>
-        <g className={waving ? 'fairy-waving' : undefined} style={{ transformOrigin: `${x}px ${y + 22}px` }}>
-          <path d={seg(x, y + 22, 20, 3.6, 2.8)} fill={fill} stroke={LIMB_LINE} strokeWidth="0.35" />
-          <path d={`M${x - 1.8} ${y + 42} C ${x - 2.6} ${y + 45}, ${x - 1.4} ${y + 48.5}, ${x} ${y + 48.5} C ${x + 1.6} ${y + 48.5}, ${x + 2.6} ${y + 45}, ${x + 1.8} ${y + 42} Z`} fill={fill} stroke={LIMB_LINE} strokeWidth="0.3" />
-          <circle cx={x} cy={y + 41.5} r="1.6" fill="none" stroke="#f6d684" strokeWidth="0.5" />
+      <path d={seg(x, y, UPPER, 4.6, 3.6)} fill={sleeve} stroke="#e8c374" strokeWidth="0.3" />
+      <g className="fairy-joint" style={rot(fore, x, e)}>
+        <g className={waving ? 'fairy-waving' : undefined} style={{ transformOrigin: `${x}px ${e}px` }}>
+          <path d={seg(x, e, FORE - 2, 3.2, 2.4)} fill={skin} stroke={LIMB_LINE} strokeWidth="0.3" />
+          {/* Manica lunga a campana: copre l'avambraccio, si allarga verso il polso e scende morbida */}
+          <path
+            d={`M${x - 2.2} ${e - 1} L ${x + 2.2} ${e - 1} C ${x + 3.4} ${e + 9}, ${x + 6.5 * s} ${e + 16}, ${x + 9 * s} ${w + 9} C ${x + 3 * s} ${w + 12}, ${x - 3 * s} ${w + 7}, ${x - 5.5 * s} ${w} C ${x - 3.8} ${e + 13}, ${x - 2.8} ${e + 6}, ${x - 2.2} ${e - 1} Z`}
+            fill={sleeve}
+            opacity="0.94"
+            stroke="#a8742c"
+            strokeOpacity="0.5"
+            strokeWidth="0.4"
+          />
+          <path d={`M${x - 5.5 * s} ${w} C ${x - 3 * s} ${w + 7}, ${x + 3 * s} ${w + 12}, ${x + 9 * s} ${w + 9}`} fill="none" stroke="#f6dc94" strokeWidth="0.6" />
+          <path d={`M${x - 1.4} ${w - 1} C ${x - 2.2} ${w + 2}, ${x - 1.2} ${w + 5.6}, ${x} ${w + 6} C ${x + 1.2} ${w + 5.6}, ${x + 2.2} ${w + 2}, ${x + 1.4} ${w - 1} Z`} fill={skin} stroke={LIMB_LINE} strokeWidth="0.3" />
+          <path d={`M${x - 1.8} ${w - 1.6} Q ${x} ${w - 0.6} ${x + 1.8} ${w - 1.6}`} fill="none" stroke="#f3d27a" strokeWidth="0.5" />
         </g>
       </g>
     </g>
   );
 }
 
-function Leg({ hip, thigh, shin, fill }: { hip: [number, number]; thigh: number; shin: number; fill: string }) {
-  const [x, y] = hip;
-  return (
-    <g className="fairy-joint" style={rot(thigh, x, y)}>
-      <path d={seg(x, y, 24, 6.2, 4.6)} fill={fill} stroke={LIMB_LINE} strokeWidth="0.35" />
-      <g className="fairy-joint" style={rot(shin, x, y + 24)}>
-        <path d={seg(x, y + 24, 23, 4.6, 3)} fill={fill} stroke={LIMB_LINE} strokeWidth="0.35" />
-        <path d={`M${x - 1.6} ${y + 46} C ${x - 2.6} ${y + 50}, ${x - 1} ${y + 55}, ${x} ${y + 55.5} C ${x + 1} ${y + 55}, ${x + 2.6} ${y + 50}, ${x + 1.6} ${y + 46} Z`} fill="#fbe7b0" stroke="#e8bf62" strokeWidth="0.4" />
-      </g>
-    </g>
-  );
-}
-
-function Face({ eyes, mouth, talking }: { eyes: Joints['eyes']; mouth: Joints['mouth']; talking: boolean }) {
-  const ink = '#5a3416';
+function Face({ eyes, mouth, talking, iris }: { eyes: Joints['eyes']; mouth: Joints['mouth']; talking: boolean; iris: string }) {
+  const ink = '#3b2414';
+  const up = eyes === 'up' ? -0.5 : 0;
   return (
     <g className="fairy-face">
-      {/* Guance */}
-      <circle cx="92.5" cy="70" r="2.6" fill="#f4a08a" opacity="0.32" />
-      <circle cx="107.5" cy="70" r="2.6" fill="#f4a08a" opacity="0.32" />
-      {/* Sopracciglia */}
-      <path d={eyes === 'soft' ? 'M91.5 60.5 q 2.8 -1.2 5 0.6' : 'M91.5 60 q 2.8 -1.6 5.2 -0.2'} fill="none" stroke="#c99a52" strokeWidth="0.7" strokeLinecap="round" />
-      <path d={eyes === 'soft' ? 'M108.5 60.5 q -2.8 -1.2 -5 0.6' : 'M108.5 60 q -2.8 -1.6 -5.2 -0.2'} fill="none" stroke="#c99a52" strokeWidth="0.7" strokeLinecap="round" />
+      {/* Guance appena rosate */}
+      <ellipse cx="94.6" cy="50.4" rx="2" ry="1.2" fill="#f0a08a" opacity="0.18" />
+      <ellipse cx="105.4" cy="50.4" rx="2" ry="1.2" fill="#f0a08a" opacity="0.18" />
+      {/* Sopracciglia sottili e arcuate */}
+      <path d={eyes === 'soft' ? 'M92.8 42.8 Q 95.4 41.6 98.2 42.6' : 'M92.6 42.6 Q 95.4 40.8 98.4 42'} fill="none" stroke="#b98f4e" strokeWidth="0.45" strokeLinecap="round" />
+      <path d={eyes === 'soft' ? 'M107.2 42.8 Q 104.6 41.6 101.8 42.6' : 'M107.4 42.6 Q 104.6 40.8 101.6 42'} fill="none" stroke="#b98f4e" strokeWidth="0.45" strokeLinecap="round" />
       {eyes === 'closed' ? (
         <>
-          <path d="M91.8 65.6 q 2.5 2.1 5 0" fill="none" stroke={ink} strokeWidth="0.9" strokeLinecap="round" />
-          <path d="M103.2 65.6 q 2.5 2.1 5 0" fill="none" stroke={ink} strokeWidth="0.9" strokeLinecap="round" />
+          <path d="M93.2 46.2 Q 95.8 47.8 98.6 46.2" fill="none" stroke={ink} strokeWidth="0.55" strokeLinecap="round" />
+          <path d="M101.4 46.2 Q 104.2 47.8 106.8 46.2" fill="none" stroke={ink} strokeWidth="0.55" strokeLinecap="round" />
+          <path d="M94 47 l -0.4 0.9 M95.6 47.4 l -0.2 1 M104.4 47.4 l 0.2 1 M106 47 l 0.4 0.9" stroke={ink} strokeWidth="0.3" />
         </>
       ) : (
         <g className="fairy-eyes">
-          {[94.3, 105.7].map((cx) => (
-            <g key={cx}>
-              <ellipse cx={cx} cy={eyes === 'up' ? 65 : 66} rx="2" ry={eyes === 'soft' ? 2.1 : 2.6} fill={ink} />
-              <circle cx={cx + 0.7} cy={eyes === 'up' ? 64 : 65} r="0.75" fill="#fff" />
-              <path d={`M${cx - 2.6} ${eyes === 'up' ? 63.4 : 64.2} q 2.6 -1.8 5.2 0`} fill="none" stroke={ink} strokeWidth="0.6" strokeLinecap="round" />
+          {[
+            { d: 'M93.2 46.2 Q 95.8 44.1 98.6 45.8 Q 95.9 47.7 93.2 46.2 Z', cx: 95.9, lid: 'M92.8 46.3 Q 95.6 43.7 98.8 45.7', wing: 'M93.2 46.1 l -1 -0.9' },
+            { d: 'M101.4 45.8 Q 104.2 44.1 106.8 46.2 Q 104.1 47.7 101.4 45.8 Z', cx: 104.1, lid: 'M101.2 45.7 Q 104.4 43.7 107.2 46.3', wing: 'M106.8 46.1 l 1 -0.9' },
+          ].map((e) => (
+            <g key={e.cx}>
+              <path d={e.d} fill="#fbf7f2" />
+              <circle cx={e.cx} cy={45.95 + up} r={eyes === 'soft' ? 1.05 : 1.2} fill={iris} />
+              <circle cx={e.cx} cy={45.95 + up} r="0.45" fill="#06122b" />
+              <circle cx={e.cx + 0.4} cy={45.5 + up} r="0.32" fill="#fff" />
+              <path d={e.lid} fill="none" stroke={ink} strokeWidth="0.6" strokeLinecap="round" />
+              <path d={e.wing} stroke={ink} strokeWidth="0.45" strokeLinecap="round" />
             </g>
           ))}
         </g>
       )}
+      {/* Naso */}
+      <path d="M100.2 47.4 Q 100.9 50.6 99.6 51.2" fill="none" stroke="#c8906c" strokeWidth="0.35" strokeLinecap="round" opacity="0.7" />
+      {/* Labbra */}
       {mouth === 'o' && talking ? (
-        <ellipse className="fairy-mouth-talk" cx="100" cy="73.4" rx="1.6" ry="1.4" fill="#b5553f" />
+        <ellipse className="fairy-mouth-talk" cx="100" cy="53.6" rx="1.1" ry="0.9" fill="#a85a4c" />
       ) : mouth === 'big' ? (
-        <path d="M96.8 72.2 q 3.2 3.6 6.4 0 Z" fill="#c96650" />
+        <path d="M97.8 53 Q 100 55.6 102.2 53 Q 100 53.8 97.8 53 Z" fill="#b9675a" />
       ) : mouth === 'sad' ? (
-        <path d="M97.6 74.2 q 2.4 -1.5 4.8 0" fill="none" stroke="#b5553f" strokeWidth="0.8" strokeLinecap="round" />
+        <path d="M98.2 54 Q 100 53.2 101.8 54" fill="none" stroke="#a85a4c" strokeWidth="0.55" strokeLinecap="round" />
       ) : mouth === 'small' ? (
-        <path d="M98.6 73 q 1.4 0.9 2.8 0" fill="none" stroke="#b5553f" strokeWidth="0.8" strokeLinecap="round" />
+        <path d="M98.8 53.4 Q 100 53.9 101.2 53.4" fill="none" stroke="#a85a4c" strokeWidth="0.55" strokeLinecap="round" />
       ) : (
-        <path d="M97.4 72.4 q 2.6 2.2 5.2 0" fill="none" stroke="#b5553f" strokeWidth="0.85" strokeLinecap="round" />
+        <>
+          <path d="M98 53.1 Q 99 52.5 100 52.9 Q 101 52.5 102 53.1 Q 100 54.7 98 53.1 Z" fill="#c47a6a" />
+          <path d="M98 53.1 Q 100 54.1 102 53.1" fill="none" stroke="#9a4f42" strokeWidth="0.25" />
+        </>
       )}
     </g>
   );
