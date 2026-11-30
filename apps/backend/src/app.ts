@@ -23,6 +23,7 @@ import {
   canOpen,
   stripMarks,
 } from './discovery';
+import { stampNow, stampPast } from './timeline';
 import { forgeInvitation, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
 type AuthedRequest = Request & { user: AuthedUser };
@@ -857,7 +858,16 @@ export function createApp() {
         req.user,
         `chat_messages?select=id,role,content,journaled,created_at&order=created_at.desc&limit=${config.historyWindow}`
       );
-      const history: ChatTurn[] = (recent || []).reverse().map((m) => ({ role: m.role, content: m.content }));
+      // Ogni frase della persona porta il momento in cui è stata scritta, e quella nuova dice che ore sono adesso:
+      // così Elayra non chiede "stasera" di una serata di giorni fa.
+      const timeZone = timeZoneOf(req);
+      const past = (recent || []).reverse();
+      const history: ChatTurn[] = past.map((m) => ({
+        role: m.role,
+        content: m.role === 'user' && m.created_at ? stampPast(m.content, m.created_at, timeZone) : m.content,
+      }));
+      const lastAt = past.length ? past[past.length - 1].created_at : null;
+      const stampedNow = stampNow(content, new Date(), timeZone, lastAt);
 
       const { data: saved } = await db<MessageRow[]>(req.user, 'chat_messages', {
         method: 'POST',
@@ -881,7 +891,7 @@ export function createApp() {
       const abort = new AbortController();
 
       try {
-        const reply = await aiService.streamElayraReply([...history, { role: 'user', content }], {
+        const reply = await aiService.streamElayraReply([...history, { role: 'user', content: stampedNow }], {
           nickname: account.nickname,
           hasHistory: history.length > 0,
           personalNotes: account.elayraNotes,

@@ -56,6 +56,7 @@ export function Pergamena({ onClose, name }: { onClose: () => void; name: string
 
   const dayOf = (iso: string) =>
     new Date(iso).toLocaleDateString(locale === 'it' ? 'it-IT' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(locale === 'it' ? 'it-IT' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div className="pergamena-backdrop" onClick={onClose}>
@@ -81,7 +82,12 @@ export function Pergamena({ onClose, name }: { onClose: () => void; name: string
               <div key={l.id}>
                 {newDay && <p className="pergamena-day">{dayOf(l.created_at)}</p>}
                 <p className={`pergamena-line pergamena-line--${l.role}`}>
-                  <span className="pergamena-who">{l.role === 'assistant' ? 'Elayra' : name || t('fairy.you')}</span>
+                  <span className="pergamena-who">
+                    {l.role === 'assistant' ? 'Elayra' : name || t('fairy.you')}
+                    <time className="pergamena-time" dateTime={l.created_at}>
+                      {timeOf(l.created_at)}
+                    </time>
+                  </span>
                   {l.content}
                 </p>
               </div>

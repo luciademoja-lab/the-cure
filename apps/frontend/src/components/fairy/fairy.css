@@ -49,13 +49,15 @@
 }
 
 /* ── La fontana ───────────────────────────────────────────────────────── */
-.fountain-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #05040d; animation: fs-in 1.6s ease both; }
+.fountain-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #f3c7ad; animation: fs-in 1.6s ease both; }
 .fountain-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fountain-wrap { position: absolute; }
 .fountain-svg, .fountain-mist { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fs-star.twinkle { animation: fs-twinkle 4s ease-in-out infinite; }
 .fs-firefly { animation: fs-firefly 10s ease-in-out infinite; filter: drop-shadow(0 0 5px #ffd77a); }
 .fn-fall { stroke-dasharray: 60 6 30 4; animation: fn-flow 3.8s linear infinite; opacity: 0.85; }
+.fs-cloud { animation: fs-drift 40s ease-in-out infinite alternate; }
+@keyframes fs-drift { from { transform: translateX(-20px); } to { transform: translateX(30px); } }
 .fn-ripple { transform-box: fill-box; transform-origin: center; animation: fn-ripple 6.5s ease-out infinite; opacity: 0; }
 @keyframes fs-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fs-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
@@ -63,7 +65,7 @@
 @keyframes fn-flow { from { stroke-dashoffset: 132; } to { stroke-dashoffset: 0; } }
 @keyframes fn-ripple { 0% { transform: scale(0.25); opacity: 0.6; } 100% { transform: scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .fn-fall, .fn-ripple, .fs-firefly, .fs-star.twinkle { animation: none !important; }
+  .fn-fall, .fn-ripple, .fs-firefly, .fs-star.twinkle, .fs-cloud { animation: none !important; }
   .fn-ripple { opacity: 0.2; }
 }
 
@@ -126,8 +128,13 @@ body.fairy-open { overflow: hidden; }
 }
 .fairy-input.is-home { z-index: 160; }
 .fairy-input-row { display: flex; align-items: flex-end; gap: 0.45rem; }
+/* Dentro la barra il pulsante d'invio sta in fila con gli altri (altrove è assoluto) */
+.fairy-input-row .chat-send { position: static; flex: none; width: 40px; height: 40px; margin-bottom: 1px; }
+/* Nella barra il microfono mostra solo l'icona: il testo resta per i lettori di schermo e nel title */
+.fairy-input-row .dictation { flex: none; margin: 0; gap: 0; flex-wrap: nowrap; }
+.fairy-input-row .dictation-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .fairy-input .fairy-textarea {
-  flex: 1; resize: none; min-height: 2.6rem; max-height: 9rem; background: transparent; border: none; outline: none;
+  flex: 1 1 auto; min-width: 0; width: auto; resize: none; min-height: 2.6rem; max-height: 9rem; background: transparent; border: none; outline: none;
   color: var(--text); font: inherit; font-size: 1rem; line-height: 1.5; padding: 0.45rem 0.3rem;
 }
 .fairy-input .fairy-textarea::placeholder { color: var(--text-muted); }
@@ -135,7 +142,7 @@ body.fairy-open { overflow: hidden; }
 .fairy-icon-btn:hover { border-color: var(--gold); background: rgba(207, 165, 74, 0.18); }
 .fairy-input-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.2rem 0.3rem 0; font-size: 0.72rem; color: var(--text-muted); }
 .fairy-disclaimer { flex: 1; min-width: 12rem; }
-.fairy-goodbye { background: none; border: none; color: var(--gold-light); font: inherit; font-size: 0.78rem; cursor: pointer; padding: 0.2rem 0.3rem; }
+.fairy-goodbye { margin-left: auto; background: none; border: none; color: var(--gold-light); font: inherit; font-size: 0.78rem; cursor: pointer; padding: 0.2rem 0.3rem; }
 .fairy-goodbye:hover { text-decoration: underline; }
 
 /* ── La pergamena ─────────────────────────────────────────────────────── */
@@ -162,6 +169,7 @@ body.fairy-open { overflow: hidden; }
 .pergamena-day::before, .pergamena-day::after { content: '❦'; margin: 0 0.6rem; opacity: 0.6; }
 .pergamena-line { margin: 0 0 0.75rem; line-height: 1.6; white-space: pre-wrap; color: #3d2810; }
 .pergamena-who { display: block; font-family: var(--font-heading); font-size: 0.8rem; letter-spacing: 0.04em; color: #9a6b22; }
+.pergamena-time { margin-left: 0.5rem; font-family: var(--font-body, inherit); font-size: 0.72rem; letter-spacing: 0; color: #a0835a; font-variant-numeric: tabular-nums; }
 .pergamena-line--user { padding-left: 1.2rem; font-style: italic; color: #4b3418; }
 .pergamena-line--user .pergamena-who { color: #6d5a3e; }
 .pergamena-empty, .pergamena-error { text-align: center; color: #7a5a2c; margin: 2rem 0; }
@@ -220,3 +228,15 @@ body.fairy-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .firefly-drift, .firefly-halo, .firefly-glow, .firefly-core { animation: none !important; }
 }
+
+/* Il fumetto della lucciola che dorme */
+.fairy-sleep-hint {
+  position: fixed; z-index: 215; max-width: min(260px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem;
+  padding: 0.55rem 0.8rem 0.45rem; border-radius: 16px 16px 4px 16px;
+  background: rgba(20, 15, 8, 0.82); border: 1px solid rgba(236, 212, 154, 0.35); backdrop-filter: blur(6px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); animation: fairy-bubble-in 0.7s ease both;
+}
+.fairy-sleep-hint.is-home { transform: translateX(-50%); border-radius: 16px; align-items: center; text-align: center; }
+.fairy-sleep-hint-text { background: none; border: none; padding: 0; color: var(--text); font: inherit; font-size: 0.88rem; line-height: 1.4; cursor: pointer; text-align: inherit; }
+.fairy-sleep-hint-hide { background: none; border: none; padding: 0.1rem 0; color: var(--text-muted); font: inherit; font-size: 0.72rem; cursor: pointer; }
+.fairy-sleep-hint-hide:hover, .fairy-sleep-hint-text:hover { color: var(--gold-light); }
