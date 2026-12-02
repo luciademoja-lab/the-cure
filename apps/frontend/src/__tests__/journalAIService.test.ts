@@ -28,11 +28,11 @@ describe('journalAIService', () => {
     });
 
     it('generates different prompts on multiple calls', () => {
-      const prompts = [
-        generateAIPrompt('light'),
-        generateAIPrompt('light'),
-        generateAIPrompt('light'),
-      ];
+      // Con il caso fissato: tre estrazioni casuali possono coincidere e far fallire il test a volte.
+      const spy = vi.spyOn(Math, 'random');
+      spy.mockReturnValueOnce(0.01).mockReturnValueOnce(0.5).mockReturnValueOnce(0.99);
+      const prompts = [generateAIPrompt('light'), generateAIPrompt('light'), generateAIPrompt('light')];
+      spy.mockRestore();
       const unique = new Set(prompts.map((p) => p.key));
       expect(unique.size).toBeGreaterThan(1);
     });

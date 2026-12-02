@@ -90,6 +90,29 @@ describe('Elayra fata: la conversazione', () => {
     expect(screen.queryByText(/umore/)).toBeNull();
   });
 
+  it('la Daily Light si scrive in chat: l\'avviso apre la scrittura e il messaggio diventa l\'intenzione', async () => {
+    const day = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const today = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/nudges') return json({ nudges: [{ kind: 'morning', page: 'daily-light', day: today }] });
+      if (url === '/api/chat') return sse([['user', { id: 'u1' }], ['ritual', { kind: 'morning', both: false }], ['delta', { text: 'Bella intenzione.' }], ['done', { id: 'a1', content: 'Bella intenzione.' }]]);
+      return undefined;
+    };
+    window.localStorage.clear();
+    const user = await renderChat();
+    await user.click(await screen.findByRole('button', { name: 'Go' }));
+    expect(await screen.findByText(/Morning intention: what you write now will be saved/)).toBeInTheDocument();
+    expect(screen.getByText(/It doesn't need to be a beautiful sentence/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Write to Elayra'), 'più calma{Enter}');
+    expect(await screen.findByText('Bella intenzione.')).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
+    expect(JSON.parse(call[1].body)).toEqual({ ritual: 'morning', day: today, content: 'più calma' });
+    expect(screen.queryByText(/Morning intention: what you write now/)).toBeNull();
+  });
+
   it('invia il messaggio e mostra la risposta di Elayra arrivata in streaming', async () => {
     routes = (url) => {
       if (url.includes('/history')) return json({ messages: [] });

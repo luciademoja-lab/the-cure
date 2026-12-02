@@ -363,6 +363,26 @@ describe('chat', () => {
     expect(streamCalls[0].system[0].text).toContain('IL TEMPO');
   });
 
+  it('la Daily Light si può scrivere in chat: il messaggio diventa il rituale e Elayra lo sa', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const first = await request(app).post('/api/chat').set(authed).send({ content: 'più calma oggi', ritual: 'morning', day });
+    expect(first.text).toContain('event: ritual');
+    expect(first.text).toContain('"both":false');
+    expect(rituals).toHaveLength(1);
+    expect(rituals[0]).toMatchObject({ kind: 'morning', day, response: 'più calma oggi' });
+    expect(JSON.stringify(streamCalls[0].messages)).toContain('intenzione del mattino della Daily Light');
+
+    const second = await request(app).post('/api/chat').set(authed).send({ content: 'è andata bene', ritual: 'evening', day });
+    expect(second.text).toContain('"both":true');
+    expect(JSON.stringify(streamCalls[1].messages)).toContain('tre carte stanno arrivando');
+
+    // Già fatto: resta una frase normale, nessun errore.
+    const again = await request(app).post('/api/chat').set(authed).send({ content: 'ancora', ritual: 'evening', day });
+    expect(again.status).toBe(200);
+    expect(again.text).not.toContain('event: ritual');
+    expect(rituals).toHaveLength(2);
+  });
+
   it('porta con sé la storia della conversazione', async () => {
     await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
     await request(app).post('/api/chat').set(authed).send({ content: 'ancora io' });

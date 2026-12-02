@@ -119,10 +119,14 @@ export async function streamChat(
     onDelta: (text: string) => void;
     onReset?: () => void;
     onNote?: (content: string) => void;
+    /** La Daily Light scritta in chat è stata salvata. */
+    onRitual?: (done: { kind: 'morning' | 'evening'; both: boolean }) => void;
+    /** Campi in più per il server (es. il rituale che si sta scrivendo). */
+    extra?: Record<string, unknown>;
     signal?: AbortSignal;
   }
 ): Promise<string> {
-  const res = await request('/api/chat', { method: 'POST', body: JSON.stringify({ content }), signal: opts.signal });
+  const res = await request('/api/chat', { method: 'POST', body: JSON.stringify({ ...(opts.extra || {}), content }), signal: opts.signal });
   if (!res.body) throw new ApiError(0, msg('empty'));
 
   const reader = res.body.getReader();
@@ -153,6 +157,8 @@ export async function streamChat(
     } else if (event === 'elayra') {
       // Un messaggio in più di Elayra, fuori dalla risposta (es. l'invito alla Forgia).
       if (typeof payload.content === 'string') opts.onNote?.(payload.content);
+    } else if (event === 'ritual') {
+      opts.onRitual?.(payload);
     } else if (event === 'error') {
       throw new ApiError(502, payload.message || msg('elayraDown'));
     }
