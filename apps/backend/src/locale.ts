@@ -103,6 +103,18 @@ export function translateError(message: string, locale: Locale = currentLocale()
 }
 
 /** Middleware: fissa la lingua della richiesta e traduce `{ error }` nelle risposte JSON. */
+const IT_WORDS = /\b(che|non|sono|per|una|anche|questo|della|perché|come|grazie|ciao|vorrei|però|mi|ho|è)\b/gi;
+const EN_WORDS = /\b(the|and|you|that|with|this|have|what|would|thanks|hello|is|are|my|i'm)\b/gi;
+
+/** La lingua in cui la persona sta scrivendo: i messaggi di Elayra seguono questa, non quella dei menu. */
+export function chatLanguage(texts: string[], fallback: Locale = currentLocale()): Locale {
+  const sample = texts.slice(-6).join(' ');
+  const it = (sample.match(IT_WORDS) || []).length;
+  const en = (sample.match(EN_WORDS) || []).length;
+  if (it === en) return fallback;
+  return it > en ? 'it' : 'en';
+}
+
 export function localeMiddleware(req: Request, res: Response, next: NextFunction) {
   const locale = localeFromHeader(req.headers['accept-language']);
   const json = res.json.bind(res);

@@ -853,7 +853,10 @@ describe('tarocchi e report mensile', () => {
     const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     const prevMonth = prev.toISOString().slice(0, 7);
     const full = Array.from({ length: 26 }, (_, i) => `${prevMonth}-${String(i + 1).padStart(2, '0')}`);
-    activeDayRows = [...spreadDays(10).filter((d) => !d.startsWith(prevMonth)), ...full];
+    // Dieci giorni nel mese prima ancora: così i trenta giorni del primo report ci sono in qualunque giorno giri il test.
+    const before = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1)).toISOString().slice(0, 7);
+    const earlier = Array.from({ length: 10 }, (_, i) => `${before}-${String(i + 1).padStart(2, '0')}`);
+    activeDayRows = [...earlier, ...full];
     const list = await request(app).get('/api/reports').set(authed);
     const ids = list.body.periods.map((p: Row) => p.id);
     expect(ids).toContain(prevMonth);
