@@ -240,3 +240,13 @@ body.fairy-open { overflow: hidden; }
 .fairy-sleep-hint-text { background: none; border: none; padding: 0; color: var(--text); font: inherit; font-size: 0.88rem; line-height: 1.4; cursor: pointer; text-align: inherit; }
 .fairy-sleep-hint-hide { background: none; border: none; padding: 0.1rem 0; color: var(--text-muted); font: inherit; font-size: 0.72rem; cursor: pointer; }
 .fairy-sleep-hint-hide:hover, .fairy-sleep-hint-text:hover { color: var(--gold-light); }
+
+/* Avvisi in chat: piccoli, fuori dai messaggi di Elayra */
+.chat-nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; margin: 0 0.2rem 0.5rem; padding: 0.4rem 0.6rem; border-radius: 12px; border: 1px dashed rgba(236, 212, 154, 0.35); background: rgba(207, 165, 74, 0.06); font-size: 0.8rem; color: var(--text-muted); animation: fairy-bubble-in 0.5s ease both; }
+.chat-nudge-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ffe7a3; box-shadow: 0 0 8px #ffd77a; }
+.chat-nudge-text { flex: 1 1 12rem; margin: 0; line-height: 1.4; }
+.chat-nudge-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+.chat-nudge-go, .chat-nudge-skip { font: inherit; font-size: 0.78rem; border-radius: 999px; padding: 0.2rem 0.75rem; cursor: pointer; }
+.chat-nudge-go { border: none; background: linear-gradient(135deg, var(--gold-light, #ecd49a), var(--gold, #cfa54a)); color: #1b150c; }
+.chat-nudge-skip { border: 1px solid var(--line); background: none; color: var(--text-muted); }
+.chat-nudge-skip:hover { color: var(--gold-light); }

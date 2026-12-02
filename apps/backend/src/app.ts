@@ -6,7 +6,7 @@ import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromTo
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
 import { isPlanId, PLANS, PlanId, startOfMonthUtc } from './plans';
 import { buildProgress, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
-import { currentLocale, localeMiddleware, translateError } from './locale';
+import { chatLanguage, currentLocale, localeMiddleware, translateError } from './locale';
 import { meteringMiddleware, setMeteredUser, setUsageSink } from './metering';
 import { cardsForPrompt, describeCards, drawSpread } from './tarot';
 import { DayMessage, localDay, pagePoints, pastDays, safeTimeZone } from './diary';
@@ -267,7 +267,29 @@ export function createApp() {
 
   // ── Scoperta dell'app: il menu si accende pagina per pagina ─────────────
 
-  const loadDiscovery = async (user: AuthedUser): Promise<DiscoveryFacts> => {
+  /** La giornata di oggi nell'ora della persona: rituali, carte, punti e domande aperte del Percorso. */
+  const loadToday = async (user: AuthedUser, timeZone: string): Promise<DiscoveryFacts['today']> => {
+    const day = localDay(new Date(), timeZone);
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date()));
+    const [rituals, tarot, progress] = await Promise.all([
+      ritualsOfDay(user, day),
+      db<{ id: string }[]>(user, `tarot_readings?select=id&day=eq.${day}&reading=neq.&limit=1`),
+      loadProgress(user),
+    ]);
+    const open = progress.levels.find((l) => l.unlocked && l.question && !l.response && l.level > 1);
+    return {
+      hour: Number.isFinite(hour) ? hour : 12,
+      morning: Boolean(rituals.morning),
+      evening: Boolean(rituals.evening),
+      tarot: Boolean(tarot.data?.length),
+      lightPoints: progress.lightPoints,
+      nextLevelAt: progress.nextLevelAt,
+      openQuestion: open?.question ?? null,
+    };
+  };
+
+  const loadDiscovery = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts> => {
+    const today = timeZone ? loadToday(user, timeZone).catch(() => undefined) : Promise.resolve(undefined);
     const [profile, entries, tarot, days, rituals, forge] = await Promise.all([
       db<{
         discovered_pages: string[] | null;
@@ -291,6 +313,7 @@ export function createApp() {
       trainingConsent: profile.data?.[0]?.training_consent ?? null,
       consentAskedAt: profile.data?.[0]?.training_consent_asked_at ?? null,
       feedbackAskedAt: profile.data?.[0]?.feedback_asked_at ?? null,
+      today: await today,
     };
   };
 
@@ -515,7 +538,8 @@ export function createApp() {
     const draft = await aiService.assessForge(turns, { existing: projects.map((p) => p.topic), focus: hint });
     if (!draft) return null;
     await db(user, 'forge_projects', { method: 'POST', body: { ...draft, status: 'draft' } });
-    const invite = forgeInvitation(draft.topic);
+    const lang = chatLanguage(turns.filter((t) => t.role === 'user').map((t) => t.content));
+    const invite = forgeInvitation(draft.topic, lang);
     await db(user, 'chat_messages', { method: 'POST', body: { role: 'assistant', content: invite, journaled: true } });
     return invite;
   };
@@ -523,6 +547,9 @@ export function createApp() {
   const maybeProposeForge = async (user: AuthedUser, turns: ChatTurn[]): Promise<string | null> => {
     const { count } = await db(user, 'chat_messages?select=id&role=eq.user&limit=1', { prefer: 'count=exact' });
     if (!shouldCheckForge(count ?? 0)) return null;
+    // Mai subito dopo una domanda concreta: la persona sta cercando qualcosa, l'invito arriverebbe nel momento sbagliato.
+    const last = [...turns].reverse().find((t) => t.role === 'user')?.content || '';
+    if (last.includes('?')) return null;
     const projects = await loadProjects(user);
     // Non insiste: se c'è già un invito in attesa, se la persona ha detto di no all'ultimo, o se ha già il massimo.
     if (projects.some((p) => p.status === 'draft')) return null;
@@ -850,7 +877,7 @@ export function createApp() {
       await requireFreeBudget(account);
       const model = account.plan.tier === 'full' ? config.model : config.lightModel;
       // Dove si trova la persona nella scoperta dell'app: se manca, Elayra risponde lo stesso.
-      const discovery = await loadDiscovery(req.user)
+      const discovery = await loadDiscovery(req.user, timeZoneOf(req))
         .then(discoveryContext)
         .catch(() => undefined);
 
@@ -1100,6 +1127,34 @@ export function createApp() {
         prefer: 'return=representation',
       });
       res.status(201).json({ ritual: data[0] });
+    })
+  );
+
+  // ── Avvisi in chat: i momenti fissi della giornata ─────────────────────
+  // Piccoli, fuori dai messaggi di Elayra, con "vai" e "ignora". Solo ciò che ha un'ora o un evento preciso:
+  // ciò che dipende da come sta la persona (Forgia, Sincronicità, report) lo propone Elayra quando è il momento.
+
+  app.get(
+    '/api/nudges',
+    requireAuth,
+    route(async (req, res) => {
+      const timeZone = timeZoneOf(req);
+      const day = localDay(new Date(), timeZone);
+      const yesterday = localDay(new Date(Date.now() - 24 * 3600 * 1000), timeZone);
+      const [facts, latest, optOut] = await Promise.all([
+        loadDiscovery(req.user, timeZone),
+        db<{ day: string | null }[]>(req.user, 'journal_entries?select=day&order=day.desc.nullslast&limit=1'),
+        tarotOptOut(req.user).catch(() => false),
+      ]);
+      const t = facts.today;
+      const nudges: { kind: 'morning' | 'evening' | 'tarot' | 'diary'; page: string; day: string }[] = [];
+      if (t && visiblePages(facts).includes('daily-light')) {
+        if (!t.morning && t.hour >= 5 && t.hour < 17) nudges.push({ kind: 'morning', page: 'daily-light', day });
+        if (!t.evening && (t.hour >= 17 || t.hour < 4)) nudges.push({ kind: 'evening', page: 'daily-light', day });
+        if (t.morning && t.evening && !t.tarot && !optOut) nudges.push({ kind: 'tarot', page: 'tarot', day });
+      }
+      if (latest.data?.[0]?.day === yesterday) nudges.push({ kind: 'diary', page: 'diary', day: yesterday });
+      res.json({ nudges });
     })
   );
 

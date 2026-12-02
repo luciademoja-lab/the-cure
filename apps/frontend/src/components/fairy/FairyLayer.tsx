@@ -18,6 +18,7 @@ import { FountainScene, fountainLayout } from './FountainScene';
 import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { Pergamena } from './Pergamena';
+import { ChatNudges } from './ChatNudges';
 import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
@@ -404,6 +405,7 @@ export function FairyStage() {
 
       {(phase === 'awake' || phase === 'waking') && !scrollOpen && (
         <div className={`fairy-input ${home ? 'is-home' : ''}`}>
+          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} />
           <div className="fairy-input-row">
             <button type="button" className="fairy-icon-btn" onClick={() => setScrollOpen(true)} aria-label={t('fairy.scroll')} title={t('fairy.scroll')}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

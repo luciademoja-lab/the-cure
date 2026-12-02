@@ -30,6 +30,17 @@ export type DiscoveryFacts = {
   consentAskedAt?: string | null;
   /** Quando Elayra ha fatto l'ultima domanda sull'esperienza con l'app. */
   feedbackAskedAt?: string | null;
+  /** Com'è la giornata di oggi, nell'ora della persona: serve a dire sempre qual è il prossimo passo. */
+  today?: {
+    hour: number;
+    morning: boolean;
+    evening: boolean;
+    tarot: boolean;
+    lightPoints: number;
+    nextLevelAt: number | null;
+    /** Un livello già aperto la cui domanda aspetta ancora risposta. */
+    openQuestion: string | null;
+  };
 };
 
 /** Ogni quanti giorni, al massimo, Elayra fa una domanda sull'esperienza con l'app. */
@@ -114,6 +125,7 @@ export function discoveryContext(facts: DiscoveryFacts): string {
     }. Giorni in cui ha usato l'app: ${facts.activeDays}.`
   );
   lines.push(`Primo passo ancora da fare: ${nextGuideStep(facts, visible)}`);
+  lines.push(`PROSSIMO PASSO (la risposta a "cosa faccio?", "cosa viene dopo?"): ${nextAction(facts, visible)}`);
   if (facts.trainingConsent === true) lines.push('Consenso a crescere: dato. Non chiederlo più.');
   else if (facts.trainingConsent === false) lines.push('Consenso a crescere: rifiutato. Non chiederlo più e non insistere.');
   else if (consentToAsk(facts)) {
@@ -170,6 +182,25 @@ export function nextGuideStep(facts: DiscoveryFacts, visible: PageKey[] = visibl
   if (facts.journalEntries === 0) return '3, spiegare che a mezzanotte questa conversazione diventa da sola una pagina del Diario.';
   if (facts.hasTarotReading && facts.journalEntries <= 1) return '2, se non l’hai già detto: la pagina Tarocchi è comparsa nel menu.';
   return 'nessuno, i primi passi sono fatti: continua ad ascoltare.';
+}
+
+/**
+ * La cosa concreta da fare adesso. Elayra la propone quando la persona chiede "cosa faccio?", "cosa viene dopo?",
+ * "come si usa?": c'è sempre qualcosa, anche piccolo.
+ */
+export function nextAction(facts: DiscoveryFacts, visible: PageKey[] = visiblePages(facts)): string {
+  const t = facts.today;
+  if (!visible.includes('daily-light')) return 'presentare la Daily Light e darle il pulsante [[pagina:daily-light]].';
+  if (!t) return 'la Daily Light di oggi, se non l’ha ancora fatta [[pagina:daily-light]].';
+  const evening = t.hour >= 17 || t.hour < 4;
+  const points = t.nextLevelAt !== null ? ` Le mancano ${Math.max(0, t.nextLevelAt - t.lightPoints)} punti luce al prossimo livello.` : '';
+  if (!t.morning && !evening) return `l'intenzione del mattino nella Daily Light [[pagina:daily-light]]: prima di mandarla, aiutala a trovare le parole (non serve una frase bella, basta una cosa da portarsi dietro oggi).${points}`;
+  if (!t.evening && evening) return `la chiusura della giornata nella Daily Light [[pagina:daily-light]]: uno sguardo onesto su com'è andata.${t.morning ? ' Ha già fatto l’intenzione: completando anche la chiusura riceve la lettura di tre carte.' : ''}${points}`;
+  if (t.morning && t.evening && !t.tarot) return 'la lettura di tre carte che ha ricevuto oggi, da guardare insieme [[pagina:tarot]].';
+  if (t.openQuestion) return `la domanda del Percorso che aspetta la sua risposta ("${t.openQuestion}") [[pagina:path]].`;
+  if (!t.evening && t.morning) return `stasera la chiusura della giornata. Intanto una cosa piccola: una meditazione di tre respiri, guidata da te qui in chat, una frase alla volta.${points}`;
+  if (facts.journalEntries > 0) return 'rileggere una pagina del Diario come se fosse di un’altra persona, e dirti cosa nota [[pagina:diary]]. Oppure una meditazione breve guidata da te in chat.';
+  return 'una meditazione breve guidata da te in chat: tre respiri lenti e una domanda su cosa sente adesso.';
 }
 
 /** I marcatori che Elayra può scrivere nella risposta: la pausa tra due messaggi e il pulsante di una pagina. */
