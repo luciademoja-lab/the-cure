@@ -71,7 +71,11 @@ export function useFairyChat() {
     return null;
   };
 
-  const send = useCallback(async (raw: string, genericError: string) => {
+  const send = useCallback(async (
+    raw: string,
+    genericError: string,
+    ritual?: { kind: 'morning' | 'evening'; day: string; onSaved: (done: { kind: 'morning' | 'evening'; both: boolean }) => void }
+  ) => {
     const content = raw.trim();
     if (!content) return;
     const key = nextKey();
@@ -97,6 +101,8 @@ export function useFairyChat() {
         },
         // Un messaggio in più (es. l'invito alla Forgia): arriva dopo, nella stessa nuvoletta.
         onNote: (text) => update((b) => ({ ...b, content: `${b.content}\n[[pausa]]\n${text}` })),
+        onRitual: ritual?.onSaved,
+        extra: ritual ? { ritual: ritual.kind, day: ritual.day } : undefined,
       });
     } catch (e) {
       const recovered = e instanceof ApiError && e.status === 0 ? await recoverReply(content) : null;

@@ -876,6 +876,22 @@ export function createApp() {
       requireQuota(account);
       await requireFreeBudget(account);
       const model = account.plan.tier === 'full' ? config.model : config.lightModel;
+
+      // La Daily Light scritta in chat: il messaggio diventa anche l'intenzione del mattino o la chiusura della sera.
+      let ritualDone: { kind: 'morning' | 'evening'; both: boolean } | null = null;
+      if (req.body?.ritual === 'morning' || req.body?.ritual === 'evening') {
+        const kind = req.body.ritual as 'morning' | 'evening';
+        const day = parseDay(req.body?.day);
+        try {
+          await saveRitual(req.user, kind, content, day);
+          const today = await ritualsOfDay(req.user, day);
+          ritualDone = { kind, both: Boolean(today.morning && today.evening) };
+        } catch (e) {
+          // Già fatto oggi: il messaggio resta una normale frase della conversazione.
+          if (!(e instanceof HttpError && e.status === 409)) throw e;
+        }
+      }
+
       // Dove si trova la persona nella scoperta dell'app: se manca, Elayra risponde lo stesso.
       const discovery = await loadDiscovery(req.user, timeZoneOf(req))
         .then(discoveryContext)
@@ -894,7 +910,14 @@ export function createApp() {
         content: m.role === 'user' && m.created_at ? stampPast(m.content, m.created_at, timeZone) : m.content,
       }));
       const lastAt = past.length ? past[past.length - 1].created_at : null;
-      const stampedNow = stampNow(content, new Date(), timeZone, lastAt);
+      const ritualNote = ritualDone
+        ? ritualDone.kind === 'morning'
+          ? '(La persona ha scritto questo come intenzione del mattino della Daily Light, ed è stata salvata: +5 punti luce. Accoglila in poche righe, senza correggerla.' +
+            (ritualDone.both ? ' Ha completato entrambi i rituali di oggi: dille che le sue tre carte stanno arrivando.)' : ' Ricordale con leggerezza che stasera c’è la chiusura.)')
+          : '(La persona ha scritto questo come chiusura della giornata della Daily Light, ed è stata salvata: +5 punti luce. Accoglila in poche righe, con calore.' +
+            (ritualDone.both ? ' Ha completato entrambi i rituali di oggi: dille che le sue tre carte stanno arrivando.)' : ')')
+        : '';
+      const stampedNow = stampNow(ritualNote ? `${ritualNote}\n${content}` : content, new Date(), timeZone, lastAt);
 
       const { data: saved } = await db<MessageRow[]>(req.user, 'chat_messages', {
         method: 'POST',
@@ -914,6 +937,7 @@ export function createApp() {
         res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
       };
       send('user', { id: saved?.[0]?.id });
+      if (ritualDone) send('ritual', ritualDone);
 
       const abort = new AbortController();
 
@@ -1104,29 +1128,28 @@ export function createApp() {
     })
   );
 
+  /** Salva l'intenzione del mattino o la chiusura della sera: dalla pagina Daily Light o scritta in chat con Elayra. */
+  const saveRitual = async (user: AuthedUser, kind: unknown, raw: unknown, day: string): Promise<RitualRow> => {
+    if (kind !== 'morning' && kind !== 'evening') throw new HttpError(400, 'Rituale non valido');
+    const response = typeof raw === 'string' ? raw.trim() : '';
+    if (!response) throw new HttpError(400, 'Scrivi almeno una parola');
+    if (response.length > config.maxMessageChars) throw new HttpError(413, 'Il testo è troppo lungo');
+    const { data: existing } = await db<RitualRow[]>(user, `rituals?select=kind,day,response,light_points&day=eq.${day}&kind=eq.${kind}`);
+    if (existing && existing.length > 0) throw new HttpError(409, 'Per oggi questo rituale è già fatto');
+    const { data } = await db<RitualRow[]>(user, 'rituals', {
+      method: 'POST',
+      body: { kind, day, response, light_points: RITUAL_LIGHT_POINTS },
+      prefer: 'return=representation',
+    });
+    return data[0];
+  };
+
   app.post(
     '/api/rituals',
     requireAuth,
     route(async (req, res) => {
-      const day = parseDay(req.body?.day);
-      const kind = req.body?.kind;
-      if (kind !== 'morning' && kind !== 'evening') throw new HttpError(400, 'Rituale non valido');
-      const response = typeof req.body?.response === 'string' ? req.body.response.trim() : '';
-      if (!response) throw new HttpError(400, 'Scrivi almeno una parola');
-      if (response.length > config.maxMessageChars) throw new HttpError(413, 'Il testo è troppo lungo');
-
-      const { data: existing } = await db<RitualRow[]>(
-        req.user,
-        `rituals?select=kind,day,response,light_points&day=eq.${day}&kind=eq.${kind}`
-      );
-      if (existing && existing.length > 0) throw new HttpError(409, 'Per oggi questo rituale è già fatto');
-
-      const { data } = await db<RitualRow[]>(req.user, 'rituals', {
-        method: 'POST',
-        body: { kind, day, response, light_points: RITUAL_LIGHT_POINTS },
-        prefer: 'return=representation',
-      });
-      res.status(201).json({ ritual: data[0] });
+      const ritual = await saveRitual(req.user, req.body?.kind, req.body?.response, parseDay(req.body?.day));
+      res.status(201).json({ ritual });
     })
   );
 

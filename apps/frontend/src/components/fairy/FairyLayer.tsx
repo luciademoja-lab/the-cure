@@ -5,6 +5,8 @@ import { AccountContext } from '../../contexts/AccountContext';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { setFairyGate, useFairyGate } from '../../lib/fairyGate';
 import { apiGet } from '../../lib/api';
+import { TarotStar } from '../tarot/TarotStar';
+import { TarotModal } from '../tarot/TarotModal';
 import type { Account } from '../../contexts/AccountContext';
 import { pageByKey, useDiscovery } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
@@ -39,6 +41,12 @@ function writeHintHidden() {
   } catch {
     /* niente storage: resta nascosto solo per questa visita */
   }
+}
+
+/** Il giorno secondo l'orologio di chi usa l'app, come YYYY-MM-DD (come la pagina Daily Light). */
+function localDayString(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 const NO_FAIRY = ['/login', '/register', '/forgot-password', '/reset-password'];
@@ -121,6 +129,9 @@ export function FairyStage() {
   const [typed, setTyped] = useState(0);
   const [idle, setIdle] = useState(false);
   const [scrollOpen, setScrollOpen] = useState(false);
+  /** La Daily Light scritta qui: il prossimo messaggio diventa l'intenzione o la chiusura. */
+  const [ritual, setRitual] = useState<'morning' | 'evening' | null>(null);
+  const [tarotStage, setTarotStage] = useState<'idle' | 'star' | 'reading'>('idle');
   const [hintHidden, setHintHidden] = useState(readHintHidden);
   const chat = useFairyChat();
   const timers = useRef<number[]>([]);
@@ -155,6 +166,14 @@ export function FairyStage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [name, t]
   );
+
+  /** Si sveglia senza salutare: serve quando è lei a proporre qualcosa (la Daily Light in chat). */
+  const wakeQuietly = () => {
+    clearTimers();
+    setPhase('waking');
+    setTyped(0);
+    later(() => setPhase('awake'), STRETCH_MS);
+  };
 
   const sleep = useCallback((wave: boolean) => {
     clearTimers();
@@ -304,7 +323,21 @@ export function FairyStage() {
     if (!content || chat.thinking || chat.streaming) return;
     setText('');
     setIdle(false);
-    void chat.send(content, t('chat.error.generic'));
+    const kind = ritual;
+    setRitual(null);
+    void chat.send(
+      content,
+      t('chat.error.generic'),
+      kind
+        ? {
+            kind,
+            day: localDayString(),
+            onSaved: (done) => {
+              if (done.both) window.setTimeout(() => void maybeShowTarot(), 2500);
+            },
+          }
+        : undefined
+    );
   };
 
   const openPage = (path: string) => {
@@ -313,7 +346,11 @@ export function FairyStage() {
   };
 
   /** Sulla fontana le stanze si aprono in una finestra sopra di lei; il Diario resta una pagina. */
-  const openRoom = (key: string) => {
+  const openRoom = (key: string, direct = false) => {
+    if (key === 'daily-light' && !direct) {
+      void openDailyLight();
+      return;
+    }
     if (home && isRoom(key)) {
       setParams({ open: key });
       return;
@@ -328,6 +365,37 @@ export function FairyStage() {
     setParams(next);
   };
   const items = orbitItems(visible, t);
+
+  const startRitual = (kind: 'morning' | 'evening') => {
+    setRitual(kind);
+    setText('');
+    if (phase === 'asleep') wakeQuietly();
+    chat.setBubble({ key: Date.now(), content: t(kind === 'morning' ? 'ritual.morningIntro' : 'ritual.eveningIntro') });
+  };
+
+  /** La Daily Light si fa qui con Elayra: si sceglie da sola quale dei due momenti manca. Se sono fatti, si apre la stanza. */
+  const openDailyLight = async () => {
+    try {
+      const today = await apiGet<{ morning: unknown; evening: unknown }>(`/api/rituals?day=${localDayString()}`);
+      const hour = new Date().getHours();
+      const evening = hour >= 17 || hour < 4;
+      const pick = !today.evening && (evening || today.morning) ? 'evening' : !today.morning ? 'morning' : null;
+      if (pick) return startRitual(pick);
+    } catch {
+      /* senza risposta si apre la stanza come prima */
+    }
+    openRoom('daily-light', true);
+  };
+
+  /** Le tre carte, se oggi sono pronte e non ancora lette. */
+  const maybeShowTarot = async () => {
+    try {
+      const state = await apiGet<{ optOut: boolean; eligible: boolean; reading: unknown }>(`/api/tarot?day=${localDayString()}`);
+      if (state.eligible && !state.optOut && !state.reading) setTarotStage('star');
+    } catch {
+      /* le carte restano nella stanza Tarocchi */
+    }
+  };
 
   // Ciò che si vede finora nella nuvoletta.
   let left = typed;
@@ -437,7 +505,16 @@ export function FairyStage() {
 
       {(phase === 'awake' || phase === 'waking') && !scrollOpen && (
         <div className={`fairy-input ${home ? 'is-home' : ''}`}>
-          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} onOpen={home ? openRoom : undefined} />
+          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} onOpen={(key, kind) => (kind === 'morning' || kind === 'evening' ? startRitual(kind) : home ? openRoom(key) : openPage(pageByKey(key)?.path || '/journal'))} />
+          {ritual && (
+            <div className="ritual-banner">
+              <span className="ritual-banner-dot" aria-hidden="true" />
+              <span className="ritual-banner-text">{t(ritual === 'morning' ? 'ritual.morningLabel' : 'ritual.eveningLabel')}</span>
+              <button type="button" className="ritual-banner-cancel" onClick={() => setRitual(null)}>
+                {t('ritual.cancel')}
+              </button>
+            </div>
+          )}
           <div className="fairy-input-row">
             <button type="button" className="fairy-icon-btn" onClick={() => setScrollOpen(true)} aria-label={t('fairy.scroll')} title={t('fairy.scroll')}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -448,7 +525,7 @@ export function FairyStage() {
             <TextArea
               value={text}
               onChange={setText}
-              placeholder={t('journal.placeholder')}
+              placeholder={ritual ? t(ritual === 'morning' ? 'ritual.morningPlaceholder' : 'ritual.eveningPlaceholder') : t('journal.placeholder')}
               ariaLabel={t('chat.inputLabel')}
               rows={1}
               maxLength={4000}
@@ -484,6 +561,9 @@ export function FairyStage() {
           </div>
         </div>
       )}
+
+      {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
+      {tarotStage === 'reading' && <TarotModal day={localDayString()} fromStar onClose={() => setTarotStage('idle')} />}
 
       {scrollOpen && <Pergamena name={name} onClose={() => setScrollOpen(false)} />}
     </>

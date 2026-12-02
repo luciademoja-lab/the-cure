@@ -277,3 +277,10 @@ body.fairy-open { overflow: hidden; }
 .room-body { overflow-y: auto; overscroll-behavior: contain; }
 .room-body .page-shell, .room-body main { min-height: 0 !important; padding-top: 1.2rem; }
 .room-loading { text-align: center; color: var(--text-muted); padding: 3rem 0; }
+
+/* La Daily Light scritta in chat */
+.ritual-banner { display: flex; align-items: center; gap: 0.5rem; margin: 0 0.2rem 0.45rem; padding: 0.35rem 0.6rem; border-radius: 12px; background: rgba(246, 205, 110, 0.12); border: 1px solid rgba(246, 205, 110, 0.4); font-size: 0.8rem; color: var(--gold-light); }
+.ritual-banner-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ffe7a3; box-shadow: 0 0 10px #ffd77a; animation: fs-twinkle 3s ease-in-out infinite; }
+.ritual-banner-text { flex: 1; }
+.ritual-banner-cancel { background: none; border: none; color: var(--text-muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.ritual-banner-cancel:hover { color: var(--gold-light); }
