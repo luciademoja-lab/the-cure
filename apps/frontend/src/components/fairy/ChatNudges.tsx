@@ -33,7 +33,7 @@ function snooze(n: Nudge) {
  * I momenti fissi della giornata (intenzione, chiusura, carte, pagina di diario) come piccoli avvisi in chat,
  * fuori dai messaggi di Elayra: "Vai" apre la pagina, "Ignora" li mette da parte.
  */
-export function ChatNudges({ refreshKey, onGo }: { refreshKey?: unknown; onGo?: () => void }) {
+export function ChatNudges({ refreshKey, onGo, onOpen }: { refreshKey?: unknown; onGo?: () => void; onOpen?: (key: string) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [nudges, setNudges] = useState<Nudge[]>([]);
@@ -64,6 +64,7 @@ export function ChatNudges({ refreshKey, onGo }: { refreshKey?: unknown; onGo?: 
             type="button"
             className="chat-nudge-go"
             onClick={() => {
+              if (onOpen) return onOpen(page.key);
               onGo?.();
               navigate(page.path);
             }}

@@ -250,3 +250,30 @@ body.fairy-open { overflow: hidden; }
 .chat-nudge-go { border: none; background: linear-gradient(135deg, var(--gold-light, #ecd49a), var(--gold, #cfa54a)); color: #1b150c; }
 .chat-nudge-skip { border: 1px solid var(--line); background: none; color: var(--text-muted); }
 .chat-nudge-skip:hover { color: var(--gold-light); }
+
+/* La schermata unica: le stanze in cerchio attorno alla fontana */
+.home-orbit { position: fixed; z-index: 140; transform: translate(-50%, -50%); pointer-events: none; }
+.home-orbit-ring { position: absolute; inset: 0; animation: home-orbit-sway 18s ease-in-out infinite alternate; }
+@keyframes home-orbit-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.home-orbit:hover .home-orbit-ring, .home-orbit:focus-within .home-orbit-ring { animation-play-state: paused; }
+.home-orbit-item {
+  position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  color: #7a4f5c; background: radial-gradient(circle at 35% 30%, #fffaf0, #fbe3d6 70%); border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(150, 90, 110, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
+  animation: home-orbit-bob 6s ease-in-out infinite alternate; transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.home-orbit:hover .home-orbit-item, .home-orbit:focus-within .home-orbit-item { animation-play-state: paused; }
+.home-orbit-item:hover, .home-orbit-item:focus-visible { box-shadow: 0 6px 20px rgba(150, 90, 110, 0.35), 0 0 28px rgba(255, 230, 170, 0.8); outline: none; color: #5d3442; }
+@keyframes home-orbit-bob { from { translate: 0 -3px; } to { translate: 0 3px; } }
+@media (prefers-reduced-motion: reduce) { .home-orbit-ring, .home-orbit-item { animation: none; } }
+
+.room-backdrop { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 2vh 0.6rem; background: rgba(60, 40, 70, 0.35); backdrop-filter: blur(6px); animation: fs-in 0.35s ease both; }
+.room-modal {
+  position: relative; width: min(980px, 100%); max-height: 94vh; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+  background: var(--bg, #0d0a14); border: 1px solid rgba(236, 212, 154, 0.35); box-shadow: 0 20px 60px rgba(40, 20, 50, 0.45);
+  animation: fairy-bubble-in 0.45s ease both;
+}
+.room-close { position: absolute; top: 0.4rem; right: 0.6rem; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0, 0, 0, 0.25); color: var(--gold-light); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.room-body { overflow-y: auto; overscroll-behavior: contain; }
+.room-body .page-shell, .room-body main { min-height: 0 !important; padding-top: 1.2rem; }
+.room-loading { text-align: center; color: var(--text-muted); padding: 3rem 0; }
