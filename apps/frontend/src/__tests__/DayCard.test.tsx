@@ -9,7 +9,9 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 
 describe('il tuo giorno, accanto alla fontana', () => {
   beforeEach(() => fakeSupabase.signInAs());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('mostra intenzione e chiusura e sfoglia anche i giorni più vecchi', async () => {
     const fetchMock = vi.fn(async (url: string) =>

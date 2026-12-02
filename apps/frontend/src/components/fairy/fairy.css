@@ -315,3 +315,24 @@ body.fairy-open { overflow: hidden; }
   .day-card { top: calc(var(--nav-h, 64px) + 8px); left: 8px; }
   .day-card-toggle { width: 42px; height: 42px; }
 }
+
+/* Il prossimo passo, con quanto manca */
+.next-step {
+  position: fixed; z-index: 150; right: 14px; top: calc(var(--nav-h, 72px) + 16px); display: grid; grid-template-columns: auto 1fr; column-gap: 0.55rem; align-items: center; text-align: left;
+  padding: 0.5rem 0.85rem; border-radius: 16px; font: inherit; color: #6d3f52; cursor: default;
+  background: rgba(255, 249, 242, 0.9); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 6px 22px rgba(120, 70, 90, 0.2); backdrop-filter: blur(6px);
+}
+.next-step:disabled { opacity: 1; }
+.next-step.is-ready { cursor: pointer; box-shadow: 0 6px 22px rgba(120, 70, 90, 0.2), 0 0 24px rgba(255, 220, 150, 0.75); }
+.next-step.is-ready:hover { transform: translateY(-1px); }
+.next-step-dot { grid-row: span 3; width: 10px; height: 10px; border-radius: 50%; background: #e7c9d1; }
+.next-step.is-ready .next-step-dot { background: #ffe7a3; box-shadow: 0 0 10px #ffd77a; animation: fs-twinkle 2.6s ease-in-out infinite; }
+.next-step-label { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: #a0728a; }
+.next-step-name { font-size: 0.92rem; font-weight: 600; }
+.next-step-when { font-size: 0.8rem; color: #8a6b78; font-variant-numeric: tabular-nums; }
+.next-step.is-ready .next-step-when { color: #b07a1f; font-weight: 600; }
+@media (max-width: 719px) {
+  .next-step { top: calc(var(--nav-h, 64px) + 8px); right: 8px; padding: 0.4rem 0.65rem; }
+  .next-step-label { display: none; }
+}
+
