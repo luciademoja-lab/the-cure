@@ -1,4 +1,3 @@
-import { DeskScene } from '../components/fairy/DeskScene';
 import { AnimationEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useJournalEntries } from '../hooks/useJournalEntries';
@@ -162,8 +161,7 @@ export function DiaryPage() {
   const shownIndex = turn ? turn.to : index ?? 0;
 
   return (
-    <main className="page-shell diary-page has-desk">
-      <DeskScene />
+    <main className="page-shell diary-page">
       <h1>{t('nav.diary')}</h1>
       {error && (
         <p className="page-error" role="alert">

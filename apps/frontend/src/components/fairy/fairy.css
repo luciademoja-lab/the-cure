@@ -336,15 +336,3 @@ body.fairy-open { overflow: hidden; }
   .next-step-label { display: none; }
 }
 
-/* Il Diario sulla scrivania */
-.desk-scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.desk-scene svg { width: 100%; height: 100%; display: block; }
-.desk-steam { animation: desk-steam 4s ease-in-out infinite; }
-@keyframes desk-steam { 0%, 100% { opacity: 0.15; transform: translateY(4px); } 50% { opacity: 0.6; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .desk-steam { animation: none; } }
-.diary-page.has-desk { position: relative; z-index: 1; }
-.diary-page.has-desk > h1 { color: #6d3f52; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
-.diary-page.has-desk .diary-nav { color: #6d3f52; }
-.diary-page.has-desk .diary-nav button { color: #6d3f52; border-color: rgba(109, 63, 82, 0.45); background: rgba(255, 249, 242, 0.75); }
-.diary-page.has-desk .diary-empty, .diary-page.has-desk .page-error { color: #5d3442; background: rgba(255, 249, 242, 0.85); padding: 0.8rem 1rem; border-radius: 12px; }
-.diary-page.has-desk .diary-book { filter: drop-shadow(0 18px 30px rgba(70, 40, 30, 0.35)); }
