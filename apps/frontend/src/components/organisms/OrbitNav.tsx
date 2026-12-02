@@ -151,6 +151,9 @@ export function OrbitNav() {
     '--spark-scale': sparkScale,
   } as CSSProperties;
 
+  // Sulla fontana il menu è il cerchio di icone attorno alla lucciola.
+  if (isAuthenticated && location.pathname === '/journal') return null;
+
   return (
     <>
       <div

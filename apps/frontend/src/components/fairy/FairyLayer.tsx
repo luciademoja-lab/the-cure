@@ -1,12 +1,12 @@
 import { CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { AccountContext } from '../../contexts/AccountContext';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { setFairyGate, useFairyGate } from '../../lib/fairyGate';
 import { apiGet } from '../../lib/api';
 import type { Account } from '../../contexts/AccountContext';
-import { pageByKey } from '../../lib/discovery';
+import { pageByKey, useDiscovery } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
 import { TextArea } from '../atoms/TextArea';
@@ -19,6 +19,7 @@ import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { Pergamena } from './Pergamena';
 import { ChatNudges } from './ChatNudges';
+import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
@@ -110,6 +111,10 @@ export function FairyStage() {
   const vp = useViewport();
   const home = pathname === FAIRY_HOME;
   const name = gate.account?.nickname || '';
+  const visible = useDiscovery();
+  const [params, setParams] = useSearchParams();
+  const openParam = params.get('open');
+  const room = home && isRoom(openParam) ? openParam : null;
 
   const [phase, setPhase] = useState<Phase>('asleep');
   const [text, setText] = useState('');
@@ -307,6 +312,23 @@ export function FairyStage() {
     navigate(path);
   };
 
+  /** Sulla fontana le stanze si aprono in una finestra sopra di lei; il Diario resta una pagina. */
+  const openRoom = (key: string) => {
+    if (home && isRoom(key)) {
+      setParams({ open: key });
+      return;
+    }
+    const page = pageByKey(key);
+    if (page) openPage(page.path);
+    else if (key === 'profile') openPage('/profile');
+  };
+  const closeRoom = () => {
+    const next = new URLSearchParams(params);
+    next.delete('open');
+    setParams(next);
+  };
+  const items = orbitItems(visible, t);
+
   // Ciò che si vede finora nella nuvoletta.
   let left = typed;
   const shownParts = parts.map((p) => {
@@ -322,6 +344,16 @@ export function FairyStage() {
   return (
     <>
       {home && <FountainScene vw={vp.w} vh={vp.h} />}
+      {home && !room && items.length > 0 && (
+        <HomeOrbit
+          items={items}
+          cx={f.bowlX}
+          cy={f.bowlY - (mobile ? 50 : 90)}
+          radius={Math.min(f.width * 0.62, vp.w * 0.42, mobile ? 150 : 290)}
+          onPick={openRoom}
+        />
+      )}
+      {room && <RoomModal room={room} label={items.find((i) => i.key === room)?.label || ''} onClose={closeRoom} />}
 
       {overlay && (
         <div
@@ -383,7 +415,7 @@ export function FairyStage() {
                       const page = pageByKey(key);
                       if (!page) return null;
                       return (
-                        <button key={key} type="button" className="chat-page-button" onClick={() => openPage(page.path)}>
+                        <button key={key} type="button" className="chat-page-button" onClick={() => openRoom(page.key)}>
                           {t('guide.open', { page: t(page.label) })}
                         </button>
                       );
@@ -405,7 +437,7 @@ export function FairyStage() {
 
       {(phase === 'awake' || phase === 'waking') && !scrollOpen && (
         <div className={`fairy-input ${home ? 'is-home' : ''}`}>
-          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} />
+          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} onOpen={home ? openRoom : undefined} />
           <div className="fairy-input-row">
             <button type="button" className="fairy-icon-btn" onClick={() => setScrollOpen(true)} aria-label={t('fairy.scroll')} title={t('fairy.scroll')}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
