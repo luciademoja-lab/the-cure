@@ -22,6 +22,7 @@ import { useFairyChat } from './useFairyChat';
 import { Pergamena } from './Pergamena';
 import { ChatNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
+import { DayCard } from './DayCard';
 import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
@@ -421,6 +422,7 @@ export function FairyStage() {
           onPick={openRoom}
         />
       )}
+      {home && !room && visible?.includes('daily-light') && <DayCard refreshKey={`${bubbleKey ?? ''}:${tarotStage}`} />}
       {room && <RoomModal room={room} label={items.find((i) => i.key === room)?.label || ''} onClose={closeRoom} />}
 
       {overlay && (

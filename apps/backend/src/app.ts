@@ -1609,6 +1609,31 @@ export function createApp() {
     })
   );
 
+  /**
+   * I giorni passati, dal più recente: intenzione, chiusura e carte di ciascuno.
+   * Serve al riquadro accanto alla fontana per sfogliare i giorni senza aprire pagine.
+   */
+  app.get(
+    '/api/days',
+    requireAuth,
+    route(async (req, res) => {
+      const before = typeof req.query.before === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.before) ? req.query.before : null;
+      const filter = before ? `&day=lt.${before}` : '';
+      const [rituals, readings] = await Promise.all([
+        db<RitualRow[]>(req.user, `rituals?select=kind,day,response&order=day.desc&limit=40${filter}`),
+        db<TarotRow[]>(req.user, `tarot_readings?select=id,day,cards,reading,created_at&reading=neq.&order=day.desc&limit=20${filter}`),
+      ]);
+      type Day = { day: string; morning: string | null; evening: string | null; tarot: ReturnType<typeof tarotView> | null };
+      const days = new Map<string, Day>();
+      const at = (day: string) => days.get(day) ?? days.set(day, { day, morning: null, evening: null, tarot: null }).get(day)!;
+      for (const r of rituals.data || []) at(r.day)[r.kind === 'morning' ? 'morning' : 'evening'] = r.response;
+      for (const t of readings.data || []) at(t.day).tarot = tarotView(t);
+      const list = [...days.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14);
+      const hasMore = (rituals.data?.length ?? 0) >= 40 || (readings.data?.length ?? 0) >= 20 || days.size > 14;
+      res.json({ days: list, hasMore });
+    })
+  );
+
   app.get(
     '/api/tarot/readings',
     requireAuth,

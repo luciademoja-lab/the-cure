@@ -155,8 +155,9 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     }
     const dayParam = url.searchParams.get('day') || '';
     const day = dayParam.startsWith('eq.') ? dayParam.slice(3) : '';
+    const before = dayParam.startsWith('lt.') ? dayParam.slice(3) : '';
     const kind = (url.searchParams.get('kind') || '').replace('eq.', '');
-    return json(rituals.filter((r) => (!day || r.day === day) && (!kind || r.kind === kind)));
+    return json(rituals.filter((r) => (!day || r.day === day) && (!before || r.day < before) && (!kind || r.kind === kind)));
   }
   if (url.pathname === '/rest/v1/level_reflections') {
     if (method === 'POST') {
@@ -381,6 +382,20 @@ describe('chat', () => {
     expect(again.status).toBe(200);
     expect(again.text).not.toContain('event: ritual');
     expect(rituals).toHaveLength(2);
+  });
+
+  it('sfoglia i giorni passati con intenzione, chiusura e carte', async () => {
+    rituals.push(
+      { kind: 'morning', day: '2026-11-28', response: 'calma' },
+      { kind: 'evening', day: '2026-11-28', response: 'andata bene' },
+      { kind: 'morning', day: '2026-11-30', response: 'coraggio' }
+    );
+    const res = await request(app).get('/api/days').set(authed);
+    expect(res.status).toBe(200);
+    expect(res.body.days.map((d: Row) => d.day)).toEqual(['2026-11-30', '2026-11-28']);
+    expect(res.body.days[1]).toMatchObject({ morning: 'calma', evening: 'andata bene' });
+    const older = await request(app).get('/api/days?before=2026-11-30').set(authed);
+    expect(older.body.days.map((d: Row) => d.day)).toEqual(['2026-11-28']);
   });
 
   it('porta con sé la storia della conversazione', async () => {

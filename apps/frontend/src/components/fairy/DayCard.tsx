@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import { apiGet } from '../../lib/api';
+import { useTranslation } from '../../i18n/I18nProvider';
+import { TarotSpread, TarotText } from '../tarot/TarotSpread';
+import type { TarotReading } from '../tarot/tarotTypes';
+
+export type PastDay = { day: string; morning: string | null; evening: string | null; tarot: TarotReading | null };
+
+/**
+ * Accanto alla fontana: il tuo giorno. Intenzione, chiusura e carte, e le frecce per tornare ai giorni prima.
+ * Prende il posto della pagina Tarocchi per rileggere ciò che è stato.
+ */
+export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
+  const { t, locale } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState<PastDay[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [readOpen, setReadOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    apiGet<{ days: PastDay[]; hasMore: boolean }>('/api/days')
+      .then((r) => {
+        setDays(r.days || []);
+        setHasMore(Boolean(r.hasMore));
+        setIndex(0);
+      })
+      .catch(() => setDays([]))
+      .finally(() => setLoading(false));
+  }, [open, refreshKey]);
+
+  useEffect(() => setReadOpen(false), [index]);
+
+  const older = async () => {
+    if (!days) return;
+    if (index < days.length - 1) return setIndex(index + 1);
+    if (!hasMore || loading) return;
+    setLoading(true);
+    try {
+      const r = await apiGet<{ days: PastDay[]; hasMore: boolean }>(`/api/days?before=${days[days.length - 1].day}`);
+      if (r.days?.length) {
+        setDays([...days, ...r.days]);
+        setIndex(index + 1);
+      }
+      setHasMore(Boolean(r.hasMore));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const current = days?.[index];
+  const label = (day: string) =>
+    new Date(`${day}T12:00:00Z`).toLocaleDateString(locale === 'it' ? 'it-IT' : 'en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
+  const canOlder = !!days && (index < days.length - 1 || hasMore);
+
+  return (
+    <aside className={`day-card ${open ? 'is-open' : ''}`}>
+      <button type="button" className="day-card-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('dayCard.title')} title={t('dayCard.title')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <rect x="7" y="3.5" width="11" height="15" rx="1.8" transform="rotate(8 12 11)" />
+          <rect x="4.5" y="5" width="11" height="15" rx="1.8" fill="rgba(255,250,240,0.9)" />
+          <path d="M10 9.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3Z" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="day-card-panel" role="region" aria-label={t('dayCard.title')}>
+          {loading && !days && <p className="day-card-empty">{t('common.loading')}</p>}
+          {days && days.length === 0 && <p className="day-card-empty">{t('dayCard.empty')}</p>}
+          {current && (
+            <>
+              <header className="day-card-head">
+                <button type="button" onClick={() => void older()} disabled={!canOlder} aria-label={t('dayCard.older')} title={t('dayCard.older')}>
+                  ‹
+                </button>
+                <h2>{label(current.day)}</h2>
+                <button type="button" onClick={() => setIndex(index - 1)} disabled={index === 0} aria-label={t('dayCard.newer')} title={t('dayCard.newer')}>
+                  ›
+                </button>
+              </header>
+              <section className="day-card-part">
+                <h3>{t('dayCard.morning')}</h3>
+                <p>{current.morning || <span className="day-card-missing">{t('dayCard.none')}</span>}</p>
+              </section>
+              <section className="day-card-part">
+                <h3>{t('dayCard.evening')}</h3>
+                <p>{current.evening || <span className="day-card-missing">{t('dayCard.none')}</span>}</p>
+              </section>
+              {current.tarot && (
+                <section className="day-card-part">
+                  <h3>{t('dayCard.cards')}</h3>
+                  <TarotSpread cards={current.tarot.cards} revealed={3} small />
+                  <button type="button" className="day-card-read" onClick={() => setReadOpen((r) => !r)}>
+                    {readOpen ? t('dayCard.hideReading') : t('dayCard.showReading')}
+                  </button>
+                  {readOpen && <TarotText text={current.tarot.reading} />}
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -284,3 +284,34 @@ body.fairy-open { overflow: hidden; }
 .ritual-banner-text { flex: 1; }
 .ritual-banner-cancel { background: none; border: none; color: var(--text-muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
 .ritual-banner-cancel:hover { color: var(--gold-light); }
+
+/* Il tuo giorno: a lato della fontana */
+.day-card { position: fixed; z-index: 150; left: 14px; top: calc(var(--nav-h, 72px) + 16px); display: flex; align-items: flex-start; gap: 0.6rem; max-height: calc(100vh - var(--nav-h, 72px) - 160px); }
+.day-card-toggle {
+  flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
+  color: #7a4f5c; background: radial-gradient(circle at 35% 30%, #fffaf0, #fbe3d6 70%); border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(150, 90, 110, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
+}
+.day-card.is-open .day-card-toggle { box-shadow: 0 0 24px rgba(255, 220, 150, 0.8); }
+.day-card-panel {
+  width: min(330px, calc(100vw - 90px)); max-height: inherit; overflow-y: auto; padding: 0.8rem 1rem 1rem; border-radius: 18px;
+  background: rgba(255, 249, 242, 0.94); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 10px 34px rgba(120, 70, 90, 0.25);
+  color: #4b3240; backdrop-filter: blur(6px); animation: fairy-bubble-in 0.4s ease both;
+}
+.day-card-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+.day-card-head h2 { flex: 1; margin: 0; text-align: center; font-family: var(--font-heading); font-size: 1.05rem; color: #6d3f52; }
+.day-card-head h2::first-letter { text-transform: uppercase; }
+.day-card-head button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ecd3d6; background: #fff; color: #7a4f5c; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.day-card-head button:disabled { opacity: 0.35; cursor: default; }
+.day-card-part { margin-top: 0.7rem; }
+.day-card-part h3 { margin: 0 0 0.2rem; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #a0728a; font-weight: 600; }
+.day-card-part p { margin: 0; line-height: 1.5; white-space: pre-wrap; font-size: 0.92rem; }
+.day-card-missing { color: #b9a0ab; font-style: italic; }
+.day-card-empty { margin: 0.4rem 0; color: #8a6b78; font-size: 0.9rem; line-height: 1.5; }
+.day-card-read { margin-top: 0.4rem; background: none; border: none; padding: 0; color: #9a5a74; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+.day-card .tarot-text { color: #4b3240; font-size: 0.9rem; }
+.day-card .tarot-spread--small { margin: 0.3rem 0; }
+@media (max-width: 719px) {
+  .day-card { top: calc(var(--nav-h, 64px) + 8px); left: 8px; }
+  .day-card-toggle { width: 42px; height: 42px; }
+}
