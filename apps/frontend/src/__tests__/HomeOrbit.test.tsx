@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { HomeOrbit, isRoom, orbitItems } from '../components/fairy/HomeOrbit';
+import { HomeOrbit, isRoom, orbitAngle, orbitItems } from '../components/fairy/HomeOrbit';
 
 describe('il cerchio attorno alla fontana', () => {
   const t = (k: string) => k;
@@ -21,5 +21,15 @@ describe('il cerchio attorno alla fontana', () => {
     render(<HomeOrbit items={orbitItems(['daily-light'], t)} cx={100} cy={100} radius={80} onPick={onPick} />);
     fireEvent.click(screen.getByRole('button', { name: 'nav.dailyLight' }));
     expect(onPick).toHaveBeenCalledWith('daily-light');
+  });
+});
+
+describe('il cerchio attorno alla lucina', () => {
+  it('nessun medaglione sta proprio sopra la lucina: con due voci stanno ai lati', () => {
+    expect(Math.cos(orbitAngle(0, 2))).toBeCloseTo(1);
+    expect(Math.cos(orbitAngle(1, 2))).toBeCloseTo(-1);
+    for (let n = 1; n <= 8; n++) {
+      for (let i = 0; i < n; i++) expect(Math.sin(orbitAngle(i, n))).toBeGreaterThan(-0.99);
+    }
   });
 });

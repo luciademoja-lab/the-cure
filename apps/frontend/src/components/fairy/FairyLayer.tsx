@@ -8,7 +8,7 @@ import { apiGet } from '../../lib/api';
 import { TarotStar } from '../tarot/TarotStar';
 import { TarotModal } from '../tarot/TarotModal';
 import type { Account } from '../../contexts/AccountContext';
-import { pageByKey, useDiscovery } from '../../lib/discovery';
+import { markDiscovered, pageByKey, useDiscovery } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
 import { TextArea } from '../atoms/TextArea';
@@ -20,7 +20,7 @@ import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { BubbleHistory, useBubbleHistory } from './BubbleHistory';
 import { useFairyFocusState } from '../../lib/fairyFocus';
-import { ChatNudges } from './ChatNudges';
+import { type Nudge, useNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
@@ -169,6 +169,11 @@ export function FairyStage() {
   const [reading, setReading] = useState<string | null>(null);
   const [hintHidden, setHintHidden] = useState(readHintHidden);
   const chat = useFairyChat();
+  const nudges = useNudges(pathname);
+  /** Dopo che la persona ha parlato, Elayra non interrompe con i promemoria. */
+  const userSpoke = useRef(false);
+  /** La nuvoletta a cui Elayra ha già aggiunto un promemoria: uno solo per volta. */
+  const nudgedKey = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -187,6 +192,7 @@ export function FairyStage() {
       clearTimers();
       setPhase('waking');
       setTyped(0);
+      userSpoke.current = false;
       chat.setBubble(null);
       void chat.greet({
         kind,
@@ -292,6 +298,22 @@ export function FairyStage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, doneTyping, bubbleKey, signals.goodbye]);
 
+  // I momenti della giornata li ricorda Elayra, dopo il saluto, come un messaggio suo.
+  const pendingNudge = nudges.next;
+  useEffect(() => {
+    if (!pendingNudge || phase !== 'awake' || !doneTyping || !bubble || replying || ritual || userSpoke.current) return;
+    if ((bubble.kind && bubble.kind !== 'greeting') || nudgedKey.current === bubble.key || signals.goodbye) return;
+    const key = bubble.key;
+    const id = window.setTimeout(() => {
+      nudgedKey.current = key;
+      chat.setBubble((b) =>
+        b && b.key === key ? { ...b, content: `${b.content}\n[[pausa]]\n${t(`nudge.${pendingNudge.kind}`)}`, kind: 'nudge', nudge: pendingNudge } : b
+      );
+    }, 1400);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingNudge, phase, doneTyping, bubbleKey, replying, ritual]);
+
   const pose: FairyPose =
     phase === 'asleep'
       ? 'sleep'
@@ -328,6 +350,14 @@ export function FairyStage() {
     x = mobile ? vp.w / 2 - size / 2 : Math.max(16, vp.w * 0.16);
     y = mobile ? vp.nav + 6 : vp.h / 2 - size * 0.9;
   }
+  // Il cerchio delle stanze gira attorno alla lucina sveglia: su telefono è rotondo, non schiacciato.
+  const awakeSize = mobile ? 76 : 96;
+  const orbitCy = f.bowlY - awakeSize * (mobile ? 2 : 2.3) + awakeSize / 2;
+  const orbitSquash = mobile ? 1 : 0.86;
+  const orbitR = Math.max(
+    mobile ? 110 : 160,
+    Math.min(f.width * 0.62, vp.w * (mobile ? 0.4 : 0.42), mobile ? 160 : 290, (orbitCy - vp.nav - 40) / orbitSquash)
+  );
   // In una pagina, da addormentata, la lucina va dove serve l'attenzione e lo dice con la nuvoletta.
   const pointing = (!home || !!room) && phase === 'asleep' && !!focus && !!focusRect;
   const pointStyle: CSSProperties = {};
@@ -372,6 +402,7 @@ export function FairyStage() {
     setText('');
     setIdle(false);
     setReplying(false);
+    userSpoke.current = true;
     const kind = ritual;
     setRitual(null);
     void chat.send(
@@ -395,8 +426,8 @@ export function FairyStage() {
   };
 
   /** Sulla fontana le stanze si aprono in una finestra sopra di lei; il Diario resta una pagina. */
-  const openRoom = (key: string, direct = false) => {
-    if (key === 'daily-light' && !direct) {
+  const openRoom = (key: string) => {
+    if (key === 'daily-light') {
       void openDailyLight();
       return;
     }
@@ -417,6 +448,7 @@ export function FairyStage() {
   const items = orbitItems(visible, t);
 
   const startRitual = (kind: 'morning' | 'evening') => {
+    void markDiscovered('daily-light');
     setRitual(kind);
     setText('');
     setReplying(true);
@@ -424,18 +456,43 @@ export function FairyStage() {
     chat.setBubble({ key: Date.now(), content: t(kind === 'morning' ? 'ritual.morningIntro' : 'ritual.eveningIntro') });
   };
 
-  /** La Daily Light si fa qui con Elayra: si sceglie da sola quale dei due momenti manca. Se sono fatti, si apre la stanza. */
+  /** La Daily Light si fa qui con Elayra: sceglie da sola quale dei due momenti manca. Se sono fatti tutti e due, lo dice. */
   const openDailyLight = async () => {
+    const hour = new Date().getHours();
+    const evening = hour >= 17 || hour < 4;
     try {
       const today = await apiGet<{ morning: unknown; evening: unknown }>(`/api/rituals?day=${localDayString()}`);
-      const hour = new Date().getHours();
-      const evening = hour >= 17 || hour < 4;
       const pick = !today.evening && (evening || today.morning) ? 'evening' : !today.morning ? 'morning' : null;
       if (pick) return startRitual(pick);
+      setRitual(null);
+      if (phase === 'asleep') wakeQuietly();
+      chat.setBubble({ key: Date.now(), content: t('ritual.doneToday') });
     } catch {
-      /* senza risposta si apre la stanza come prima */
+      startRitual(evening ? 'evening' : 'morning');
     }
-    openRoom('daily-light', true);
+  };
+  // Il vecchio indirizzo della Daily Light (e i link nelle email) arrivano qui con ?light=1.
+  const lightParam = home && params.get('light') === '1';
+  useEffect(() => {
+    if (!lightParam) return;
+    const next = new URLSearchParams(params);
+    next.delete('light');
+    setParams(next, { replace: true });
+    void openDailyLight();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightParam]);
+
+  /** "Vai" su un promemoria: la Daily Light si fa qui, il resto si apre. */
+  const actNudge = (n: Nudge) => {
+    nudges.done(n);
+    chat.setBubble((b) => (b && b.nudge === n ? { ...b, kind: 'greeting', nudge: undefined } : b));
+    if (n.kind === 'morning' || n.kind === 'evening') return startRitual(n.kind);
+    if (home) return openRoom(n.page);
+    openPage(pageByKey(n.page)?.path || '/journal');
+  };
+  const laterNudge = (n: Nudge) => {
+    nudges.done(n);
+    chat.setBubble((b) => (b && b.nudge === n ? { ...b, kind: 'greeting', nudge: undefined } : b));
   };
 
   /** Le tre carte, se oggi sono pronte e non ancora lette. */
@@ -468,8 +525,9 @@ export function FairyStage() {
         <HomeOrbit
           items={items}
           cx={f.bowlX}
-          cy={f.bowlY - (mobile ? 50 : 90)}
-          radius={Math.min(f.width * 0.62, vp.w * 0.42, mobile ? 150 : 290)}
+          cy={orbitCy}
+          radius={orbitR}
+          squash={orbitSquash}
           onPick={openRoom}
         />
       )}
@@ -535,6 +593,9 @@ export function FairyStage() {
           aria-live="polite"
           {...history.handlers}
         >
+          <button type="button" className="fairy-bubble-close" onClick={() => sleep(true)} aria-label={t('fairy.close')} title={t('fairy.close')}>
+            ×
+          </button>
           <BubbleHistory
             lines={history.lines}
             loading={history.loading}
@@ -592,6 +653,18 @@ export function FairyStage() {
                 <button type="button" className="fairy-choice is-main" onClick={() => openRoom('plans')}>
                   {t('fairy.seePlans')}
                 </button>
+              ) : bubble.kind === 'nudge' && bubble.nudge ? (
+                <>
+                  <button type="button" className="fairy-choice is-main" onClick={() => actNudge(bubble.nudge!)}>
+                    {t('nudge.go')}
+                  </button>
+                  <button type="button" className="fairy-choice" onClick={() => setReplying(true)}>
+                    {t('fairy.reply')}
+                  </button>
+                  <button type="button" className="fairy-choice is-quiet" onClick={() => laterNudge(bubble.nudge!)}>
+                    {t('nudge.skip')}
+                  </button>
+                </>
               ) : (
                 <button type="button" className="fairy-choice is-main" onClick={() => setReplying(true)}>
                   {t('fairy.reply')}
@@ -604,7 +677,6 @@ export function FairyStage() {
 
       {(phase === 'awake' || phase === 'waking') && (
         <div className={`fairy-input ${home ? 'is-home' : ''} ${replying ? '' : 'is-collapsed'}`}>
-          <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} onOpen={(key, kind) => (kind === 'morning' || kind === 'evening' ? startRitual(kind) : home ? openRoom(key) : openPage(pageByKey(key)?.path || '/journal'))} />
           {ritual && (
             <div className="ritual-banner">
               <span className="ritual-banner-dot" aria-hidden="true" />
@@ -650,9 +722,6 @@ export function FairyStage() {
           {replying && (
             <p className="fairy-input-foot">
               <span className="fairy-disclaimer">{t('chat.disclaimer')}</span>
-              <button type="button" className="fairy-goodbye" onClick={() => sleep(true)}>
-                {t('fairy.goodbye')}
-              </button>
             </p>
           )}
         </div>

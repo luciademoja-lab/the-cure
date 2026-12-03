@@ -96,7 +96,7 @@ describe('Elayra fata: la conversazione', () => {
     expect(screen.queryByText(/umore/)).toBeNull();
   });
 
-  it('la Daily Light si scrive in chat: l\'avviso apre la scrittura e il messaggio diventa l\'intenzione', async () => {
+  it('la Daily Light si scrive in chat: Elayra la ricorda, "Andiamo" apre la scrittura e il messaggio diventa l\'intenzione', async () => {
     const day = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const today = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
@@ -109,7 +109,10 @@ describe('Elayra fata: la conversazione', () => {
     };
     window.localStorage.clear();
     const user = await renderChat();
-    await user.click(await screen.findByRole('button', { name: 'Go' }));
+    // Il promemoria lo dice Elayra stessa, dopo il saluto, nella sua nuvoletta.
+    expect(await screen.findByText(/An intention for today\?/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Let's go" }));
     expect(await screen.findByText(/Morning intention: what you write now will be saved/)).toBeInTheDocument();
     expect(screen.getByText(/It doesn't need to be a beautiful sentence/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Write to Elayra'), 'più calma{Enter}');
@@ -117,6 +120,16 @@ describe('Elayra fata: la conversazione', () => {
     const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
     expect(JSON.parse(call[1].body)).toEqual({ ritual: 'morning', day: today, content: 'più calma' });
     expect(screen.queryByText(/Morning intention: what you write now/)).toBeNull();
+  });
+
+  it('la × in alto nella nuvoletta chiude la chat; non c’è più il pulsante per salutarla', async () => {
+    routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{}], hasMore: false }) : undefined);
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
+    expect(screen.queryByRole('button', { name: 'Say goodbye' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText("Here I am, Lucia. I'm listening.")).toBeNull(), { timeout: 4000 });
   });
 
   it('invia il messaggio e mostra la risposta di Elayra arrivata in streaming', async () => {
@@ -408,3 +421,4 @@ describe('la lucciola c’è in tutte le pagine', () => {
     expect(screen.queryByRole('button', { name: 'Wake Elayra' })).toBeNull();
   });
 });
+

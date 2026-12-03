@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { Navbar } from './components/organisms/Navbar';
@@ -6,7 +7,6 @@ import { OrbitNav } from './components/organisms/OrbitNav';
 import { LandingPage } from './pages/LandingPage';
 import { JournalPage } from './pages/JournalPage';
 import { DiaryPage } from './pages/DiaryPage';
-import { DailyLightPracticePage } from './pages/DailyLightPracticePage';
 import { TheForge } from './pages/TheForgePage';
 import { Contatti } from './pages/Contatti';
 import { GamingPage } from './pages/GamingPage';
@@ -28,10 +28,20 @@ import { DisclaimerPage } from './pages/legal/DisclaimerPage';
 import { Footer } from './components/organisms/Footer';
 import { FairyLayer } from './components/fairy/FairyLayer';
 
+/** Ogni pagina nuova si apre dall'inizio, non dal punto in cui era scorsa la precedente. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Navbar />
         <OrbitNav />
         <Routes>
@@ -50,11 +60,8 @@ function App() {
               <JournalPage />
             </ProtectedRoute>
           } />
-          <Route path="/daily-light" element={
-            <ProtectedRoute>
-              <DailyLightPracticePage />
-            </ProtectedRoute>
-          } />
+          {/* La Daily Light si fa in chat con Elayra: il vecchio indirizzo la avvia lì. */}
+          <Route path="/daily-light" element={<Navigate to="/journal?light=1" replace />} />
           <Route path="/forge" element={
             <ProtectedRoute>
               <TheForge />
