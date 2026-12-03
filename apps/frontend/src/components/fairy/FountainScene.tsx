@@ -70,11 +70,11 @@ function seeded(n: number) {
 
 // Tavolozza tra alba e tramonto: nessun colore scuro.
 const C = {
-  stoneTop: '#fbe6dc', stoneLight: '#efc4bb', stoneDark: '#d3a2a6',
-  roseTop: '#f6d3d5', roseLight: '#e8b2bc', roseDark: '#c896a2',
-  sandTop: '#fcebd3', sandLight: '#f2d2aa', sandDark: '#dcb08b',
-  tealTop: '#c6ebe4', tealLight: '#9dd6cf', tealDark: '#7fbab8',
-  water: '#b2e8e2', waterDeep: '#93d6d3', gold: '#f4cd84',
+  stoneTop: '#f8e7c8', stoneLight: '#e9c995', stoneDark: '#c99b5f',
+  roseTop: '#f1d2a6', roseLight: '#dba76a', roseDark: '#b47b42',
+  sandTop: '#fbeed6', sandLight: '#efd3a2', sandDark: '#d1a66a',
+  tealTop: '#d3e6d0', tealLight: '#a9c9ab', tealDark: '#86aa8b',
+  water: '#bfe0d6', waterDeep: '#9ccabc', gold: '#f6c25a',
 };
 
 export function FountainScene({ vw, vh }: { vw: number; vh: number }) {
@@ -86,20 +86,20 @@ export function FountainScene({ vw, vh }: { vw: number; vh: number }) {
       <svg className="fountain-sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
         <defs>
           <linearGradient id="fs-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8f88b8" />
-            <stop offset="35%" stopColor="#b79bc0" />
-            <stop offset="64%" stopColor="#e4b0bb" />
-            <stop offset="86%" stopColor="#f7caa9" />
-            <stop offset="100%" stopColor="#fbdcbc" />
+            <stop offset="0%" stopColor="#8a6340" />
+            <stop offset="35%" stopColor="#b9824a" />
+            <stop offset="64%" stopColor="#dca25a" />
+            <stop offset="86%" stopColor="#f2c27c" />
+            <stop offset="100%" stopColor="#fbe3b6" />
           </linearGradient>
           <radialGradient id="fs-sun" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#fff4dc" stopOpacity="0.95" />
-            <stop offset="30%" stopColor="#ffd9b0" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#f6b9a0" stopOpacity="0" />
+            <stop offset="30%" stopColor="#ffdca0" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#f2b46a" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="fs-haze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fbdcbc" stopOpacity="0" />
-            <stop offset="100%" stopColor="#fbdcbc" stopOpacity="0.5" />
+            <stop offset="0%" stopColor="#fbe3b6" stopOpacity="0" />
+            <stop offset="100%" stopColor="#fbe3b6" stopOpacity="0.5" />
           </linearGradient>
         </defs>
         <rect width="1600" height="1000" fill="url(#fs-sky)" />
@@ -108,12 +108,12 @@ export function FountainScene({ vw, vh }: { vw: number; vh: number }) {
         ))}
         {/* Il sole basso sull'orizzonte: non si capisce se sorge o tramonta */}
         <circle cx="1180" cy="660" r="330" fill="url(#fs-sun)" />
-        <circle cx="1180" cy="660" r="66" fill="#fff1d6" opacity="0.9" />
+        <circle cx="1180" cy="660" r="66" fill="#fff3d6" opacity="0.9" />
         {/* Nuvole piatte */}
         {[[260, 220, 180], [980, 170, 140], [1360, 300, 120], [560, 340, 110]].map(([x, y, w], i) => (
           <g key={i} className="fs-cloud" style={{ animationDelay: `${-i * 9}s` }} opacity="0.8">
-            <rect x={x - w / 2} y={y} width={w} height="22" rx="11" fill="#fbe3dc" />
-            <rect x={x - w / 4} y={y - 14} width={w / 2} height="22" rx="11" fill="#fdeee8" />
+            <rect x={x - w / 2} y={y} width={w} height="22" rx="11" fill="#f7e2c2" />
+            <rect x={x - w / 4} y={y - 14} width={w / 2} height="22" rx="11" fill="#fbefd9" />
           </g>
         ))}
 

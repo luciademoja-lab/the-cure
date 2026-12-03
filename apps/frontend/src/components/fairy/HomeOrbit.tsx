@@ -106,11 +106,13 @@ export function HomeOrbit({
               style={{ left: `${50 + 50 * Math.cos(a)}%`, top: `${50 + 50 * Math.sin(a)}%` }}
               onClick={() => onPick(item.key)}
               aria-label={item.label}
-              title={item.label}
             >
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                {ICONS[item.key]}
-              </svg>
+              <span className="home-medal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+                  {ICONS[item.key]}
+                </svg>
+              </span>
+              <span className="home-medal-label">{item.label}</span>
             </button>
           );
         })}
