@@ -27,6 +27,7 @@ import { NextStep } from './NextStep';
 import { BookReader } from '../book/BookReader';
 import { TreasureChest } from './TreasureChest';
 import './fairy.css';
+import './fairy-os.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
 export const FAIRY_HOME = '/journal';
@@ -335,13 +336,21 @@ export function FairyStage() {
   // ── Dove sta la fata ────────────────────────────────────────────────────
   const mobile = vp.w < 720;
   const f = fountainLayout(vp.w, vp.h);
+  // Il cerchio delle stanze sta al centro dello spazio libero, con la lucina nel mezzo: su telefono è rotondo.
+  const orbitCy = vp.nav + (vp.h - vp.nav) * (mobile ? 0.4 : 0.47);
+  const orbitSquash = mobile ? 1 : 0.86;
+  const orbitR = Math.max(
+    mobile ? 110 : 160,
+    Math.min(vp.w * (mobile ? 0.4 : 0.42), mobile ? 160 : 260, (orbitCy - vp.nav - 40) / orbitSquash)
+  );
   let size: number;
   let x: number;
   let y: number;
   if (home) {
+    // Sveglia o addormentata, sulla casa la lucina sta al centro del cerchio delle stanze.
     size = mobile ? 76 : 96;
     x = f.bowlX - size / 2;
-    y = phase === 'asleep' ? f.bowlY - size * 0.8 : f.bowlY - size * (mobile ? 2 : 2.3);
+    y = orbitCy - size / 2;
   } else if (phase === 'asleep') {
     size = mobile ? 56 : 72;
     x = vp.w - size - (mobile ? 10 : 18);
@@ -351,14 +360,6 @@ export function FairyStage() {
     x = mobile ? vp.w / 2 - size / 2 : Math.max(16, vp.w * 0.16);
     y = mobile ? vp.nav + 6 : vp.h / 2 - size * 0.9;
   }
-  // Il cerchio delle stanze gira attorno alla lucina sveglia: su telefono è rotondo, non schiacciato.
-  const awakeSize = mobile ? 76 : 96;
-  const orbitCy = f.bowlY - awakeSize * (mobile ? 2 : 2.3) + awakeSize / 2;
-  const orbitSquash = mobile ? 1 : 0.86;
-  const orbitR = Math.max(
-    mobile ? 110 : 160,
-    Math.min(f.width * 0.62, vp.w * (mobile ? 0.4 : 0.42), mobile ? 160 : 290, (orbitCy - vp.nav - 40) / orbitSquash)
-  );
   // In una pagina, da addormentata, la lucina va dove serve l'attenzione e lo dice con la nuvoletta.
   const pointing = (!home || !!room) && phase === 'asleep' && !!focus && !!focusRect;
   const pointStyle: CSSProperties = {};
@@ -376,7 +377,23 @@ export function FairyStage() {
   // La nuvoletta: accanto alla fata su schermi larghi, sopra il box di testo sui telefoni.
   const bubbleStyle: CSSProperties = {};
   const roomRight = vp.w - (x + size * 0.9) - 24;
-  if (!mobile && roomRight >= 300) {
+  // Sulla casa la voce non copre le stanze: a destra del cerchio sugli schermi larghi, in fondo sui telefoni.
+  const besideOrbit = f.bowlX + orbitR + 56;
+  if (home && !room && !mobile && vp.w - besideOrbit - 24 >= 300) {
+    bubbleStyle.left = besideOrbit;
+    bubbleStyle.top = Math.max(vp.nav + 14, orbitCy - 90);
+    bubbleStyle.maxWidth = Math.min(460, vp.w - besideOrbit - 24);
+  } else if (home && !room) {
+    bubbleStyle.left = 12;
+    bubbleStyle.right = 12;
+    bubbleStyle.bottom = replying ? 112 : 14;
+    if (!mobile) {
+      const w = Math.min(560, vp.w - 24);
+      bubbleStyle.left = (vp.w - w) / 2;
+      bubbleStyle.right = 'auto';
+      bubbleStyle.width = w;
+    }
+  } else if (!mobile && roomRight >= 300) {
     bubbleStyle.left = x + size * 0.9;
     bubbleStyle.top = Math.max(vp.nav + 14, y - 6);
     bubbleStyle.maxWidth = Math.min(480, roomRight);
@@ -521,7 +538,7 @@ export function FairyStage() {
 
   return (
     <>
-      {home && <FountainScene vw={vp.w} vh={vp.h} />}
+      {home && <FountainScene cx={f.bowlX} cy={orbitCy} r={orbitR} />}
       {home && !room && items.length > 0 && (
         <HomeOrbit
           items={items}
@@ -567,7 +584,11 @@ export function FairyStage() {
       {phase === 'asleep' && !hintHidden && !pointing && (
         <div
           className={`fairy-sleep-hint ${home ? 'is-home' : ''}`}
-          style={home ? { left: x + size / 2, bottom: vp.h - y + 6 } : { right: vp.w - x - size, bottom: vp.h - y + 6 }}
+          style={
+            home
+              ? { left: 0, right: 0, margin: '0 auto', width: 'fit-content', top: orbitCy + orbitR * orbitSquash + 40 }
+              : { right: vp.w - x - size, bottom: vp.h - y + 6 }
+          }
         >
           <button type="button" className="fairy-sleep-hint-text" onClick={() => wake(home ? 'home' : 'page')}>
             {t('fairy.sleepHint')}

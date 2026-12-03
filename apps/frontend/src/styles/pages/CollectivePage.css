@@ -14,7 +14,7 @@
   font-weight: 700;
   color: #333;
   margin: 0 0 12px 0;
-  background: linear-gradient(135deg, #ecd49a, #cfa54a);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -41,7 +41,7 @@
   border-radius: 12px;
   padding: 60px 20px;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
 }
 
 .empty-state p {
@@ -68,7 +68,7 @@
   border-radius: 12px;
   padding: 24px;
   height: fit-content;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
   position: sticky;
   top: 20px;
 }
@@ -90,7 +90,7 @@
 }
 
 .theme-count {
-  background: linear-gradient(135deg, #ecd49a, #cfa54a);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: white;
   padding: 2px 8px;
   border-radius: 12px;
@@ -118,14 +118,14 @@
 }
 
 .sort-btn:hover {
-  border-color: #cfa54a;
-  color: #cfa54a;
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 .sort-btn.active {
-  background: linear-gradient(135deg, #ecd49a, #cfa54a);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: white;
-  border-color: #cfa54a;
+  border-color: var(--gold);
 }
 
 .themes-list {
@@ -151,13 +151,13 @@
 }
 
 .theme-button:hover {
-  border-color: #cfa54a;
+  border-color: var(--gold);
   background: rgba(236, 212, 154, 0.05);
 }
 
 .theme-button.active {
   background: linear-gradient(135deg, rgba(236, 212, 154, 0.2), rgba(207, 165, 74, 0.1));
-  border-color: #cfa54a;
+  border-color: var(--gold);
   font-weight: 600;
 }
 
@@ -168,7 +168,7 @@
 
 .theme-badge {
   background: rgba(207, 165, 74, 0.2);
-  color: #cfa54a;
+  color: var(--gold);
   padding: 2px 8px;
   border-radius: 12px;
   font-size: 11px;
@@ -179,7 +179,7 @@
   background: rgba(236, 212, 154, 0.1);
   padding: 12px;
   border-radius: 8px;
-  border-left: 3px solid #cfa54a;
+  border-left: 3px solid var(--gold);
 }
 
 .consent-notice p {
@@ -193,7 +193,7 @@
   background: white;
   border-radius: 12px;
   padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
 }
 
 .space-detail {
@@ -241,7 +241,7 @@
   display: block;
   font-size: 22px;
   font-weight: 700;
-  color: #cfa54a;
+  color: var(--gold);
 }
 
 .shared-insights {
@@ -277,7 +277,7 @@
 }
 
 .insight-card:hover {
-  border-color: #cfa54a;
+  border-color: var(--gold);
   background: linear-gradient(135deg, rgba(236, 212, 154, 0.1), rgba(207, 165, 74, 0.05));
 }
 
@@ -340,7 +340,7 @@
 }
 
 .share-btn {
-  background: linear-gradient(135deg, #ecd49a, #cfa54a);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: white;
   border: none;
   padding: 12px 32px;
@@ -368,8 +368,8 @@
   border-radius: 12px;
   padding: 20px;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border-left: 4px solid #ecd49a;
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
+  border-left: 4px solid var(--gold-light);
 }
 
 .stat-label {
@@ -386,7 +386,7 @@
   display: block;
   font-size: 28px;
   font-weight: 700;
-  color: #ecd49a;
+  color: var(--gold-light);
 }
 
 @media (max-width: 1024px) {

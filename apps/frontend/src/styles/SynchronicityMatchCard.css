@@ -5,7 +5,7 @@
   padding: 20px;
   margin-bottom: 16px;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 6px rgba(90, 60, 30, 0.04);
 }
 
 .synchronicity-match-card:hover {
@@ -54,7 +54,7 @@
 .score-value {
   font-size: 18px;
   font-weight: 700;
-  color: #cfa54a;
+  color: var(--gold);
 }
 
 .score-label {
@@ -117,7 +117,7 @@
   background: rgba(207, 165, 74, 0.06);
   padding: 12px;
   border-radius: 8px;
-  border-left: 3px solid #cfa54a;
+  border-left: 3px solid var(--gold);
 }
 
 .insights-section h4 {
@@ -150,7 +150,7 @@
 }
 
 .view-details-btn {
-  background: linear-gradient(135deg, #cfa54a, #9c7a2c);
+  background: linear-gradient(135deg, var(--gold), var(--gold-dark));
   color: var(--on-gold, #1a1408);
   border: none;
   padding: 10px 16px;

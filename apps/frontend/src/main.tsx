@@ -6,6 +6,7 @@ import { I18nProvider } from './i18n/I18nProvider';
 import './styles.css';
 import './styles-journal.css';
 import './theme.css';
+import './os.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

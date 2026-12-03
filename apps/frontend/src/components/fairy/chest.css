@@ -1,19 +1,19 @@
 /* Il forziere: una stanza sbloccata arriva come un premio */
 .chest-backdrop {
   position: fixed; inset: 0; z-index: 380; display: grid; place-items: center; padding: 1rem;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 214, 140, 0.25), rgba(30, 18, 6, 0.78) 65%);
+  background: radial-gradient(circle at 50% 45%, rgba(247, 199, 122, 0.35), rgba(230, 221, 208, 0.75) 65%);
   backdrop-filter: blur(5px); animation: chest-fade 0.4s ease both;
 }
 @keyframes chest-fade { from { opacity: 0; } }
 .chest-card {
-  box-sizing: border-box; width: min(360px, 100%); text-align: center; padding: 1.6rem 1.3rem 1.4rem; border-radius: 24px; color: #fff6de;
-  background: linear-gradient(170deg, rgba(58, 38, 16, 0.95), rgba(26, 17, 7, 0.96));
-  border: 1px solid rgba(236, 202, 128, 0.55); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5), 0 0 60px rgba(255, 205, 110, 0.25);
+  box-sizing: border-box; width: min(360px, 100%); text-align: center; padding: 1.6rem 1.3rem 1.4rem; border-radius: var(--radius-lg, 30px); color: var(--ink);
+  background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge); box-shadow: var(--shadow-float), 0 0 60px rgba(247, 199, 122, 0.3);
   animation: chest-rise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
 @keyframes chest-rise { from { transform: translateY(24px) scale(0.92); opacity: 0; } }
-.chest-kicker { margin: 0; font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: #e9c36f; }
-.chest-title { margin: 0.35rem 0 0.4rem; font-family: var(--font-heading, Georgia, serif); font-weight: 500; font-size: 1.45rem; color: #fff1c9; }
+.chest-kicker { margin: 0; font-size: 0.8rem; color: var(--amber); }
+.chest-title { margin: 0.35rem 0 0.4rem; font-family: var(--font-heading); font-weight: 300; font-size: 1.6rem; letter-spacing: -0.015em; color: var(--ink); }
 .chest-button {
   position: relative; display: block; margin: 0.4rem auto 0.2rem; width: 190px; height: 190px; padding: 0; border: none; background: none; cursor: pointer;
 }
@@ -38,19 +38,19 @@
   background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 38%), radial-gradient(circle at 50% 55%, #f9e3a3 0%, #e8bf63 48%, #b9852f 82%, #8f6222 100%);
   box-shadow: 0 0 0 2px #fff3cf inset, 0 0 0 4px rgba(143, 98, 34, 0.55) inset, 0 0 30px rgba(255, 220, 140, 0.9);
 }
-.chest-hint { margin: 0.3rem 0 0; font-size: 0.88rem; color: #e8d6ad; }
+.chest-hint { margin: 0.3rem 0 0; font-size: 0.88rem; color: var(--ink-soft); }
 .chest-result { animation: chest-fade 0.5s ease both; }
-.chest-points { margin: 0.2rem 0 0; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1.9rem; font-weight: 600; color: #ffe39a; text-shadow: 0 0 18px rgba(255, 210, 120, 0.7); }
-.chest-points span { font-size: 0.95rem; font-weight: 400; color: #f4e2b8; text-shadow: none; }
+.chest-points { margin: 0.2rem 0 0; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 2rem; font-weight: 300; color: var(--gold); text-shadow: 0 0 18px rgba(247, 199, 122, 0.6); }
+.chest-points span { font-size: 0.95rem; font-weight: 400; color: var(--ink-soft); text-shadow: none; }
 .chest-info {
-  width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(236, 202, 128, 0.7); background: rgba(236, 202, 128, 0.12);
-  color: #ffe39a; font: italic 600 0.8rem Georgia, serif; cursor: pointer; padding: 0; line-height: 1;
+  width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(43, 39, 35, 0.06);
+  color: var(--ink-soft); font: italic 600 0.8rem Georgia, serif; cursor: pointer; padding: 0; line-height: 1;
 }
-.chest-total { margin: 0.1rem 0 0; font-size: 0.8rem; color: #cdb88f; }
-.chest-info-text { margin: 0.7rem 0 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.85rem; line-height: 1.5; text-align: left; color: #f1e3c2; background: rgba(236, 202, 128, 0.08); border: 1px solid rgba(236, 202, 128, 0.3); }
+.chest-total { margin: 0.1rem 0 0; font-size: 0.8rem; color: var(--ink-faint); }
+.chest-info-text { margin: 0.7rem 0 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.85rem; line-height: 1.5; text-align: left; color: var(--ink-soft); background: rgba(247, 199, 122, 0.14); border: none; }
 .chest-continue {
   margin-top: 1rem; padding: 0.5rem 1.6rem; border-radius: 999px; border: none; cursor: pointer; font: inherit; font-weight: 600;
-  color: #1b150c; background: linear-gradient(135deg, #f5dc9a, #cfa54a); box-shadow: 0 6px 18px rgba(207, 165, 74, 0.35);
+  color: #fbf7f0; background: var(--ink); box-shadow: none; font-weight: 500;
 }
 @media (prefers-reduced-motion: reduce) {
   .chest-backdrop, .chest-card, .chest-svg, .chest-rays, .chest-result { animation: none !important; }

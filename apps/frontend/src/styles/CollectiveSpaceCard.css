@@ -5,7 +5,7 @@
   padding: 20px;
   margin-bottom: 16px;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 8px rgba(90, 60, 30, 0.03);
 }
 
 .collective-space-card:hover {
@@ -23,7 +23,7 @@
   font-weight: 700;
   color: #333;
   margin: 0 0 12px 0;
-  background: linear-gradient(135deg, #cfa54a, #ecd49a);
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -55,7 +55,7 @@
   background: rgba(255, 255, 255, 0.6);
   padding: 14px;
   border-radius: 10px;
-  border-left: 4px solid #ecd49a;
+  border-left: 4px solid var(--gold-light);
 }
 
 .mood-indicator h4 {
@@ -83,7 +83,7 @@
 
 .mood-fill {
   height: 100%;
-  background: linear-gradient(90deg, #cfa54a, #ecd49a);
+  background: linear-gradient(90deg, var(--gold), var(--gold-light));
   transition: width 0.3s ease;
 }
 
@@ -97,7 +97,7 @@
   background: rgba(255, 255, 255, 0.6);
   padding: 14px;
   border-radius: 10px;
-  border-left: 4px solid #cfa54a;
+  border-left: 4px solid var(--gold);
 }
 
 .insights-preview h4 {
@@ -153,7 +153,7 @@
 }
 
 .explore-btn {
-  background: linear-gradient(135deg, #ecd49a, #cfa54a);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: white;
   border: none;
   padding: 12px 16px;
