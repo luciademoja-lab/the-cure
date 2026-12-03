@@ -1,3 +1,4 @@
+import { ForgeRequirement, REQUIREMENT_HINT } from './forge';
 /**
  * La scoperta dell'app. All'inizio nel menu c'è solo il diario: Elayra presenta le altre pagine
  * una alla volta, e ognuna entra nel menu quando la persona la visita.
@@ -24,6 +25,8 @@ export type DiscoveryFacts = {
   rituals?: number;
   /** Elayra ha riconosciuto un progetto e ha preparato l'invito alla Forgia. */
   forgeReady?: boolean;
+  /** Un progetto che sta prendendo forma: per invitarla nella Forgia mancano ancora queste basi. */
+  forming?: { topic: string; missing: ForgeRequirement[] } | null;
   /** Consenso ad aiutare Elayra a crescere: true/false se ha scelto, null se non ancora. */
   trainingConsent?: boolean | null;
   /** Quando Elayra l'ha chiesto l'ultima volta in chat. */
@@ -126,6 +129,13 @@ export function discoveryContext(facts: DiscoveryFacts): string {
   );
   lines.push(`Primo passo ancora da fare: ${nextGuideStep(facts, visible)}`);
   lines.push(`PROSSIMO PASSO (la risposta a "cosa faccio?", "cosa viene dopo?"): ${nextAction(facts, visible)}`);
+  if (facts.forming?.missing.length) {
+    lines.push(
+      `PROGETTO CHE PRENDE FORMA: «${facts.forming.topic}». Per invitarla nella Forgia ti manca ancora: ` +
+        facts.forming.missing.map((m) => REQUIREMENT_HINT[m]).join('; ') +
+        '. Scoprilo con curiosità vera, solo quando il discorso ci arriva da sé: una cosa per volta, come chi è affascinata dal suo progetto, mai come un\'intervista o un modulo. Se oggi la persona sta male, non è il momento.'
+    );
+  }
   if (facts.trainingConsent === true) lines.push('Consenso a crescere: dato. Non chiederlo più.');
   else if (facts.trainingConsent === false) lines.push('Consenso a crescere: rifiutato. Non chiederlo più e non insistere.');
   else if (consentToAsk(facts)) {

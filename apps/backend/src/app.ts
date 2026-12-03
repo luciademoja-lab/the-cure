@@ -24,7 +24,7 @@ import {
   stripMarks,
 } from './discovery';
 import { stampNow, stampPast } from './timeline';
-import { forgeInvitation, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
+import { ForgeDraft, forgeInvitation, forgeMissing, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
 type AuthedRequest = Request & { user: AuthedUser };
 type Handler = (req: AuthedRequest, res: Response) => Promise<unknown>;
@@ -65,11 +65,18 @@ interface ForgeProjectRow {
   style: string;
   skills_offered: string[];
   skills_needed: string[];
-  status: 'draft' | 'active' | 'declined' | 'archived';
+  audience: string | null;
+  first_step: string | null;
+  weekly_hours: string | null;
+  funding_needed: 'yes' | 'no' | 'unknown' | null;
+  funding_has: 'yes' | 'partial' | 'no' | 'unknown' | null;
+  funding_plan: string | null;
+  status: 'forming' | 'draft' | 'active' | 'declined' | 'archived';
   created_at: string;
 }
 
-const PROJECT_COLS = 'id,topic,summary,areas,project_type,style,skills_offered,skills_needed,status,created_at';
+const PROJECT_COLS =
+  'id,topic,summary,areas,project_type,style,skills_offered,skills_needed,audience,first_step,weekly_hours,funding_needed,funding_has,funding_plan,status,created_at';
 
 interface ForgeMatchRow {
   id: string;
@@ -301,7 +308,10 @@ export function createApp() {
       db<{ id: string }[]>(user, 'tarot_readings?select=id&reading=neq.&limit=1'),
       db<{ day: string }[]>(user, 'rpc/my_active_days', { method: 'POST', body: {} }),
       db(user, 'rituals?select=id&limit=1', { prefer: 'count=exact' }),
-      db<{ id: string }[]>(user, 'forge_projects?select=id&limit=1'),
+      db<{ id: string; status: string; topic: string; audience: string | null; first_step: string | null; weekly_hours: string | null; funding_needed: string | null; funding_has: string | null; skills_offered: string[]; skills_needed: string[] }[]>(
+        user,
+        'forge_projects?select=id,status,topic,audience,first_step,weekly_hours,funding_needed,funding_has,skills_offered,skills_needed&order=updated_at.desc'
+      ),
     ]);
     return {
       rituals: rituals.count ?? 0,
@@ -309,7 +319,23 @@ export function createApp() {
       journalEntries: entries.count ?? 0,
       hasTarotReading: Boolean(tarot.data?.length),
       activeDays: days.data?.length ?? 0,
-      forgeReady: Boolean(forge.data?.length),
+      // Un progetto che "prende forma" non apre ancora la Forgia: Elayra sta scoprendo ciò che manca.
+      forgeReady: Boolean(forge.data?.some((p) => p.status !== 'forming')),
+      forming: (() => {
+        const f = forge.data?.find((p) => p.status === 'forming');
+        if (!f) return null;
+        const missing = forgeMissing({
+          ...f,
+          summary: '',
+          areas: [],
+          project_type: '',
+          style: '',
+          funding_plan: null,
+          funding_needed: (f.funding_needed as ForgeDraft['funding_needed']) || 'unknown',
+          funding_has: (f.funding_has as ForgeDraft['funding_has']) || 'unknown',
+        });
+        return { topic: f.topic, missing };
+      })(),
       trainingConsent: profile.data?.[0]?.training_consent ?? null,
       consentAskedAt: profile.data?.[0]?.training_consent_asked_at ?? null,
       feedbackAskedAt: profile.data?.[0]?.feedback_asked_at ?? null,
@@ -530,14 +556,26 @@ export function createApp() {
     (await db<ForgeProjectRow[]>(user, `forge_projects?select=${PROJECT_COLS}&order=created_at.asc`)).data || [];
 
   /** Elayra cerca nei racconti un progetto nuovo (o quello indicato dalla persona) e lo prepara come bozza. */
-  const createForgeDraft = async (user: AuthedUser, turns: ChatTurn[], hint?: string): Promise<string | null> => {
+  /**
+   * Elayra valuta il progetto. Se la persona l'ha chiesto (hint) o se le basi ci sono tutte, prepara l'invito.
+   * Altrimenti il progetto "prende forma": nessun invito, ed Elayra sa cosa le resta da scoprire.
+   */
+  const createForgeDraft = async (user: AuthedUser, turns: ChatTurn[], hint?: string, opts: { auto?: boolean } = {}): Promise<string | null> => {
     const projects = await loadProjects(user);
     if (projects.filter((p) => p.status === 'draft' || p.status === 'active').length >= MAX_FORGE_PROJECTS) {
       throw new HttpError(409, `Puoi avere al massimo ${MAX_FORGE_PROJECTS} progetti nella Forgia: archiviane uno per aggiungerne un altro.`);
     }
-    const draft = await aiService.assessForge(turns, { existing: projects.map((p) => p.topic), focus: hint });
+    const forming = hint ? undefined : projects.find((p) => p.status === 'forming');
+    const draft = await aiService.assessForge(turns, {
+      existing: projects.filter((p) => p.status !== 'forming').map((p) => p.topic),
+      focus: hint || forming?.topic,
+    });
     if (!draft) return null;
-    await db(user, 'forge_projects', { method: 'POST', body: { ...draft, status: 'draft' } });
+    const ready = !opts.auto || forgeMissing(draft).length === 0;
+    const body = { ...draft, status: ready ? 'draft' : 'forming' };
+    if (forming) await db(user, `forge_projects?id=eq.${forming.id}`, { method: 'PATCH', body });
+    else await db(user, 'forge_projects', { method: 'POST', body });
+    if (!ready) return null;
     const lang = chatLanguage(turns.filter((t) => t.role === 'user').map((t) => t.content));
     const invite = forgeInvitation(draft.topic, lang);
     await db(user, 'chat_messages', { method: 'POST', body: { role: 'assistant', content: invite, journaled: true } });
@@ -555,7 +593,7 @@ export function createApp() {
     if (projects.some((p) => p.status === 'draft')) return null;
     if (projects.length && projects[projects.length - 1].status === 'declined') return null;
     if (projects.filter((p) => p.status === 'active').length >= MAX_FORGE_PROJECTS) return null;
-    return createForgeDraft(user, turns).catch(() => null);
+    return createForgeDraft(user, turns, undefined, { auto: true }).catch(() => null);
   };
 
   // ── Feedback sull'app raccolti da Elayra ──────────────────────────────
@@ -1233,7 +1271,7 @@ export function createApp() {
       db<ForgeMatchRow[]>(user, 'rpc/forge_my_matches', { method: 'POST', body: {} }),
     ]);
     return {
-      projects: projects.filter((p) => p.status !== 'archived'),
+      projects: projects.filter((p) => p.status !== 'archived' && p.status !== 'forming'),
       matches: matches.data || [],
       areas: FORGE_AREAS,
       skills: FORGE_SKILLS,

@@ -561,6 +561,14 @@ describe('forgia', () => {
     areas: ['giochi', 'educazione', 'area inventata'],
     project_type: 'prodotto fisico',
     style: 'pratico',
+    skills_offered: ['illustrazione e grafica'],
+    skills_needed: ['marketing e social'],
+    audience: 'Insegnanti delle elementari',
+    first_step: 'Un prototipo da provare in classe entro un mese',
+    weekly_hours: '8 ore',
+    funding_needed: 'yes',
+    funding_has: 'partial',
+    funding_plan: 'Un piccolo crowdfunding',
   };
   const seedUserMessages = (n: number) => {
     for (let i = 0; i < n; i++) messages.push({ id: uuid(), role: 'user', content: `m${i}`, journaled: false, created_at: new Date().toISOString() });
@@ -580,6 +588,31 @@ describe('forgia', () => {
     expect(forgeProfiles[0]).toMatchObject({ status: 'draft', topic: project.topic });
     expect(rpcCalls).not.toContain('forge_find_matches');
     expect(messages[messages.length - 1].content).toContain('Forgia');
+  });
+
+  it('se mancano le basi il progetto prende forma: niente invito, ed Elayra sa con curiosità cosa scoprire', async () => {
+    forgeAnswer = { ...project, first_step: '', weekly_hours: '', funding_needed: 'unknown' };
+    seedUserMessages(11);
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'sto creando un gioco' });
+    expect(res.text).not.toContain('event: elayra');
+    expect(forgeProfiles[0]).toMatchObject({ status: 'forming', topic: project.topic });
+
+    // Al messaggio dopo, nel contesto di Elayra c'è cosa manca; la Forgia non è ancora aperta.
+    await request(app).post('/api/chat').set(authed).send({ content: 'ci penso spesso' });
+    const sys = JSON.stringify(streamCalls.at(-1)?.system);
+    expect(sys).toContain('PROGETTO CHE PRENDE FORMA');
+    expect(sys).toContain('il primo passo concreto');
+    expect(sys).toContain('se servono fondi');
+    expect(sys).not.toContain('per chi è e quale bisogno');
+
+    // Quando le basi ci sono, lo stesso progetto diventa l'invito.
+    forgeAnswer = project;
+    messages = [];
+    seedUserMessages(17);
+    const later = await request(app).post('/api/chat').set(authed).send({ content: 'ho deciso: un mese, otto ore a settimana' });
+    expect(later.text).toContain('event: elayra');
+    expect(forgeProfiles).toHaveLength(1);
+    expect(forgeProfiles[0]).toMatchObject({ status: 'draft', funding_needed: 'yes', funding_has: 'partial' });
   });
 
   it('non propone niente se non c’è un progetto, o se c’è già un invito in attesa', async () => {
