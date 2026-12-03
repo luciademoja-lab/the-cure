@@ -15,8 +15,21 @@ type ForgeProject = {
   style: string;
   skills_offered: string[];
   skills_needed: string[];
+  audience?: string | null;
+  first_step?: string | null;
+  weekly_hours?: string | null;
+  funding_needed?: 'yes' | 'no' | 'unknown' | null;
+  funding_has?: 'yes' | 'partial' | 'no' | 'unknown' | null;
+  funding_plan?: string | null;
   status: 'draft' | 'active' | 'declined';
 };
+
+/** Come stanno i fondi, in una frase: chi si incontra lo deve sapere, ma non averne non esclude nessuno. */
+function fundingLine(t: (k: string) => string, needed?: string | null, has?: string | null): string | null {
+  if (!needed || needed === 'unknown') return null;
+  if (needed === 'no') return t('forge.funding.notNeeded');
+  return t(`forge.funding.needed.${has && has !== 'unknown' ? has : 'unknown'}`);
+}
 
 type ForgeMatch = {
   id: string;
@@ -30,6 +43,10 @@ type ForgeMatch = {
   is_open: boolean;
   other_nickname: string | null;
   other_summary: string | null;
+  other_funding_needed?: string | null;
+  other_funding_has?: string | null;
+  other_first_step?: string | null;
+  other_weekly_hours?: string | null;
 };
 
 type ForgeState = { projects: ForgeProject[]; matches: ForgeMatch[]; areas: string[]; skills: string[]; maxProjects: number };
@@ -340,6 +357,27 @@ function ProjectCard({ project, areas, skills, busy, matches, searchNote, onAct,
               <strong>{t('forge.field.neededShort')}</strong> {project.skills_needed.map((a) => skillLabel(locale, a)).join(', ')}
             </p>
           )}
+          {project.audience && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.audience')}</strong> {project.audience}
+            </p>
+          )}
+          {project.first_step && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.firstStep')}</strong> {project.first_step}
+            </p>
+          )}
+          {project.weekly_hours && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.hours')}</strong> {project.weekly_hours}
+            </p>
+          )}
+          {fundingLine(t, project.funding_needed, project.funding_has) && (
+            <p className="forge-skills">
+              <strong>{t('forge.field.funding')}</strong> {fundingLine(t, project.funding_needed, project.funding_has)}
+              {project.funding_plan ? ` · ${project.funding_plan}` : ''}
+            </p>
+          )}
         </>
       )}
       {note && <p className="forge-search-note" role="status">{note}</p>}
@@ -422,6 +460,11 @@ function MatchList({ matches, busy, onRespond, onOpenRoom }: {
           <li key={m.id} className={`forge-match ${closed ? 'closed' : ''}`}>
             <p className="forge-tags">{m.reason ? t('forge.match.reason', { reason: m.reason }) : t('forge.match.common', { topic: m.topic })}</p>
             {closed && <p>{t('forge.match.closed')}</p>}
+            {!closed && fundingLine(t, m.other_funding_needed, m.other_funding_has) && (
+              <p className="forge-skills">
+                <strong>{t('forge.field.funding')}</strong> {fundingLine(t, m.other_funding_needed, m.other_funding_has)}
+              </p>
+            )}
             {!closed && m.my_status === 'pending' && (
               <>
                 <p>{t('forge.match.question')}</p>
@@ -441,6 +484,16 @@ function MatchList({ matches, busy, onRespond, onOpenRoom }: {
                 <h3>{t('forge.match.with', { name: m.other_nickname || '…' })}</h3>
                 {m.other_topic && <p className="forge-tags">{m.other_topic}</p>}
                 {m.other_summary && <p>{m.other_summary}</p>}
+                {m.other_first_step && (
+                  <p className="forge-skills">
+                    <strong>{t('forge.field.firstStep')}</strong> {m.other_first_step}
+                  </p>
+                )}
+                {m.other_weekly_hours && (
+                  <p className="forge-skills">
+                    <strong>{t('forge.field.hours')}</strong> {m.other_weekly_hours}
+                  </p>
+                )}
                 <button type="button" className="cta-button primary" onClick={() => onOpenRoom(m.id)}>
                   {t('forge.match.open')}
                 </button>

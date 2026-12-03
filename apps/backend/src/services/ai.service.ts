@@ -273,6 +273,8 @@ export const aiService = {
         `Non basta un desiderio vago o uno sfogo. Se il progetto c'è, descrivilo ${lang()} usando solo ciò che la persona ha detto del progetto. ` +
         'Nel riassunto non mettere MAI dettagli intimi: niente salute, famiglia, relazioni, soldi, stati d\'animo, luoghi o nomi di persone. ' +
         'Indica anche le competenze: quelle che la persona dimostra o dice di avere (skills_offered) e quelle che al progetto mancano e servirebbero da qualcun altro (skills_needed). Solo se emergono da ciò che racconta. ' +
+        'Poi, SOLO se la persona l\'ha detto: per chi è il progetto (audience), il primo passo concreto con un tempo (first_step), quanto tempo può dedicarci a settimana (weekly_hours), se servono fondi (funding_needed), se ne ha già (funding_has) e come pensa di trovarli (funding_plan). ' +
+        'Quello che non ha detto lascialo vuoto o "unknown": non dedurlo, non inventarlo. ' +
         guide,
       tools: [
         {
@@ -289,6 +291,12 @@ export const aiService = {
               style: { type: 'string', enum: [...FORGE_STYLES], description: 'Come comunica la persona' },
               skills_offered: { type: 'array', items: { type: 'string', enum: [...FORGE_SKILLS] }, maxItems: 4, description: 'Cosa la persona sa fare e porta al progetto' },
               skills_needed: { type: 'array', items: { type: 'string', enum: [...FORGE_SKILLS] }, maxItems: 4, description: 'Cosa manca al progetto e servirebbe da altri' },
+              audience: { type: 'string', description: 'Per chi è e quale bisogno risolve, se detto' },
+              first_step: { type: 'string', description: 'Il primo passo concreto con un tempo, se detto' },
+              weekly_hours: { type: 'string', description: 'Tempo a settimana, se detto (es. "10 ore")' },
+              funding_needed: { type: 'string', enum: ['yes', 'no', 'unknown'], description: 'Servono fondi?' },
+              funding_has: { type: 'string', enum: ['yes', 'partial', 'no', 'unknown'], description: 'Li ha già?' },
+              funding_plan: { type: 'string', description: 'Come pensa di trovarli, se detto' },
             },
             required: ['has_project'],
           },
