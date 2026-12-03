@@ -1,0 +1,329 @@
+/*
+ * Elayra 2030 — lo strato comune.
+ * Si carica per ultimo: dà a tutte le pagine la stessa luce, lo stesso vetro, gli stessi pulsanti.
+ * Regole: un solo materiale (vetro chiaro con filo di luce), due caratteri (Geist per l'interfaccia,
+ * Newsreader corsivo solo per la voce), una sola cosa che brilla (la lucina e l'oro dei punti).
+ */
+
+body {
+  color: var(--text-body);
+  background: transparent;
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+/* Grana finissima sopra il campo di luce: dà definizione senza disegni. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Tipografia ─────────────────────────────────────────── */
+h1,
+h2,
+h3,
+.brand-name {
+  font-family: var(--font-heading);
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+h1 {
+  font-weight: 300;
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  line-height: 1.12;
+}
+h2 {
+  font-weight: 400;
+  font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+  line-height: 1.25;
+}
+h3 {
+  font-weight: 500;
+  font-size: 1.02rem;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+p {
+  color: var(--text-body);
+}
+a {
+  color: var(--gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+::selection {
+  background: rgba(247, 199, 122, 0.45);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ── Barra in alto: sottile, quasi invisibile ────────────── */
+.navbar {
+  background: rgba(243, 239, 232, 0.6);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border-bottom: 1px solid var(--hair);
+  box-shadow: none;
+}
+.navbar .brand-name {
+  font-weight: 500;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+.navbar .brand-symbol {
+  color: var(--amber);
+}
+.navbar-links a,
+.navbar-links .nav-link {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.navbar-links a:hover,
+.navbar-links a.active {
+  color: var(--ink);
+}
+.upgrade-button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: none;
+  background: rgba(43, 39, 35, 0.06);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.45);
+}
+.upgrade-button:hover {
+  background: rgba(247, 199, 122, 0.22);
+}
+.navbar-user-button,
+.navbar-profile-link {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+.navbar-user-dropdown {
+  background: var(--glass-strong);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+
+/* ── Il materiale unico: vetro chiaro ─────────────────────── */
+.card,
+.profile-card,
+.forge-card,
+.stat-card,
+.ritual-card,
+.admin-panel {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-body);
+}
+
+/* ── Pulsanti: tre soli tipi ─────────────────────────────── */
+.cta-button,
+.auth-button,
+.chat-page-button,
+.fairy-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0 1.15rem;
+  border-radius: 21px;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  background: rgba(43, 39, 35, 0.06);
+  color: var(--ink);
+  box-shadow: none;
+}
+/* Principale: inchiostro pieno. */
+.cta-button.primary,
+.auth-button.primary,
+.fairy-choice.is-main {
+  background: var(--ink);
+  color: #fbf7f0;
+}
+.cta-button.primary:hover,
+.auth-button.primary:hover,
+.fairy-choice.is-main:hover {
+  background: #3a342e;
+  filter: none;
+}
+/* Secondario: velo leggero. */
+.cta-button.secondary,
+.cta-button:not(.primary),
+.chat-page-button,
+.fairy-choice {
+  background: rgba(43, 39, 35, 0.06);
+  color: var(--ink);
+}
+.cta-button.secondary:hover,
+.chat-page-button:hover,
+.fairy-choice:hover {
+  background: rgba(43, 39, 35, 0.1);
+  filter: none;
+}
+/* Silenzioso: solo testo. */
+.fairy-choice.is-quiet {
+  background: none;
+  color: var(--ink-faint);
+}
+.cta-button:active,
+.auth-button:active,
+.fairy-choice:active,
+.chat-page-button:active {
+  transform: scale(0.98);
+}
+.cta-button:disabled,
+.auth-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.admin-btn-danger {
+  background: rgba(180, 70, 60, 0.1) !important;
+  color: #9c3b31 !important;
+}
+
+/* ── Campi ───────────────────────────────────────────────── */
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='date'],
+input:not([type]),
+select,
+textarea {
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: rgba(255, 253, 249, 0.75);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 2px rgba(90, 60, 30, 0.04);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-faint);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: rgba(196, 137, 58, 0.55);
+  box-shadow: 0 0 0 4px rgba(247, 199, 122, 0.22);
+}
+label {
+  color: var(--ink-soft);
+}
+
+/* ── Le stanze aperte sopra la casa ───────────────────────── */
+.room-backdrop {
+  background: rgba(230, 221, 208, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.room-modal {
+  background: var(--glass-strong);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+}
+.room-close {
+  top: 0.8rem;
+  right: 0.8rem;
+  width: 32px;
+  height: 32px;
+  background: rgba(43, 39, 35, 0.06);
+  color: var(--ink-soft);
+  font-size: 1.2rem;
+}
+.room-body .page-shell,
+.room-body main {
+  background: transparent;
+}
+
+/* ── Pagine intere (Diario, legali, accesso) ─────────────── */
+.page-shell {
+  color: var(--text-body);
+}
+.page-error {
+  color: #9c3b31;
+}
+
+/* ── Finestre modali sparse: stesso vetro ─────────────────── */
+.tarot-modal,
+.entry-modal,
+.success-modal,
+.admin-modal,
+.modal-content {
+  background: var(--glass-strong) !important;
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-float) !important;
+  color: var(--text-body);
+}
+
+/* ── Footer ──────────────────────────────────────────────── */
+.footer,
+footer.site-footer {
+  background: transparent;
+  border-top: 1px solid var(--hair);
+  color: var(--ink-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-button,
+  .auth-button,
+  .fairy-choice,
+  .chat-page-button {
+    transition: none;
+  }
+}
+
+/* ── Ritocchi da pagine singole ──────────────────────────── */
+/* La prima pagina: l'invito a cominciare sta sotto il cerchio, non in un angolo. */
+.landing-cta {
+  top: calc(var(--orbit-cy, calc(var(--nav-h, 72px) + (100vh - var(--nav-h, 72px)) * 0.46)) + clamp(64px, 11vh, 110px));
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.landing-cta .cta-button {
+  display: inline-flex;
+}

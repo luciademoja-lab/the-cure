@@ -14,7 +14,7 @@
   font-weight: 700;
   color: var(--text);
   margin: 0 0 12px 0;
-  background: linear-gradient(135deg, #cfa54a, #ecd49a);
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -43,7 +43,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
 }
 
 .filter-group {
@@ -76,19 +76,19 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #cfa54a, #ecd49a);
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 4px rgba(90, 60, 30, 0.08);
 }
 
 .score-slider::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #cfa54a, #ecd49a);
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
   cursor: pointer;
   border: none;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 4px rgba(90, 60, 30, 0.08);
 }
 
 .resonance-select {
@@ -103,12 +103,12 @@
 }
 
 .resonance-select:hover {
-  border-color: #cfa54a;
+  border-color: var(--gold);
 }
 
 .resonance-select:focus {
   outline: none;
-  border-color: #cfa54a;
+  border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(207, 165, 74, 0.1);
 }
 
@@ -122,7 +122,7 @@
   border-radius: 12px;
   padding: 60px 20px;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
 }
 
 .empty-state p {
@@ -147,7 +147,7 @@
   background: var(--surface-1);
   border-radius: 12px;
   padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
 }
 
 .group-title {
@@ -178,8 +178,8 @@
   border-radius: 12px;
   padding: 20px;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border-left: 4px solid #cfa54a;
+  box-shadow: 0 2px 8px rgba(90, 60, 30, 0.03);
+  border-left: 4px solid var(--gold);
 }
 
 .stat-label {
@@ -196,7 +196,7 @@
   display: block;
   font-size: 28px;
   font-weight: 700;
-  color: #cfa54a;
+  color: var(--gold);
 }
 
 @media (max-width: 768px) {

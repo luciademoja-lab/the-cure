@@ -39,7 +39,7 @@ a {
 
 /* ── Barra di navigazione ───────────────────────────────── */
 .navbar {
-  background: rgba(11, 9, 7, 0.78);
+  background: rgba(255, 253, 249, 0.66);
   border-bottom: 1px solid var(--line);
 }
 
@@ -186,7 +186,7 @@ a {
   background: var(--surface-1);
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(236, 212, 154, 0.06), 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(236, 212, 154, 0.06), 0 30px 80px -40px rgba(90, 60, 30, 0.16);
 }
 
 .auth-page {
@@ -762,7 +762,7 @@ a {
 }
 
 .constellation-core {
-  fill: #f3ead8;
+  fill: var(--text);
 }
 
 .constellation-star.mine .constellation-core,
@@ -1105,12 +1105,12 @@ a {
 
 .sky-lines {
   fill: none;
-  stroke: rgba(243, 234, 216, 0.16);
+  stroke: rgba(43, 39, 35, 0.16);
   stroke-width: 0.8;
 }
 
 .sky-stars {
-  fill: rgba(243, 234, 216, 0.45);
+  fill: rgba(43, 39, 35, 0.45);
 }
 
 .sky-constellation {
@@ -1156,7 +1156,7 @@ a {
   height: 2rem;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: rgba(11, 9, 7, 0.75);
+  background: rgba(255, 253, 249, 0.64);
   text-decoration: none;
   font-size: 1.1rem;
   color: var(--gold-light);
@@ -1165,7 +1165,7 @@ a {
 .sky-controls select {
   max-width: 240px;
   margin-left: auto;
-  background: rgba(11, 9, 7, 0.85);
+  background: rgba(255, 253, 249, 0.72);
 }
 
 .sky-focus {
@@ -1206,7 +1206,7 @@ a {
 }
 
 .sky-figure-line {
-  stroke: rgba(243, 234, 216, 0.18);
+  stroke: rgba(43, 39, 35, 0.18);
   stroke-width: 1;
 }
 
@@ -1216,7 +1216,7 @@ a {
 }
 
 .sky-figure-star {
-  fill: rgba(243, 234, 216, 0.35);
+  fill: rgba(43, 39, 35, 0.35);
 }
 
 .sky-figure-star.lit {
@@ -1419,9 +1419,9 @@ a {
   z-index: 95;
   padding: 0.9rem 1.1rem;
   border-radius: 18px;
-  background: radial-gradient(140% 120% at 0% 100%, rgba(207, 165, 74, 0.14), rgba(11, 9, 7, 0.92) 60%);
+  background: radial-gradient(140% 120% at 0% 100%, rgba(207, 165, 74, 0.14), rgba(255, 253, 249, 0.78) 60%);
   backdrop-filter: blur(14px);
-  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8), 0 0 40px -10px rgba(207, 165, 74, 0.25);
+  box-shadow: 0 20px 60px -20px rgba(90, 60, 30, 0.16), 0 0 40px -10px rgba(207, 165, 74, 0.25);
   opacity: 0;
   transform: translateY(14px) scale(0.96);
   transform-origin: bottom left;
@@ -1577,7 +1577,7 @@ html.is-home body {
   filter: drop-shadow(0 0 6px rgba(236, 212, 154, 0.6));
 }
 .language-dropdown option {
-  background: #0b0907;
+  background: var(--surface-solid);
   color: var(--text);
 }
 
@@ -1830,9 +1830,9 @@ html.is-home body {
   flex-direction: column;
   padding: 0.6rem 0.8rem;
   border-radius: 16px;
-  background: radial-gradient(140% 120% at 100% 0%, rgba(207, 165, 74, 0.14), rgba(11, 9, 7, 0.95) 60%);
+  background: radial-gradient(140% 120% at 100% 0%, rgba(207, 165, 74, 0.14), rgba(255, 253, 249, 0.81) 60%);
   backdrop-filter: blur(14px);
-  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8), 0 0 40px -10px rgba(207, 165, 74, 0.25);
+  box-shadow: 0 20px 60px -20px rgba(90, 60, 30, 0.16), 0 0 40px -10px rgba(207, 165, 74, 0.25);
   animation: path-hint-in 0.4s ease;
   z-index: 120;
 }
@@ -1933,7 +1933,7 @@ html.is-home body {
   padding: 0.8rem 1rem;
   border-radius: 10px;
   border: none;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(43, 39, 35, 0.028);
   color: var(--text);
   font: inherit;
 }
@@ -2222,7 +2222,7 @@ html.is-home body {
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  background: rgba(11, 9, 7, 0.62);
+  background: rgba(255, 253, 249, 0.55);
   backdrop-filter: blur(6px);
   animation: liria-fade 0.5s ease both;
 }
@@ -2239,13 +2239,13 @@ html.is-home body {
   border-radius: 22px;
   background: #ffffff;
   color: #1c1530;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-body);
   text-align: center;
   box-shadow: 0 30px 80px -24px rgba(70, 40, 100, 0.55);
   animation: liria-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .liria-modal h2 {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
   font-size: 1.7rem;
   letter-spacing: -0.01em;
@@ -2408,7 +2408,7 @@ html.is-home body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 4, 3, 0);
+  background: rgba(255, 253, 249, 0.00);
   animation: tarot-dim 4.2s ease-in forwards;
   pointer-events: all;
 }
@@ -2426,7 +2426,7 @@ html.is-home body {
   position: relative;
   width: 22vmin;
   height: 22vmin;
-  fill: #ecd29a;
+  fill: var(--gold-light);
   opacity: 0;
   transform: scale(0.1) rotate(-30deg);
   filter: drop-shadow(0 0 6px rgba(236, 210, 154, 0.6));
@@ -2445,7 +2445,7 @@ html.is-home body {
   animation: tarot-fade-in 1.5s ease 0.8s forwards;
 }
 @keyframes tarot-dim {
-  to { background: rgba(5, 4, 3, 0.92); }
+  to { background: rgba(255, 253, 249, 0.78); }
 }
 @keyframes tarot-star {
   0% { opacity: 0; transform: scale(0.1) rotate(-30deg); filter: drop-shadow(0 0 2px rgba(236, 210, 154, 0.4)); }
@@ -2472,7 +2472,7 @@ html.is-home body {
   justify-content: center;
   overflow-y: auto;
   padding: 4vh 1rem;
-  background: radial-gradient(ellipse at top, rgba(42, 31, 16, 0.96), rgba(5, 4, 3, 0.97) 65%);
+  background: radial-gradient(ellipse at top, rgba(42, 31, 16, 0.96), rgba(255, 253, 249, 0.82) 65%);
   animation: tarot-fade-in 0.6s ease;
 }
 .tarot-modal {
@@ -2538,13 +2538,13 @@ html.is-home body {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 18px rgba(207, 165, 74, 0.18);
+  box-shadow: 0 10px 30px rgba(90, 60, 30, 0.16), 0 0 18px rgba(207, 165, 74, 0.18);
 }
 .tarot-card-face--front {
   transform: rotateY(180deg);
 }
 .tarot-card.is-open .tarot-card-face--front {
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 28px rgba(236, 210, 154, 0.4);
+  box-shadow: 0 10px 30px rgba(90, 60, 30, 0.16), 0 0 28px rgba(236, 210, 154, 0.4);
 }
 .tarot-card-svg {
   display: block;
@@ -2564,9 +2564,9 @@ html.is-home body {
   stroke-dasharray: 2 3;
 }
 .tarot-card-glyph {
-  color: #ecd29a;
+  color: var(--gold-light);
   fill: none;
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -2578,7 +2578,7 @@ html.is-home body {
   letter-spacing: 0.1em;
 }
 .tarot-card-name {
-  fill: #ecd29a;
+  fill: var(--gold-light);
   font-family: var(--font-heading);
   font-size: 10.5px;
   letter-spacing: 0.04em;
@@ -2785,7 +2785,7 @@ html.is-home body {
 
 /* Gatti delle carte: pennellate piene d'oro */
 .tarot-cat {
-  fill: #ecd29a;
+  fill: var(--gold-light);
   stroke: none;
 }
 .tarot-card-glyph--thin {
@@ -2804,7 +2804,7 @@ html.is-home body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 250, 235, 1) 0%, rgba(255, 236, 180, 0.85) 18%, rgba(207, 165, 74, 0.25) 45%, rgba(5, 4, 3, 0) 75%);
+  background: radial-gradient(circle at 50% 45%, rgba(255, 250, 235, 1) 0%, rgba(255, 236, 180, 0.85) 18%, rgba(207, 165, 74, 0.25) 45%, rgba(255, 253, 249, 0.00) 75%);
   animation: tarot-light-dissolve 2.2s ease-out forwards;
   z-index: 1;
 }
@@ -3085,7 +3085,7 @@ html.is-home body {
   grid-template-columns: 1fr 1fr;
   height: min(38rem, 72vh);
   perspective: 2600px;
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 18px 34px rgba(90, 60, 30, 0.16));
 }
 .diary-spread.is-single {
   grid-template-columns: 1fr;

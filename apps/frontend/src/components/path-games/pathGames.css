@@ -118,7 +118,7 @@
   overflow: visible;
 }
 .game-dot {
-  fill: #ecd29a;
+  fill: var(--gold-light);
   filter: drop-shadow(0 0 6px rgba(236, 210, 154, 0.9));
 }
 .game-glow {
@@ -154,7 +154,7 @@
   margin: -11px;
   border: none;
   border-radius: 50%;
-  background: radial-gradient(circle, #fff6da 0%, #ecd29a 45%, rgba(236, 210, 154, 0) 70%);
+  background: radial-gradient(circle, #fff6da 0%, var(--gold-light) 45%, rgba(236, 210, 154, 0) 70%);
   cursor: pointer;
   animation-name: listen-pulse;
   animation-iteration-count: infinite;
@@ -184,7 +184,7 @@
 }
 .circle-piece {
   fill: none;
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
   stroke-width: 7;
   stroke-linecap: round;
   cursor: pointer;
@@ -278,17 +278,17 @@
 }
 .door-frame {
   fill: rgba(18, 14, 9, 0.9);
-  stroke: #cfa54a;
+  stroke: var(--gold);
   stroke-width: 1.4;
 }
 .door:hover .door-frame {
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
 }
 .door-dark {
   fill: #000;
 }
 .door-knob {
-  fill: #ecd29a;
+  fill: var(--gold-light);
 }
 .corridor-end {
   fill: rgba(236, 210, 154, 0.08);
@@ -299,7 +299,7 @@
 }
 .self-line {
   fill: none;
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
   stroke-width: 2;
   filter: drop-shadow(0 0 6px rgba(236, 210, 154, 0.6));
 }
@@ -347,7 +347,7 @@
 }
 .flame-outer {
   fill: rgba(236, 160, 60, 0.35);
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
   stroke-width: 2;
   filter: drop-shadow(0 0 14px rgba(255, 190, 90, 0.8));
 }
@@ -401,12 +401,12 @@
 }
 .forge-sign {
   fill: none;
-  stroke: #ecd29a;
+  stroke: var(--gold-light);
   stroke-width: 3;
   filter: drop-shadow(0 0 10px rgba(236, 210, 154, 0.9));
 }
 .forge-sign-point {
-  fill: #ecd29a;
+  fill: var(--gold-light);
 }
 .forge-anvil.is-good .ingot {
   fill: #ffcf70;

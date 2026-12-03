@@ -1,0 +1,169 @@
+/* Elayra 2030 per la casa: campo di luce, vetro chiaro, voce in corsivo. Sovrascrive fairy.css. */
+
+/* ── Il campo di luce al posto del disegno ───────────────── */
+.light-field { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.light-field-glow {
+  position: absolute; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(247, 199, 122, 0.36), rgba(247, 199, 122, 0.12) 40%, transparent 70%);
+}
+.light-field-ring {
+  position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 1px solid rgba(196, 137, 58, 0.16);
+}
+.light-field-ring.is-inner { border-color: rgba(196, 137, 58, 0.09); }
+@media (max-width: 719px) { .light-field-glow { width: 380px; height: 380px; margin: -190px 0 0 -190px; } }
+
+/* Quando Elayra parla in una pagina, la pagina si vela di luce, non di buio. */
+.fairy-backdrop {
+  background: radial-gradient(circle at var(--lx, 30%) var(--ly, 50%), rgba(255, 226, 170, 0.35) 0, rgba(243, 239, 232, 0.55) 30%, rgba(230, 221, 208, 0.72) 70%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ── La voce di Elayra: vetro chiaro, corsivo leggero ────── */
+.fairy-bubble {
+  padding: 1.15rem 1.3rem 1rem;
+  background: var(--glass-strong);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  animation: fairy-bubble-in 0.5s var(--ease) both;
+}
+.fairy-bubble.is-mobile { border-radius: 26px; }
+.fairy-bubble.is-error { border-color: rgba(201, 106, 106, 0.45); }
+.fairy-bubble-part p {
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 1.32rem;
+  line-height: 1.42;
+  color: var(--ink);
+  letter-spacing: -0.005em;
+}
+.fairy-bubble.is-mobile .fairy-bubble-part p { font-size: 1.2rem; }
+.fairy-bubble-user {
+  font-family: var(--font-body);
+  font-style: normal;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+  border-left: 1px solid rgba(196, 137, 58, 0.4);
+}
+.fairy-caret { background: var(--amber-glow); box-shadow: 0 0 10px var(--amber-glow); }
+.fairy-bubble-close {
+  width: 30px; height: 30px; border: none; background: rgba(43, 39, 35, 0.06); color: var(--ink-soft);
+  font-size: 1.05rem; box-shadow: none;
+}
+.fairy-bubble-close:hover, .fairy-bubble-close:focus-visible { background: rgba(43, 39, 35, 0.1); }
+.bubble-history-more { color: var(--ink-faint); background: none; border: none; }
+.bubble-history-day { color: var(--ink-faint); }
+.bubble-history-line { color: var(--ink-soft); }
+.bubble-history-who { color: var(--gold); }
+.fairy-choices { gap: 0.5rem; margin-top: 0.9rem; }
+.typing-indicator span { background: var(--amber); }
+
+/* ── Il campo per rispondere ─────────────────────────────── */
+.fairy-input {
+  background: var(--glass-strong);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: 26px;
+  box-shadow: var(--shadow-float);
+}
+.fairy-input .fairy-textarea { color: var(--ink); background: transparent; border: none; box-shadow: none; }
+.fairy-input .fairy-textarea:focus { box-shadow: none; }
+.fairy-input .fairy-textarea::placeholder { color: var(--ink-faint); }
+.fairy-input-foot { color: var(--ink-faint); }
+.fairy-input-row .chat-send { border-radius: 50%; border: none; background: var(--ink); color: #fbf7f0; box-shadow: none; }
+.fairy-input-row .chat-send:disabled { background: rgba(43, 39, 35, 0.12); color: var(--ink-faint); }
+.fairy-icon-btn { border: none; background: rgba(43, 39, 35, 0.06); color: var(--ink-soft); }
+.ritual-banner { background: rgba(247, 199, 122, 0.16); border: none; box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.4); color: var(--ink); }
+.ritual-banner-cancel { color: var(--ink-soft); }
+.ritual-banner-dot { background: var(--amber-glow); }
+
+/* ── Le stanze: dischi di vetro con icona a filo d'oro ───── */
+.home-medal {
+  width: 56px; height: 56px; color: var(--amber);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.35), 0 10px 24px rgba(90, 60, 30, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.home-medal::after { display: none; }
+.home-medal svg { filter: none; }
+.home-orbit-item, .home-orbit-item:hover, .home-orbit-item:focus-visible { color: var(--amber); }
+.home-orbit-item:hover .home-medal, .home-orbit-item:focus-visible .home-medal {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.6), 0 14px 30px rgba(90, 60, 30, 0.14), 0 0 26px rgba(247, 199, 122, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.home-medal-label {
+  font-family: var(--font-body); font-size: 0.74rem; font-weight: 400; letter-spacing: 0.01em; text-transform: none;
+  color: var(--ink-soft); padding: 0; background: none; border: none; box-shadow: none;
+}
+@media (max-width: 719px) {
+  .home-medal { width: 50px; height: 50px; }
+  .home-medal-label { font-size: 0.7rem; }
+}
+
+/* ── Il tuo giorno e il prossimo passo: piccoli vetri ────── */
+.day-card-toggle, .next-step {
+  color: var(--amber);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow-soft);
+}
+.day-card-panel {
+  background: var(--glass-strong);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+}
+.day-card-head h2 { font-family: var(--font-body); font-weight: 400; color: var(--ink); text-transform: none; }
+.day-card-head button { color: var(--ink-soft); background: rgba(43, 39, 35, 0.06); border: none; }
+.day-card-part h3 { font-family: var(--font-body); font-size: 0.74rem; font-weight: 400; color: var(--ink-faint); letter-spacing: 0.02em; text-transform: none; }
+.day-card-part p { font-family: var(--font-voice); font-style: italic; font-weight: 300; font-size: 1.05rem; color: var(--ink); }
+.day-card-missing, .day-card-empty { color: var(--ink-faint); font-family: var(--font-body); font-style: normal; font-size: 0.85rem; }
+.day-card-read { color: var(--gold); background: none; border: none; }
+.next-step-label { color: var(--ink-faint); text-transform: none; letter-spacing: 0.01em; }
+.next-step-name { color: var(--ink); }
+.next-step-when { color: var(--ink-soft); }
+.next-step-dot { background: var(--amber-glow); box-shadow: 0 0 10px var(--amber-glow); }
+
+/* ── La lucina che indica nelle pagine ───────────────────── */
+.fairy-point-text {
+  background: var(--glass-strong); color: var(--ink); border: 1px solid var(--edge);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-float); font-family: var(--font-voice); font-style: italic; font-weight: 300;
+}
+.fairy-sleep-hint { background: var(--glass-strong); color: var(--ink-soft); border: 1px solid var(--edge); box-shadow: var(--shadow-soft); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+.fairy-sleep-hint.is-home { transform: none; }
+.fairy-sleep-hint-text { color: var(--ink); }
+.fairy-sleep-hint-hide { color: var(--ink-faint); }
+
+/* ── Il Percorso come mappa ──────────────────────────────── */
+.path-stage {
+  background: var(--glass-strong); border: 1px solid var(--edge); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float); color: var(--ink);
+}
+.path-chip { background: rgba(247, 199, 122, 0.18); color: var(--ink); border: none; box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.4); }
+
+.path-map svg { box-shadow: none; border-radius: 0; }
+.path-map-lit { filter: drop-shadow(0 0 5px rgba(247, 199, 122, 0.9)); }
+.path-map-symbol {
+  width: 48px; height: 48px; color: var(--amber);
+  background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 0 0 0.5px rgba(196, 137, 58, 0.45), 0 10px 24px rgba(90, 60, 30, 0.1), 0 0 22px rgba(247, 199, 122, 0.35);
+}
+.path-map-name { font-size: 0.74rem; font-weight: 400; color: var(--ink-soft); background: none; box-shadow: none; padding: 0; }
+.path-map-node.is-answered .path-map-name::after { color: var(--amber); }
+.path-map-node.is-selected .path-map-symbol { box-shadow: inset 0 0 0 1px rgba(196, 137, 58, 0.8), 0 0 30px rgba(247, 199, 122, 0.7); }
