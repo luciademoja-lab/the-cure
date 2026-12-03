@@ -91,6 +91,7 @@ let myMatches: Row[] = [];
 let adminMatches: Row[] = [];
 let forgeMessages: Row[] = [];
 let tarotRows: Row[] = [];
+let bookReads: Row[] = [];
 let reportRows: Row[] = [];
 let purchaseRows: Row[] = [];
 let activeDayRows: string[] = [];
@@ -123,6 +124,8 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     }
     let rows = [...messages];
     if (url.searchParams.get('journaled') === 'eq.false') rows = rows.filter((m) => !m.journaled);
+    const like = (url.searchParams.get('content') || '').match(/^like\.\*(.*)\*$/)?.[1];
+    if (like) rows = rows.filter((m) => String(m.content).includes(like) && (!url.searchParams.get('role') || m.role === url.searchParams.get('role')!.slice(3)));
     if (url.searchParams.get('role') === 'eq.user') {
       const n = rows.filter((m) => m.role === 'user').length;
       return json([], { headers: { 'content-range': `0-0/${n}` } });
@@ -134,6 +137,18 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     const limit = Number(url.searchParams.get('limit')) || 0;
     if (limit) rows = rows.slice(0, limit);
     return json(rows, { headers: { 'content-range': `0-${Math.max(0, rows.length - 1)}/${total}` } });
+  }
+  if (url.pathname === '/rest/v1/book_reads') {
+    if (method === 'POST') {
+      bookReads.push({ ...JSON.parse(init.body) });
+      return json([], { status: 201 });
+    }
+    const only = (url.searchParams.get('slug') || '').replace('eq.', '');
+    return json(bookReads.filter((r) => !only || r.slug === only));
+  }
+  if (url.pathname === '/rest/v1/book_chapters') {
+    const slug = (url.searchParams.get('slug') || '').replace('eq.', '');
+    return json([{ slug, title: 'x', body: `Testo di ${slug}` }]);
   }
   if (url.pathname === '/rest/v1/journal_entries') {
     if (method === 'POST') {
@@ -279,6 +294,7 @@ beforeEach(() => {
   messages = [];
   entries = [];
   rituals = [];
+  bookReads = [];
   reflections = [];
   forgeProfiles = [];
   rpcCalls.length = 0;
@@ -396,6 +412,27 @@ describe('chat', () => {
     expect(res.body.days[1]).toMatchObject({ morning: 'calma', evening: 'andata bene' });
     const older = await request(app).get('/api/days?before=2026-11-30').set(authed);
     expect(older.body.days.map((d: Row) => d.day)).toEqual(['2026-11-28']);
+  });
+
+  it('il libro: un capitolo si apre solo se Elayra l’ha proposto, e resta nel giorno in cui lo si è letto', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const closed = await request(app).post('/api/book/cap-i/open').set(authed).send({ day });
+    expect(closed.status).toBe(403);
+    messages.push({ id: uuid(), role: 'assistant', content: 'Lumira ha vissuto qualcosa di simile.\n[[capitolo:cap-i]]', journaled: false, created_at: new Date().toISOString() });
+    const open = await request(app).post('/api/book/cap-i/open').set(authed).send({ day });
+    expect(open.status).toBe(200);
+    expect(open.body.chapter).toMatchObject({ slug: 'cap-i', title: 'Quando il velo si è spezzato', body: 'Testo di cap-i' });
+    expect(bookReads).toEqual([{ slug: 'cap-i', day }]);
+    const reads = await request(app).get('/api/book/reads').set(authed);
+    expect(reads.body.reads).toEqual([{ slug: 'cap-i', day, title: 'Quando il velo si è spezzato' }]);
+    expect((await request(app).get('/api/book/cap-i').set(authed)).status).toBe(200);
+    expect((await request(app).get('/api/book/cap-ii').set(authed)).status).toBe(403);
+    expect((await request(app).get('/api/book/inventato').set(authed)).status).toBe(404);
+    // Elayra sa cosa è già stato letto e conosce il catalogo.
+    await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
+    const sys = JSON.stringify(streamCalls.at(-1)?.system);
+    expect(sys).toContain('Capitoli del libro già letti (non riproporli): cap-i');
+    expect(sys).toContain('[[capitolo:slug]]');
   });
 
   it('porta con sé la storia della conversazione', async () => {

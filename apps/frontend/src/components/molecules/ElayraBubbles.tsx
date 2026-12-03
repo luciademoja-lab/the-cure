@@ -7,7 +7,7 @@ import { ConsentAsk } from './ConsentAsk';
 /** Pausa tra due messaggi di Elayra, mentre si vedono i puntini di "sta scrivendo". */
 const PAUSE_MS = 1100;
 
-export type ElayraPart = { text: string; pages: string[]; consent?: boolean };
+export type ElayraPart = { text: string; pages: string[]; consent?: boolean; chapters?: string[] };
 
 /**
  * Elayra può mandare più messaggi di fila (separati da [[pausa]]) e mettere sotto un messaggio
@@ -18,6 +18,7 @@ export function splitElayra(content: string): ElayraPart[] {
     .split(/\s*\[\[pausa\]\]\s*/)
     .map((piece) => {
       const pages: string[] = [];
+      const chapters: string[] = [];
       let consent = false;
       const text = piece
         .replace(/\[\[\s*consenso\s*\]\]/gi, () => {
@@ -27,6 +28,11 @@ export function splitElayra(content: string): ElayraPart[] {
         // Segni per il feedback sull'app e per la fata (umore, saluto, nome): non si vedono.
         .replace(/\[\[\s*(?:ascolto|nota|saluto)\s*\]\]/gi, '')
         .replace(/\[\[\s*(?:umore|nome)\s*:[^\]]*\]\]/gi, '')
+        // Un capitolo di Specchio Quantico proposto da Elayra: diventa il pulsante per leggerlo.
+        .replace(/\[\[\s*(?:capitolo|chapter)\s*:\s*([a-z0-9-]+)\s*\]\]/gi, (_m, slug: string) => {
+          if (!chapters.includes(slug)) chapters.push(slug.toLowerCase());
+          return '';
+        })
         .replace(/\[\[\s*(?:pagina|page)\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, key: string) => {
           const page = pageByKey(key);
           if (page && !pages.includes(page.key)) pages.push(page.key);
@@ -36,9 +42,11 @@ export function splitElayra(content: string): ElayraPart[] {
         .replace(/\[\[[^\]]*\]?$/, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-      return consent ? { text, pages, consent } : { text, pages };
+      const part: ElayraPart = consent ? { text, pages, consent } : { text, pages };
+      if (chapters.length) part.chapters = chapters;
+      return part;
     })
-    .filter((p) => p.text || p.pages.length || p.consent);
+    .filter((p) => p.text || p.pages.length || p.consent || p.chapters?.length);
 }
 
 /** Testo leggibile, senza marcatori (per la voce e per copiare). */

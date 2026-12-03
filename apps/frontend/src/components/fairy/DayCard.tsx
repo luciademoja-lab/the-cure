@@ -3,6 +3,7 @@ import { apiGet } from '../../lib/api';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { TarotSpread, TarotText } from '../tarot/TarotSpread';
 import type { TarotReading } from '../tarot/tarotTypes';
+import { BookReader, type BookRead, loadBookReads } from '../book/BookReader';
 
 export type PastDay = { day: string; morning: string | null; evening: string | null; tarot: TarotReading | null };
 
@@ -18,6 +19,8 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
   const [index, setIndex] = useState(0);
   const [readOpen, setReadOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [reads, setReads] = useState<BookRead[]>([]);
+  const [reading, setReading] = useState<BookRead | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -30,6 +33,7 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
       })
       .catch(() => setDays([]))
       .finally(() => setLoading(false));
+    void loadBookReads().then(setReads);
   }, [open, refreshKey]);
 
   useEffect(() => setReadOpen(false), [index]);
@@ -104,10 +108,25 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
                   {readOpen && <TarotText text={current.tarot.reading} />}
                 </section>
               )}
+              {reads.some((r) => r.day === current.day) && (
+                <section className="day-card-part">
+                  <h3>{t('book.appendix')}</h3>
+                  <div className="book-appendices">
+                    {reads
+                      .filter((r) => r.day === current.day)
+                      .map((r) => (
+                        <button key={r.slug} type="button" className="book-appendix" onClick={() => setReading(r)}>
+                          {r.title}
+                        </button>
+                      ))}
+                  </div>
+                </section>
+              )}
             </>
           )}
         </div>
       )}
+      {reading && <BookReader slug={reading.slug} day={reading.day} onClose={() => setReading(null)} />}
     </aside>
   );
 }
