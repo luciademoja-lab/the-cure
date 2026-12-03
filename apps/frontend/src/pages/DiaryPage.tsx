@@ -1,4 +1,5 @@
 import { AnimationEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BookReader, type BookRead, loadBookReads } from '../components/book/BookReader';
 import { useAuth } from '../contexts/AuthContext';
 import { useJournalEntries } from '../hooks/useJournalEntries';
 import { useTranslation } from '../i18n/I18nProvider';
@@ -16,6 +17,21 @@ type Turn = { dir: 'next' | 'prev'; from: number; to: number };
  * A sinistra le parole della persona così come le ha scritte, a destra ciò che è emerso secondo Elayra.
  * Sul telefono le due pagine diventano una sola.
  */
+/** Le appendici del giorno: i capitoli di Specchio Quantico letti quel giorno. */
+function Appendices({ reads, onOpen }: { reads: BookRead[]; onOpen: (r: BookRead) => void }) {
+  const { t } = useTranslation();
+  if (!reads.length) return null;
+  return (
+    <div className="book-appendices" aria-label={t('book.appendix')}>
+      {reads.map((r) => (
+        <button key={r.slug} type="button" className="book-appendix" onClick={() => onOpen(r)}>
+          {t('book.appendixOpen', { title: r.title })}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function DiaryPage() {
   const { t, locale } = useTranslation();
   const { user } = useAuth();
@@ -25,6 +41,12 @@ export function DiaryPage() {
   const [index, setIndex] = useState<number | null>(null);
   const [turn, setTurn] = useState<Turn | null>(null);
   const narrow = useMedia(NARROW);
+  const [reads, setReads] = useState<BookRead[]>([]);
+  const [reading, setReading] = useState<BookRead | null>(null);
+  useEffect(() => {
+    if (user) void loadBookReads().then(setReads);
+  }, [user]);
+  const readsOf = (e: JournalEntry) => reads.filter((r) => r.day === pageDate(e));
   const touchX = useRef<number | null>(null);
   const doneTimer = useRef<number | undefined>(undefined);
 
@@ -104,6 +126,7 @@ export function DiaryPage() {
         <span>{t(`diary.energy.${e.energy}`)}</span>
         {e.lightPointsEarned ? <span>{t('diary.points', { points: e.lightPointsEarned })}</span> : null}
       </footer>
+      <Appendices reads={readsOf(e)} onOpen={setReading} />
     </>
   );
 
@@ -162,6 +185,7 @@ export function DiaryPage() {
 
   return (
     <main className="page-shell diary-page">
+      {reading && <BookReader slug={reading.slug} day={reading.day} onClose={() => setReading(null)} />}
       <h1>{t('nav.diary')}</h1>
       {error && (
         <p className="page-error" role="alert">

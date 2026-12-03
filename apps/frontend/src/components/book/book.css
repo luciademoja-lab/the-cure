@@ -1,0 +1,102 @@
+.book-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 12, 4, 0.72);
+  backdrop-filter: blur(6px);
+}
+.book-reader {
+  position: relative;
+  width: min(42rem, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 2rem clamp(1.2rem, 4vw, 3rem) 1.5rem;
+  border-radius: 18px;
+  border: 1px solid rgba(214, 170, 90, 0.45);
+  background: linear-gradient(180deg, #fbf3e2, #f3e4c4);
+  color: #3a2a14;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 0 60px rgba(196, 140, 60, 0.12);
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.7;
+}
+.book-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.book-name {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9a6b22;
+}
+.book-close {
+  border: none;
+  background: none;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #7a5520;
+  cursor: pointer;
+}
+.book-reader h2 {
+  margin: 0.8rem 0 0.2rem;
+  font-size: 1.6rem;
+  font-weight: 500;
+  color: #5a3a10;
+}
+.book-reader h3 {
+  margin: 1.6rem 0 0.4rem;
+  font-size: 1.1rem;
+  color: #7a4f14;
+}
+.book-gift {
+  margin: 0 0 1.2rem;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: #8a6a3a;
+}
+.book-text p {
+  margin: 0 0 1rem;
+}
+.book-text .book-sep {
+  text-align: center;
+  color: #c08a2e;
+}
+.book-foot {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(160, 110, 40, 0.25);
+  text-align: center;
+}
+.book-link,
+.book-appendix {
+  border: 1px solid rgba(190, 140, 60, 0.55);
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  background: rgba(255, 236, 196, 0.18);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.book-appendix::before {
+  content: '✧ ';
+  color: #d4a14a;
+}
+.book-appendices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+.book-error,
+.book-loading {
+  font-style: italic;
+  color: #8a6a3a;
+}

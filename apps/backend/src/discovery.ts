@@ -25,6 +25,8 @@ export type DiscoveryFacts = {
   rituals?: number;
   /** Elayra ha riconosciuto un progetto e ha preparato l'invito alla Forgia. */
   forgeReady?: boolean;
+  /** I capitoli di Specchio Quantico che la persona ha già letto. */
+  bookRead?: string[];
   /** Un progetto che sta prendendo forma: per invitarla nella Forgia mancano ancora queste basi. */
   forming?: { topic: string; missing: ForgeRequirement[] } | null;
   /** Consenso ad aiutare Elayra a crescere: true/false se ha scelto, null se non ancora. */
@@ -129,6 +131,7 @@ export function discoveryContext(facts: DiscoveryFacts): string {
   );
   lines.push(`Primo passo ancora da fare: ${nextGuideStep(facts, visible)}`);
   lines.push(`PROSSIMO PASSO (la risposta a "cosa faccio?", "cosa viene dopo?"): ${nextAction(facts, visible)}`);
+  if (facts.bookRead?.length) lines.push(`Capitoli del libro già letti (non riproporli): ${facts.bookRead.join(', ')}.`);
   if (facts.forming?.missing.length) {
     lines.push(
       `PROGETTO CHE PRENDE FORMA: «${facts.forming.topic}». Per invitarla nella Forgia ti manca ancora: ` +
@@ -222,7 +225,7 @@ export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto)\s*\]\]/gi, '')
-    .replace(/\[\[\s*(?:umore|nome)\s*:[^\]]*\]\]/gi, '')
+    .replace(/\[\[\s*(?:umore|nome|capitolo|chapter)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

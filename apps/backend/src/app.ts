@@ -24,6 +24,7 @@ import {
   stripMarks,
 } from './discovery';
 import { stampNow, stampPast } from './timeline';
+import { BOOK_TITLE, chapterBySlug } from './book';
 import { ForgeDraft, forgeInvitation, forgeMissing, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
 type AuthedRequest = Request & { user: AuthedUser };
@@ -297,7 +298,7 @@ export function createApp() {
 
   const loadDiscovery = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts> => {
     const today = timeZone ? loadToday(user, timeZone).catch(() => undefined) : Promise.resolve(undefined);
-    const [profile, entries, tarot, days, rituals, forge] = await Promise.all([
+    const [profile, entries, tarot, days, rituals, bookReads, forge] = await Promise.all([
       db<{
         discovered_pages: string[] | null;
         training_consent: boolean | null;
@@ -308,6 +309,7 @@ export function createApp() {
       db<{ id: string }[]>(user, 'tarot_readings?select=id&reading=neq.&limit=1'),
       db<{ day: string }[]>(user, 'rpc/my_active_days', { method: 'POST', body: {} }),
       db(user, 'rituals?select=id&limit=1', { prefer: 'count=exact' }),
+      db<{ slug: string }[]>(user, 'book_reads?select=slug').catch(() => ({ data: [] as { slug: string }[] })),
       db<{ id: string; status: string; topic: string; audience: string | null; first_step: string | null; weekly_hours: string | null; funding_needed: string | null; funding_has: string | null; skills_offered: string[]; skills_needed: string[] }[]>(
         user,
         'forge_projects?select=id,status,topic,audience,first_step,weekly_hours,funding_needed,funding_has,skills_offered,skills_needed&order=updated_at.desc'
@@ -320,6 +322,7 @@ export function createApp() {
       hasTarotReading: Boolean(tarot.data?.length),
       activeDays: days.data?.length ?? 0,
       // Un progetto che "prende forma" non apre ancora la Forgia: Elayra sta scoprendo ciò che manca.
+      bookRead: (bookReads.data || []).map((r) => r.slug),
       forgeReady: Boolean(forge.data?.some((p) => p.status !== 'forming')),
       forming: (() => {
         const f = forge.data?.find((p) => p.status === 'forming');
@@ -1657,18 +1660,91 @@ export function createApp() {
     route(async (req, res) => {
       const before = typeof req.query.before === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.before) ? req.query.before : null;
       const filter = before ? `&day=lt.${before}` : '';
-      const [rituals, readings] = await Promise.all([
+      const [rituals, readings, books] = await Promise.all([
         db<RitualRow[]>(req.user, `rituals?select=kind,day,response&order=day.desc&limit=40${filter}`),
         db<TarotRow[]>(req.user, `tarot_readings?select=id,day,cards,reading,created_at&reading=neq.&order=day.desc&limit=20${filter}`),
+        db<{ day: string }[]>(req.user, `book_reads?select=day&order=day.desc&limit=20${filter}`).catch(() => ({ data: [] as { day: string }[] })),
       ]);
       type Day = { day: string; morning: string | null; evening: string | null; tarot: ReturnType<typeof tarotView> | null };
       const days = new Map<string, Day>();
       const at = (day: string) => days.get(day) ?? days.set(day, { day, morning: null, evening: null, tarot: null }).get(day)!;
       for (const r of rituals.data || []) at(r.day)[r.kind === 'morning' ? 'morning' : 'evening'] = r.response;
       for (const t of readings.data || []) at(t.day).tarot = tarotView(t);
+      // Un giorno in cui si è letto solo un capitolo è comunque un giorno da ritrovare.
+      for (const b of books.data || []) at(b.day);
       const list = [...days.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14);
       const hasMore = (rituals.data?.length ?? 0) >= 40 || (readings.data?.length ?? 0) >= 20 || days.size > 14;
       res.json({ days: list, hasMore });
+    })
+  );
+
+  // ── Specchio Quantico: un capitolo alla volta, quando Elayra lo propone ──
+
+  const loadChapter = async (slug: string) => {
+    const { data } = await adminDb<{ slug: string; title: string; body: string }[]>(
+      `book_chapters?select=slug,title,body&slug=eq.${encodeURIComponent(slug)}`
+    );
+    if (!data?.[0]) throw new HttpError(404, 'Capitolo non trovato');
+    return data[0];
+  };
+
+  /** I capitoli letti, con il giorno: per il diario e per "Il tuo giorno". */
+  app.get(
+    '/api/book/reads',
+    requireAuth,
+    route(async (req, res) => {
+      const { data } = await db<{ slug: string; day: string }[]>(req.user, 'book_reads?select=slug,day&order=day.desc');
+      res.json({
+        book: BOOK_TITLE,
+        reads: (data || []).map((r) => ({ ...r, title: chapterBySlug(r.slug)?.title || r.slug })),
+      });
+    })
+  );
+
+  /** La nota dell'autrice: la cornice di lettura, sempre accessibile a chi ha un account. */
+  app.get(
+    '/api/book/nota',
+    requireAuth,
+    route(async (_req, res) => {
+      res.json({ chapter: await loadChapter('nota'), book: BOOK_TITLE });
+    })
+  );
+
+  /** Apre un capitolo che Elayra ha proposto: diventa l'appendice del diario di quel giorno. */
+  app.post(
+    '/api/book/:slug/open',
+    requireAuth,
+    route(async (req, res) => {
+      const slug = String(req.params.slug);
+      const meta = chapterBySlug(slug);
+      if (!meta) throw new HttpError(404, 'Capitolo non trovato');
+      const day = parseDay(req.body?.day);
+      const { data: already } = await db<{ slug: string; day: string }[]>(req.user, `book_reads?select=slug,day&slug=eq.${slug}`);
+      if (!already?.length) {
+        const mark = encodeURIComponent(`*[[capitolo:${slug}]]*`);
+        const { data: offered } = await db<{ id: string }[]>(
+          req.user,
+          `chat_messages?select=id&role=eq.assistant&content=like.${mark}&limit=1`
+        );
+        if (!offered?.length) throw new HttpError(403, 'Questo capitolo si apre quando Elayra te lo propone.');
+        await db(req.user, 'book_reads', { method: 'POST', body: { slug, day } });
+      }
+      const chapter = await loadChapter(slug);
+      res.json({ chapter: { ...chapter, title: meta.title }, day: already?.[0]?.day || day });
+    })
+  );
+
+  /** Rileggere un capitolo già ricevuto. */
+  app.get(
+    '/api/book/:slug',
+    requireAuth,
+    route(async (req, res) => {
+      const slug = String(req.params.slug);
+      const meta = chapterBySlug(slug);
+      if (!meta) throw new HttpError(404, 'Capitolo non trovato');
+      const { data } = await db<{ day: string }[]>(req.user, `book_reads?select=day&slug=eq.${slug}`);
+      if (!data?.length) throw new HttpError(403, 'Questo capitolo si apre quando Elayra te lo propone.');
+      res.json({ chapter: { ...(await loadChapter(slug)), title: meta.title }, day: data[0].day });
     })
   );
 

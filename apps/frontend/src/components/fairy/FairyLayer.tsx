@@ -24,6 +24,7 @@ import { ChatNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
+import { BookReader } from '../book/BookReader';
 import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
@@ -165,6 +166,7 @@ export function FairyStage() {
   /** La Daily Light scritta qui: il prossimo messaggio diventa l'intenzione o la chiusura. */
   const [ritual, setRitual] = useState<'morning' | 'evening' | null>(null);
   const [tarotStage, setTarotStage] = useState<'idle' | 'star' | 'reading'>('idle');
+  const [reading, setReading] = useState<string | null>(null);
   const [hintHidden, setHintHidden] = useState(readHintHidden);
   const chat = useFairyChat();
   const timers = useRef<number[]>([]);
@@ -543,7 +545,7 @@ export function FairyStage() {
           />
           {bubble.userLine && <p className="fairy-bubble-user">{bubble.userLine}</p>}
           {shownParts.map((p, i) =>
-            p.shown || (p.complete && (p.pages.length || p.consent)) ? (
+            p.shown || (p.complete && (p.pages.length || p.consent || p.chapters?.length)) ? (
               <div key={i} className="fairy-bubble-part">
                 {p.shown && (
                   <p>
@@ -552,6 +554,15 @@ export function FairyStage() {
                   </p>
                 )}
                 {p.complete && p.consent && <ConsentAsk />}
+                {p.complete && p.chapters && p.chapters.length > 0 && (
+                  <div className="chat-page-buttons">
+                    {p.chapters.map((slug) => (
+                      <button key={slug} type="button" className="chat-page-button book-appendix" onClick={() => setReading(slug)}>
+                        {t('book.read')}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {p.complete && p.pages.length > 0 && (
                   <div className="chat-page-buttons">
                     {p.pages.map((key) => {
@@ -648,6 +659,7 @@ export function FairyStage() {
       )}
 
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
+      {reading && <BookReader slug={reading} day={localDayString()} open onClose={() => setReading(null)} />}
       {tarotStage === 'reading' && <TarotModal day={localDayString()} fromStar onClose={() => setTarotStage('idle')} />}
 
     </>
