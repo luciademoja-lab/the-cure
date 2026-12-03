@@ -1,3 +1,4 @@
+import { getFairyFocus } from '../lib/fairyFocus';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -83,10 +84,10 @@ describe('DailyLightPracticePage', () => {
     });
   });
 
-  it('displays gentle subtitle text', () => {
+  it('non spiega con testi: chiede alla lucina di indicare dove scrivere', async () => {
     renderWithProviders(<DailyLightPracticePage />);
-    
-    expect(screen.getByText(/gentle ritual/i)).toBeInTheDocument();
+    expect(screen.queryByText(/gentle ritual/i)).toBeNull();
+    await waitFor(() => expect(getFairyFocus()?.selector).toMatch(/-ritual \.ritual-textarea$/));
   });
 
   it('renders Elayra wisdom message card', async () => {

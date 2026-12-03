@@ -9,7 +9,7 @@ export type FairyBubble = {
   content: string;
   /** Le ultime parole della persona, in piccolo sopra la risposta. */
   userLine?: string;
-  kind?: 'error' | 'greeting';
+  kind?: 'error' | 'greeting' | 'limit';
 };
 
 type Greet = { kind: 'home' | 'page'; name: string; first: string; home: string; page: string; generic: string };
@@ -107,6 +107,7 @@ export function useFairyChat() {
     } catch (e) {
       const recovered = e instanceof ApiError && e.status === 0 ? await recoverReply(content) : null;
       if (recovered) update((b) => ({ ...b, content: recovered.content }));
+      else if (e instanceof ApiError && e.status === 429) update((b) => ({ ...b, content: e.message, kind: 'limit' }));
       else update((b) => ({ ...b, content: e instanceof Error ? e.message : genericError, kind: 'error' }));
     } finally {
       setThinking(false);

@@ -1,3 +1,4 @@
+import { useFairyPoint } from '../lib/fairyFocus';
 import { useEffect, useState } from 'react';
 import { MorningRitual } from '../components/molecules/MorningRitual';
 import { EveningRitual } from '../components/molecules/EveningRitual';
@@ -11,17 +12,9 @@ import { Link } from 'react-router-dom';
 import { TarotStar } from '../components/tarot/TarotStar';
 import { TarotModal } from '../components/tarot/TarotModal';
 import type { TarotReading } from '../components/tarot/tarotTypes';
-import { ElayraWhisper } from '../components/atoms/ElayraWhisper';
 
 /** I suggerimenti di Elayra si vedono finché la persona non ha fatto quella pratica almeno una volta. */
 const hintKey = (uid: string, kind: string) => `elayra:hint:${uid}:${kind}`;
-const hintSeen = (uid: string | undefined, kind: string) => {
-  try {
-    return !uid || localStorage.getItem(hintKey(uid, kind)) === '1';
-  } catch {
-    return true;
-  }
-};
 const markHint = (uid: string | undefined, kind: string) => {
   try {
     if (uid) localStorage.setItem(hintKey(uid, kind), '1');
@@ -108,11 +101,28 @@ export function DailyLightPracticePage() {
     </div>
   );
 
+  // Niente spiegazioni scritte: la lucina di Elayra va dove serve scrivere, e lo dice lei.
+  const hour = new Date().getHours();
+  const evening = hour >= 17 || hour < 4;
+  const pointAt: 'morning' | 'evening' | 'tarot' | null = !saved.morning && (!evening || saved.evening)
+    ? 'morning'
+    : !saved.evening
+      ? 'evening'
+      : tarot?.eligible && !tarot.optOut && !tarot.reading
+        ? 'tarot'
+        : null;
+  useFairyPoint(
+    pointAt === 'tarot'
+      ? { key: 'daily-light', selector: '.tarot-invite .cta-button.primary', text: t('guide.tarotReady') }
+      : pointAt
+        ? { key: 'daily-light', selector: `.${pointAt}-ritual .ritual-textarea`, text: t(pointAt === 'morning' ? 'guide.morning' : 'guide.evening') }
+        : null
+  );
+
   return (
-    <main className="page-shell">
-      <section className="card daily-practice-header">
-        <h1>{t('dailyLight.header')}</h1>
-        <p className="daily-subtitle">{t('dailyLight.subtitle')}</p>
+    <main className="page-shell daily-light-room">
+      <section className="daily-practice-header">
+        <h1 className="visually-hidden">{t('dailyLight.header')}</h1>
       </section>
 
       <ElayraMessageCard message={elayraMessage} />
@@ -180,18 +190,14 @@ export function DailyLightPracticePage() {
         {saved.morning ? (
           done('morning', 'dailyLight.morningReady')
         ) : (
-          <div className={`ritual-guide ${!hintSeen(user?.id, 'morning') ? 'is-lit' : ''}`}>
-            {!hintSeen(user?.id, 'morning') && <ElayraWhisper className="ritual-guide-hint" text={t('guide.morning')} delay={900} />}
+          <div className={`ritual-guide ${pointAt === 'morning' ? 'is-lit' : ''}`}>
             <MorningRitual onComplete={(r) => complete('morning', r)} />
           </div>
         )}
         {saved.evening ? (
           done('evening', 'dailyLight.eveningReady')
         ) : (
-          <div className={`ritual-guide ${saved.morning && !hintSeen(user?.id, 'evening') ? 'is-lit' : ''}`}>
-            {saved.morning && !hintSeen(user?.id, 'evening') && (
-              <ElayraWhisper className="ritual-guide-hint" text={t('guide.evening')} delay={700} />
-            )}
+          <div className={`ritual-guide ${pointAt === 'evening' ? 'is-lit' : ''}`}>
             <EveningRitual onComplete={(r) => complete('evening', r)} />
           </div>
         )}

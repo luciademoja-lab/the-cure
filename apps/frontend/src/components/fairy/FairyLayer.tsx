@@ -13,13 +13,13 @@ import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
 import { TextArea } from '../atoms/TextArea';
 import { DictationButton } from '../atoms/DictationButton';
-import { UpgradeVoiceButton } from '../atoms/UpgradeVoiceButton';
 import { appendDictated } from '../../hooks/useDictation';
 import { Firefly } from './Firefly';
 import { FountainScene, fountainLayout } from './FountainScene';
 import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
-import { Pergamena } from './Pergamena';
+import { BubbleHistory, useBubbleHistory } from './BubbleHistory';
+import { useFairyFocusState } from '../../lib/fairyFocus';
 import { ChatNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
@@ -49,6 +49,11 @@ function writeHintHidden() {
 function localDayString(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Elayra sta ancora pensando o non ha ancora detto niente. */
+function waitingNow(chat: { thinking: boolean; streaming: boolean }, bubble: { content: string } | null, fullLength: number): boolean {
+  return chat.thinking || (!!bubble && fullLength === 0 && chat.streaming);
 }
 
 const NO_FAIRY = ['/login', '/register', '/forgot-password', '/reset-password'];
@@ -130,7 +135,33 @@ export function FairyStage() {
   const [text, setText] = useState('');
   const [typed, setTyped] = useState(0);
   const [idle, setIdle] = useState(false);
-  const [scrollOpen, setScrollOpen] = useState(false);
+  /** Il campo per scrivere compare solo quando si sceglie di rispondere: è Elayra a condurre. */
+  const [replying, setReplying] = useState(false);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const history = useBubbleHistory(bubbleRef);
+  const focus = useFairyFocusState();
+  const [focusRect, setFocusRect] = useState<DOMRect | null>(null);
+  // Segue il punto indicato dalla pagina anche quando si scorre o cambia la finestra.
+  useEffect(() => {
+    if (!focus) {
+      setFocusRect(null);
+      return;
+    }
+    const measure = () => {
+      const el = document.querySelector(focus.selector);
+      const r = el?.getBoundingClientRect();
+      setFocusRect(r && r.width + r.height > 0 && r.bottom > 0 && r.top < window.innerHeight ? r : null);
+    };
+    measure();
+    const id = window.setInterval(measure, 500);
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', measure);
+    };
+  }, [focus]);
   /** La Daily Light scritta qui: il prossimo messaggio diventa l'intenzione o la chiusura. */
   const [ritual, setRitual] = useState<'morning' | 'evening' | null>(null);
   const [tarotStage, setTarotStage] = useState<'idle' | 'star' | 'reading'>('idle');
@@ -179,7 +210,8 @@ export function FairyStage() {
 
   const sleep = useCallback((wave: boolean) => {
     clearTimers();
-    setScrollOpen(false);
+    setReplying(false);
+    history.reset();
     if (!wave) {
       setPhase('asleep');
       return;
@@ -195,7 +227,7 @@ export function FairyStage() {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
     if (moved) sleep(false);
-    if (home) {
+    if (home && !room) {
       const id = window.setTimeout(() => wake('home'), WAKE_DELAY_MS);
       return () => window.clearTimeout(id);
     }
@@ -206,11 +238,11 @@ export function FairyStage() {
   useEffect(() => {
     if (!awake) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !scrollOpen) sleep(true);
+      if (e.key === 'Escape') sleep(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [awake, scrollOpen, sleep]);
+  }, [awake, sleep]);
 
   // ── La nuvoletta scrive lettera per lettera ─────────────────────────────
   const bubble = chat.bubble;
@@ -294,6 +326,18 @@ export function FairyStage() {
     x = mobile ? vp.w / 2 - size / 2 : Math.max(16, vp.w * 0.16);
     y = mobile ? vp.nav + 6 : vp.h / 2 - size * 0.9;
   }
+  // In una pagina, da addormentata, la lucina va dove serve l'attenzione e lo dice con la nuvoletta.
+  const pointing = (!home || !!room) && phase === 'asleep' && !!focus && !!focusRect;
+  const pointStyle: CSSProperties = {};
+  if (pointing && focusRect) {
+    size = mobile ? 40 : 48;
+    x = Math.min(vp.w - size - 8, Math.max(8, focusRect.left - size * 0.6));
+    y = Math.min(vp.h - size - 8, Math.max(vp.nav + 8, focusRect.top - size * 0.75));
+    const below = y < vp.nav + 120;
+    pointStyle.left = Math.min(vp.w - 280, Math.max(8, x + size * 0.8));
+    if (below) pointStyle.top = y + size + 6;
+    else pointStyle.bottom = vp.h - y + 4;
+  }
   const fairyStyle: CSSProperties = { transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, width: size };
 
   // La nuvoletta: accanto alla fata su schermi larghi, sopra il box di testo sui telefoni.
@@ -325,6 +369,7 @@ export function FairyStage() {
     if (!content || chat.thinking || chat.streaming) return;
     setText('');
     setIdle(false);
+    setReplying(false);
     const kind = ritual;
     setRitual(null);
     void chat.send(
@@ -354,6 +399,7 @@ export function FairyStage() {
       return;
     }
     if (home && isRoom(key)) {
+      sleep(false);
       setParams({ open: key });
       return;
     }
@@ -371,6 +417,7 @@ export function FairyStage() {
   const startRitual = (kind: 'morning' | 'evening') => {
     setRitual(kind);
     setText('');
+    setReplying(true);
     if (phase === 'asleep') wakeQuietly();
     chat.setBubble({ key: Date.now(), content: t(kind === 'morning' ? 'ritual.morningIntro' : 'ritual.eveningIntro') });
   };
@@ -406,8 +453,9 @@ export function FairyStage() {
     left -= p.text.length;
     return { ...p, shown: p.text.slice(0, take), complete: take >= p.text.length };
   });
-  const showBubble = (phase === 'awake' || phase === 'waking') && !!bubble && !scrollOpen;
-  const waiting = chat.thinking || (bubble && fullLength === 0 && chat.streaming);
+  const showBubble = (phase === 'awake' || phase === 'waking') && !!bubble;
+  const bubbleDone = !!bubble && !waitingNow(chat, bubble, fullLength) && typed >= fullLength;
+  const waiting = waitingNow(chat, bubble, fullLength);
   const lightX = x + size / 2;
   const lightY = y + size / 2;
 
@@ -438,16 +486,24 @@ export function FairyStage() {
 
       <button
         type="button"
-        className={`fairy-sprite ${home ? 'is-home' : ''} ${phase === 'asleep' ? 'is-asleep' : 'is-awake'}`}
+        className={`fairy-sprite ${home && !pointing ? 'is-home' : ''} ${pointing ? 'is-pointing' : ''} ${phase === 'asleep' ? 'is-asleep' : 'is-awake'}`}
         style={fairyStyle}
-        onClick={() => phase === 'asleep' && wake(home ? 'home' : 'page')}
+        onClick={() => (phase === 'asleep' ? wake(home ? 'home' : 'page') : setReplying(true))}
         aria-label={phase === 'asleep' ? t('fairy.wake') : 'Elayra'}
         tabIndex={phase === 'asleep' ? 0 : -1}
       >
         <Firefly pose={pose} />
       </button>
 
-      {phase === 'asleep' && !hintHidden && (
+      {pointing && focus && (
+        <div className="fairy-point" style={pointStyle} role="status">
+          <button type="button" className="fairy-point-text" onClick={() => wake(home ? 'home' : 'page')}>
+            {focus.text}
+          </button>
+        </div>
+      )}
+
+      {phase === 'asleep' && !hintHidden && !pointing && (
         <div
           className={`fairy-sleep-hint ${home ? 'is-home' : ''}`}
           style={home ? { left: x + size / 2, bottom: vp.h - y + 6 } : { right: vp.w - x - size, bottom: vp.h - y + 6 }}
@@ -469,7 +525,22 @@ export function FairyStage() {
       )}
 
       {showBubble && (
-        <div className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`} style={bubbleStyle} role="log" aria-live="polite">
+        <div
+          ref={bubbleRef}
+          className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`}
+          style={bubbleStyle}
+          role="log"
+          aria-live="polite"
+          {...history.handlers}
+        >
+          <BubbleHistory
+            lines={history.lines}
+            loading={history.loading}
+            hasMore={history.hasMore}
+            onMore={() => void history.loadOlder()}
+            name={name}
+            skip={[bubble.content, bubble.userLine || '']}
+          />
           {bubble.userLine && <p className="fairy-bubble-user">{bubble.userLine}</p>}
           {shownParts.map((p, i) =>
             p.shown || (p.complete && (p.pages.length || p.consent)) ? (
@@ -504,11 +575,24 @@ export function FairyStage() {
               <span />
             </div>
           )}
+          {bubbleDone && !replying && (
+            <div className="fairy-choices">
+              {bubble.kind === 'limit' ? (
+                <button type="button" className="fairy-choice is-main" onClick={() => openRoom('plans')}>
+                  {t('fairy.seePlans')}
+                </button>
+              ) : (
+                <button type="button" className="fairy-choice is-main" onClick={() => setReplying(true)}>
+                  {t('fairy.reply')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {(phase === 'awake' || phase === 'waking') && !scrollOpen && (
-        <div className={`fairy-input ${home ? 'is-home' : ''}`}>
+      {(phase === 'awake' || phase === 'waking') && (
+        <div className={`fairy-input ${home ? 'is-home' : ''} ${replying ? '' : 'is-collapsed'}`}>
           <ChatNudges refreshKey={`${pathname}:${bubbleKey ?? ''}`} onGo={() => sleep(false)} onOpen={(key, kind) => (kind === 'morning' || kind === 'evening' ? startRitual(kind) : home ? openRoom(key) : openPage(pageByKey(key)?.path || '/journal'))} />
           {ritual && (
             <div className="ritual-banner">
@@ -519,13 +603,8 @@ export function FairyStage() {
               </button>
             </div>
           )}
+          {replying && (
           <div className="fairy-input-row">
-            <button type="button" className="fairy-icon-btn" onClick={() => setScrollOpen(true)} aria-label={t('fairy.scroll')} title={t('fairy.scroll')}>
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path d="M7 4h10a2 2 0 0 1 2 2v11a3 3 0 0 1-3 3H7a2 2 0 0 1-2-2V6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M5 6a2 2 0 1 1 4 0v12a2 2 0 0 1-2 2M9 9h7M9 12.5h7M9 16h4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            </button>
             <TextArea
               value={text}
               onChange={setText}
@@ -533,7 +612,7 @@ export function FairyStage() {
               ariaLabel={t('chat.inputLabel')}
               rows={1}
               maxLength={4000}
-              autoFocus={!mobile}
+              autoFocus
               className="fairy-textarea"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -556,20 +635,21 @@ export function FairyStage() {
               </svg>
             </button>
           </div>
-          <div className="fairy-input-foot">
-            <UpgradeVoiceButton />
-            <span className="fairy-disclaimer">{t('chat.disclaimer')}</span>
-            <button type="button" className="fairy-goodbye" onClick={() => sleep(true)}>
-              {t('fairy.goodbye')}
-            </button>
-          </div>
+          )}
+          {replying && (
+            <p className="fairy-input-foot">
+              <span className="fairy-disclaimer">{t('chat.disclaimer')}</span>
+              <button type="button" className="fairy-goodbye" onClick={() => sleep(true)}>
+                {t('fairy.goodbye')}
+              </button>
+            </p>
+          )}
         </div>
       )}
 
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
       {tarotStage === 'reading' && <TarotModal day={localDayString()} fromStar onClose={() => setTarotStage('idle')} />}
 
-      {scrollOpen && <Pergamena name={name} onClose={() => setScrollOpen(false)} />}
     </>
   );
 }

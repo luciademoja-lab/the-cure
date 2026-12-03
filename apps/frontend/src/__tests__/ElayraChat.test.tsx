@@ -28,6 +28,11 @@ const renderChat = async () => {
   return user;
 };
 
+/** Elayra conduce: per scriverle si sceglie "Rispondi" sotto il suo messaggio. */
+const reply = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Reply' }, { timeout: 5000 }));
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -67,7 +72,8 @@ describe('Elayra fata: la conversazione', () => {
   it('al primissimo incontro chiede come chiamarti e lo ricorda nella conversazione', async () => {
     routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [], hasMore: false }) : undefined);
     await renderChat();
-    expect(await screen.findByText("Hi! I'm Elayra! What should I call you?")).toBeInTheDocument();
+    expect(await screen.findByText("Hi, I'm Elayra.")).toBeInTheDocument();
+    expect(await screen.findByText(/with the help of a gentle mirror/, {}, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === '/api/chat/greet')).toBe(true));
   });
 
@@ -122,13 +128,15 @@ describe('Elayra fata: la conversazione', () => {
     };
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
     await user.type(screen.getByLabelText('Write to Elayra'), 'mi sento sola{Enter}');
     expect(await screen.findByText('Sono qui.')).toBeInTheDocument();
     expect(screen.getByText('mi sento sola')).toBeInTheDocument();
     const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
     expect(JSON.parse(call[1].body)).toEqual({ content: 'mi sento sola' });
     expect(call[1].headers.Authorization).toBe('Bearer test-token');
-    expect(screen.getByLabelText('Write to Elayra')).toHaveValue('');
+    // Inviato il messaggio, il campo si richiude: si torna ad ascoltare Elayra.
+    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
   });
 
   it('mostra l’errore del server invece di una risposta finta', async () => {
@@ -140,9 +148,12 @@ describe('Elayra fata: la conversazione', () => {
     };
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
     await user.type(screen.getByLabelText('Write to Elayra'), 'ciao');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('Per oggi ci siamo dette tanto. Torniamo a parlarci domani.')).toBeInTheDocument();
+    // Al limite dei messaggi, e solo lì, compare l'invito ai piani.
+    expect(await screen.findByRole('button', { name: 'See the plans' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('se la connessione cade a metà risposta, recupera la risposta già salvata', async () => {
@@ -169,12 +180,13 @@ describe('Elayra fata: la conversazione', () => {
     };
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
     await user.type(screen.getByLabelText('Write to Elayra'), 'sto tornando da mia mamma{Enter}');
     expect(await screen.findByText('Ti ascolto, dopo così tanto tempo.', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(/network error/i)).toBeNull();
   });
 
-  it('la pergamena mostra tutte le conversazioni, 20 alla volta', async () => {
+  it('le conversazioni di prima si caricano sopra, nella nuvoletta, 20 alla volta', async () => {
     const line = (i: number) => ({ id: `m${i}`, role: i % 2 ? 'assistant' : 'user', content: `frase ${i}`, created_at: new Date(Date.UTC(2026, 10, 1, 10, i)).toISOString() });
     routes = (url) => {
       if (url.includes('/history')) return json({ messages: [] });
@@ -185,12 +197,13 @@ describe('Elayra fata: la conversazione', () => {
     };
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
-    await user.click(screen.getByRole('button', { name: 'Open the scroll of your conversations' }));
+    expect(screen.queryByRole('button', { name: 'Open the scroll of your conversations' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Earlier conversations' }));
     expect(await screen.findByText('frase 21')).toBeInTheDocument();
     expect(screen.queryByText('frase 0')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Load older messages' }));
+    await user.click(screen.getByRole('button', { name: 'Earlier conversations' }));
     expect(await screen.findByText('frase 0')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load older messages' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Earlier conversations' })).toBeNull();
   });
 
   it('quando ci si saluta, la fata saluta con la mano e torna a dormire', async () => {
@@ -202,16 +215,23 @@ describe('Elayra fata: la conversazione', () => {
     };
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
     await user.type(screen.getByLabelText('Write to Elayra'), 'buonanotte{Enter}');
     expect(await screen.findByText('Buonanotte, a domani.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Wake Elayra' })).toBeInTheDocument(), { timeout: 7000 });
     expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
   }, 10000);
 
-  it('al posto della voce di Elayra c’è l’invito a H24', async () => {
+  it('il campo per scrivere compare solo con "Rispondi", pulito, con l’avviso in piccolo sotto', async () => {
     routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{}] }) : undefined);
-    await renderChat();
-    expect(await screen.findByRole('button', { name: /Upgrade to H24 to hear my voice/ })).toBeInTheDocument();
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
+    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
+    expect(screen.queryByText(/not a therapist/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Upgrade to H24/ })).toBeNull();
+    await reply(user);
+    expect(screen.getByLabelText('Write to Elayra')).toBeInTheDocument();
+    expect(screen.getByText(/not a therapist/)).toBeInTheDocument();
   });
 });
 
