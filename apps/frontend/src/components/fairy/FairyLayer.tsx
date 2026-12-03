@@ -25,6 +25,7 @@ import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
 import { BookReader } from '../book/BookReader';
+import { TreasureChest } from './TreasureChest';
 import './fairy.css';
 
 /** La "casa" di Elayra: la fontana, dove si arriva dopo l'accesso. */
@@ -727,6 +728,7 @@ export function FairyStage() {
         </div>
       )}
 
+      <TreasureChest />
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
       {reading && <BookReader slug={reading} day={localDayString()} open onClose={() => setReading(null)} />}
       {tarotStage === 'reading' && <TarotModal day={localDayString()} fromStar onClose={() => setTarotStage('idle')} />}

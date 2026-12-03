@@ -46,8 +46,10 @@ export const pageByKey = (key: string) => {
 };
 export const pageByPath = (path: string) => PAGES.find((p) => p.path === path);
 
-type State = { visible: PageKey[] | null };
-let state: State = { visible: null };
+/** Un forziere ancora chiuso: la stanza appena sbloccata e i punti luce che contiene. */
+export type Reward = { page: PageKey; points: number };
+type State = { visible: PageKey[] | null; rewards: Reward[] };
+let state: State = { visible: null, rewards: [] };
 const listeners = new Set<(s: State) => void>();
 const emit = (next: State) => {
   state = next;
@@ -68,8 +70,8 @@ const isAal2 = async () => {
 export async function loadDiscovery(): Promise<void> {
   if (!(await isAal2())) return;
   try {
-    const data = await apiGet<{ visible: PageKey[] }>('/api/discovery');
-    emit({ visible: data.visible });
+    const data = await apiGet<{ visible: PageKey[]; rewards?: Reward[] }>('/api/discovery');
+    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards });
   } catch {
     /* il menu resta com'è */
   }
@@ -80,15 +82,38 @@ export async function markDiscovered(key: PageKey): Promise<void> {
   if (state.visible?.includes(key)) return;
   if (!(await isAal2())) return;
   try {
-    const data = await apiPost<{ visible: PageKey[] }>('/api/discovery', { page: key });
-    emit({ visible: data.visible });
+    const data = await apiPost<{ visible: PageKey[]; rewards?: Reward[] }>('/api/discovery', { page: key });
+    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards });
   } catch {
     /* riproverà alla prossima visita */
   }
 }
 
 export function resetDiscovery() {
-  emit({ visible: null });
+  emit({ visible: null, rewards: [] });
+}
+
+/** Apre il forziere: i punti luce entrano nel totale. Restituisce i punti e il nuovo totale. */
+export async function openReward(page: PageKey): Promise<{ points: number; lightPoints: number }> {
+  return apiPost<{ points: number; lightPoints: number }>(`/api/rewards/${page}/open`);
+}
+
+/** Il forziere aperto si mette via: compare il prossimo, se c'è. */
+export function dismissReward(page: PageKey) {
+  emit({ ...state, rewards: state.rewards.filter((x) => x.page !== page) });
+}
+
+/** I forzieri ancora da aprire. */
+export function useRewards(): Reward[] {
+  const [s, setS] = useState(state);
+  useEffect(() => {
+    listeners.add(setS);
+    setS(state);
+    return () => {
+      listeners.delete(setS);
+    };
+  }, []);
+  return s.rewards;
 }
 
 /** Le pagine visibili; null finché non si sa (o per chi non è entrato). */

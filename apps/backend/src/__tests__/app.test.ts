@@ -92,6 +92,7 @@ let adminMatches: Row[] = [];
 let forgeMessages: Row[] = [];
 let tarotRows: Row[] = [];
 let bookReads: Row[] = [];
+let rewards: Row[] = [];
 let reportRows: Row[] = [];
 let purchaseRows: Row[] = [];
 let activeDayRows: string[] = [];
@@ -212,6 +213,15 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     if (url.pathname === '/rest/v1/blocked_emails') return json([{ email: 'x@y.it' }]);
     if (url.pathname === '/rest/v1/app_feedback' && method === 'GET') return json([{ id: 'f1', summary: 'x' }]);
     if (url.pathname === '/rest/v1/forge_matches') return json(adminMatches);
+    if (url.pathname === '/rest/v1/light_rewards' && method === 'POST') {
+      for (const r of JSON.parse(init.body)) if (!rewards.some((x) => x.page === r.page)) rewards.push({ opened_at: null, ...r });
+      return json([], { status: 201 });
+    }
+    if (url.pathname === '/rest/v1/light_rewards' && method === 'PATCH') {
+      const page = (url.searchParams.get('page') || '').replace('eq.', '');
+      rewards = rewards.map((r) => (r.page === page && !r.opened_at ? { ...r, ...JSON.parse(init.body) } : r));
+      return json(null, { status: 204 });
+    }
     if (url.pathname === '/rest/v1/subscriptions') return json([]);
     if (url.pathname === '/rest/v1/tarot_readings' && method === 'POST') {
       const row = { id: uuid(), created_at: new Date().toISOString(), ...JSON.parse(init.body) };
@@ -259,6 +269,12 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     }
     return json([], { headers: { 'content-range': `0-0/${usage.length}` } });
   }
+  if (url.pathname === '/rest/v1/light_rewards') {
+    const page = (url.searchParams.get('page') || '').replace('eq.', '');
+    let rows = rewards.filter((r) => !page || r.page === page);
+    if (url.searchParams.get('opened_at') === 'not.is.null') rows = rows.filter((r) => r.opened_at);
+    return json(rows);
+  }
   if (url.pathname === '/rest/v1/profiles') {
     if (method === 'PATCH') {
       profilePatches.push({ query: url.search, body: JSON.parse(init.body) });
@@ -295,6 +311,7 @@ beforeEach(() => {
   entries = [];
   rituals = [];
   bookReads = [];
+  rewards = [];
   reflections = [];
   forgeProfiles = [];
   rpcCalls.length = 0;
@@ -1036,6 +1053,26 @@ describe('scoperta dell’app', () => {
     expect(res.status).toBe(200);
     expect(adminCalls.some((c: Row) => String(c.url || c.path || c).includes('profiles'))).toBe(true);
     expect((await request(app).post('/api/discovery').set(authed).send({ page: 'admin' })).status).toBe(400);
+  });
+
+  it('ogni stanza nuova arriva in un forziere: aprendolo, i punti luce entrano nel totale', async () => {
+    // Chi c'era già: le stanze aperte prima dei forzieri non piovono tutte insieme.
+    profileRow = { ...profileRow, discovered_pages: ['journal', 'diary'] };
+    const first = await request(app).get('/api/discovery').set(authed);
+    expect(first.body.rewards).toEqual([]);
+    expect(rewards).toEqual([expect.objectContaining({ page: 'diary', points: 0 })]);
+
+    profileRow = { ...profileRow, discovered_pages: ['journal', 'diary', 'daily-light'] };
+    const res = await request(app).post('/api/discovery').set(authed).send({ page: 'daily-light' });
+    expect(res.body.rewards).toEqual([{ page: 'daily-light', points: 15 }]);
+
+    const before = (await request(app).get('/api/progress').set(authed)).body.lightPoints;
+    const open = await request(app).post('/api/rewards/daily-light/open').set(authed);
+    expect(open.body).toMatchObject({ page: 'daily-light', points: 15, already: false, lightPoints: before + 15 });
+    expect((await request(app).get('/api/discovery').set(authed)).body.rewards).toEqual([]);
+    // Riaprirlo non dà altri punti.
+    expect((await request(app).post('/api/rewards/daily-light/open').set(authed)).body).toMatchObject({ already: true, lightPoints: before + 15 });
+    expect((await request(app).post('/api/rewards/tarot/open').set(authed)).status).toBe(404);
   });
 
   it('Sincronicità e Forgia non entrano nel menu finché non sono pronte', async () => {
