@@ -5,7 +5,7 @@ import { aiService, ChatTurn } from './services/ai.service';
 import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
 import { isPlanId, PLANS, PlanId, startOfMonthUtc } from './plans';
-import { buildProgress, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
+import { buildProgress, CHEST_LIGHT_POINTS, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
 import { chatLanguage, currentLocale, localeMiddleware, translateError } from './locale';
 import { meteringMiddleware, setMeteredUser, setUsageSink } from './metering';
 import { cardsForPrompt, describeCards, drawSpread } from './tarot';
@@ -19,6 +19,7 @@ import {
   isPageKey,
   MONTH_REPORT_DAYS,
   PAGE_KEYS,
+  type PageKey,
   visiblePages,
   canOpen,
   stripMarks,
@@ -346,12 +347,66 @@ export function createApp() {
     };
   };
 
+  // ── Il forziere: ogni stanza nuova è un premio di punti luce ─────────────
+
+  type RewardRow = { page: string; points: number; opened_at: string | null };
+  /**
+   * Per ogni stanza visibile senza forziere ne prepara uno chiuso. La prima volta (chi c'era già prima
+   * dei forzieri) le stanze già aperte vengono segnate senza premio, così non piovono forzieri tutti insieme.
+   * Restituisce i forzieri ancora da aprire. Se la tabella non c'è ancora, non succede niente.
+   */
+  const syncRewards = async (user: AuthedUser, visible: PageKey[]): Promise<{ page: string; points: number }[]> => {
+    try {
+      const { data } = await db<RewardRow[]>(user, 'light_rewards?select=page,points,opened_at');
+      const rows = data || [];
+      const have = new Set(rows.map((r) => r.page));
+      const fresh = visible.filter((p) => p !== 'journal' && !have.has(p));
+      if (fresh.length) {
+        const firstTime = rows.length === 0;
+        const now = new Date().toISOString();
+        await adminDb('light_rewards?on_conflict=user_id,page', {
+          method: 'POST',
+          body: fresh.map((page) =>
+            firstTime ? { user_id: user.id, page, points: 0, opened_at: now } : { user_id: user.id, page, points: CHEST_LIGHT_POINTS }
+          ),
+          prefer: 'resolution=ignore-duplicates',
+        });
+        if (!firstTime) fresh.forEach((page) => rows.push({ page, points: CHEST_LIGHT_POINTS, opened_at: null }));
+      }
+      return rows.filter((r) => !r.opened_at && r.points > 0).map((r) => ({ page: r.page, points: r.points }));
+    } catch {
+      return [];
+    }
+  };
+
   app.get(
     '/api/discovery',
     requireAuth,
     route(async (req, res) => {
       const facts = await loadDiscovery(req.user);
-      res.json({ pages: PAGE_KEYS, visible: visiblePages(facts) });
+      const visible = visiblePages(facts);
+      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible) });
+    })
+  );
+
+  /** Aprire il forziere: i punti luce entrano nel totale. */
+  app.post(
+    '/api/rewards/:page/open',
+    requireAuth,
+    route(async (req, res) => {
+      const page = req.params.page;
+      if (!isPageKey(page)) throw new HttpError(400, 'Stanza non valida');
+      const { data } = await db<RewardRow[]>(req.user, `light_rewards?select=page,points,opened_at&page=eq.${page}`);
+      const row = data?.[0];
+      if (!row) throw new HttpError(404, 'Nessun forziere per questa stanza');
+      if (!row.opened_at) {
+        await adminDb(`light_rewards?user_id=eq.${req.user.id}&page=eq.${page}&opened_at=is.null`, {
+          method: 'PATCH',
+          body: { opened_at: new Date().toISOString() },
+        });
+      }
+      const progress = await loadProgress(req.user);
+      res.json({ page, points: row.points, already: !!row.opened_at, lightPoints: progress.lightPoints });
     })
   );
 
@@ -375,7 +430,8 @@ export function createApp() {
         await adminDb(`profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: { discovered_pages: next } });
       }
       const facts = await loadDiscovery(req.user);
-      res.json({ pages: PAGE_KEYS, visible: visiblePages(facts) });
+      const visible = visiblePages(facts);
+      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible) });
     })
   );
 
@@ -1225,14 +1281,16 @@ export function createApp() {
   // ── Il Percorso: punti luce e livelli ──────────────────────────────────
 
   const loadProgress = async (user: AuthedUser) => {
-    const [entries, rituals, reflections] = await Promise.all([
+    const [entries, rituals, reflections, chests] = await Promise.all([
       db<{ light_points: number }[]>(user, 'journal_entries?select=light_points&limit=5000'),
       db<{ light_points: number }[]>(user, 'rituals?select=light_points&limit=5000'),
       db<{ level: number; response: string }[]>(user, 'level_reflections?select=level,response'),
+      db<{ points: number }[]>(user, 'light_rewards?select=points&opened_at=not.is.null').catch(() => ({ data: [] as { points: number }[] })),
     ]);
     const sum = (rows: { light_points: number }[] | null) => (rows || []).reduce((t, r) => t + (r.light_points || 0), 0);
+    const chestPoints = (chests.data || []).reduce((t, r) => t + (r.points || 0), 0);
     const responses = new Map((reflections.data || []).map((r) => [r.level, r.response]));
-    return buildProgress(sum(entries.data) + sum(rituals.data), responses);
+    return buildProgress(sum(entries.data) + sum(rituals.data) + chestPoints, responses);
   };
 
   app.get(

@@ -30,7 +30,7 @@ const ROOMS: Record<RoomKey, () => ReactNode> = {
 
 export const isRoom = (key: string | null | undefined): key is RoomKey => !!key && key in ROOMS;
 
-const ICONS: Record<string, ReactNode> = {
+export const ICONS: Record<string, ReactNode> = {
   diary: <path d="M6 4h9a3 3 0 0 1 3 3v13H8a2 2 0 0 1-2-2V4Zm0 14a2 2 0 0 1 2-2h10M9 8h6M9 11h4" />,
   'daily-light': (
     <>
@@ -65,6 +65,15 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
 };
+
+/** L'icona di una stanza, la stessa dei medaglioni (serve anche al forziere). */
+export function PageIcon({ page, size = 24 }: { page: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[page]}
+    </svg>
+  );
+}
 
 export type OrbitItem = { key: string; label: string };
 

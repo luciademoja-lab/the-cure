@@ -26,6 +26,8 @@ export const LEVELS: LevelDefinition[] = [
 ];
 
 export const RITUAL_LIGHT_POINTS = 5;
+/** I punti luce dentro il forziere di ogni stanza sbloccata. */
+export const CHEST_LIGHT_POINTS = 15;
 
 export function buildProgress(lightPoints: number, responses: Map<number, string>, locale: Locale = currentLocale()) {
   const nameOf = (l: LevelDefinition) => (locale === 'en' ? l.nameEn : l.name);
