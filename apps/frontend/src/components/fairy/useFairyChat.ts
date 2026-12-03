@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, apiGet, apiPost, ChatMessage, streamChat } from '../../lib/api';
 import { fairySignals } from './fairySignals';
+import type { Nudge } from './ChatNudges';
 
 /** Ciò che la nuvoletta mostra: l'ultima frase della persona e la risposta di Elayra. */
 export type FairyBubble = {
@@ -9,7 +10,9 @@ export type FairyBubble = {
   content: string;
   /** Le ultime parole della persona, in piccolo sopra la risposta. */
   userLine?: string;
-  kind?: 'error' | 'greeting' | 'limit';
+  kind?: 'error' | 'greeting' | 'limit' | 'nudge';
+  /** Il momento della giornata che Elayra sta ricordando (intenzione, chiusura, carte, diario). */
+  nudge?: Nudge;
 };
 
 type Greet = { kind: 'home' | 'page'; name: string; first: string; home: string; page: string; generic: string };

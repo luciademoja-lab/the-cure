@@ -1,4 +1,4 @@
-import { lazy, ReactNode, Suspense, useEffect } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { markDiscovered, PageKey, PAGES } from '../../lib/discovery';
 
@@ -7,7 +7,6 @@ import { markDiscovered, PageKey, PAGES } from '../../lib/discovery';
  * Toccandone una, la stanza si apre in una finestra sopra la fontana; il Diario resta una pagina a sé.
  */
 
-const DailyLight = lazy(() => import('../../pages/DailyLightPracticePage').then((m) => ({ default: m.DailyLightPracticePage })));
 const Tarot = lazy(() => import('../../pages/TarotPage').then((m) => ({ default: m.TarotPage })));
 const Path = lazy(() => import('../../pages/GamingPage').then((m) => ({ default: m.GamingPage })));
 const Sync = lazy(() => import('../../pages/SynchronicitiesPage').then((m) => ({ default: m.SynchronicitiesPage })));
@@ -16,10 +15,10 @@ const Collective = lazy(() => import('../../pages/CollectivePage').then((m) => (
 const Plans = lazy(() => import('../../pages/PlansPage').then((m) => ({ default: m.PlansPage })));
 const Profile = lazy(() => import('../../pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 
-export type RoomKey = Exclude<PageKey, 'journal' | 'diary'> | 'profile';
+/** La Daily Light non è una stanza: si fa in chat con Elayra. */
+export type RoomKey = Exclude<PageKey, 'journal' | 'diary' | 'daily-light'> | 'profile';
 
 const ROOMS: Record<RoomKey, () => ReactNode> = {
-  'daily-light': () => <DailyLight />,
   tarot: () => <Tarot />,
   path: () => <Path />,
   synchronicities: () => <Sync />,
@@ -77,19 +76,28 @@ export function orbitItems(visible: PageKey[] | null, t: (k: string) => string):
   return items;
 }
 
+/**
+ * L'angolo di ogni medaglione: girati di mezzo passo, così nessuno sta proprio sopra la lucina
+ * (dove si apre la nuvoletta) né proprio sotto. Con due voci stanno ai due lati.
+ */
+export function orbitAngle(i: number, n: number): number {
+  return (i / n) * Math.PI * 2 - Math.PI / 2 + Math.PI / n;
+}
+
 export function HomeOrbit({
   items,
   cx,
   cy,
   radius,
-  squash = 0.78,
+  squash = 0.86,
   onPick,
 }: {
   items: OrbitItem[];
+  /** Il centro del cerchio: la lucina sveglia. */
   cx: number;
   cy: number;
   radius: number;
-  /** Il cerchio è un po' schiacciato: lascia libero il fondo, dove si scrive. */
+  /** Quanto il cerchio è schiacciato in altezza (1 = rotondo). */
   squash?: number;
   onPick: (key: string) => void;
 }) {
@@ -97,7 +105,7 @@ export function HomeOrbit({
     <nav className="home-orbit" style={{ left: cx, top: cy, width: radius * 2, height: radius * 2 * squash }} aria-label="Menu">
       <div className="home-orbit-ring">
         {items.map((item, i) => {
-          const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
+          const a = orbitAngle(i, items.length);
           return (
             <button
               key={item.key}
@@ -124,8 +132,11 @@ export function HomeOrbit({
 /** Una stanza aperta sopra la fontana. Esc o la × la chiudono e si torna alla lucciola. */
 export function RoomModal({ room, label, onClose }: { room: RoomKey; label: string; onClose: () => void }) {
   const { t } = useTranslation();
+  const body = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (room !== 'profile') void markDiscovered(room);
+    // Ogni stanza si apre dall'inizio.
+    body.current?.scrollTo?.(0, 0);
   }, [room]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -138,7 +149,7 @@ export function RoomModal({ room, label, onClose }: { room: RoomKey; label: stri
         <button type="button" className="room-close" onClick={onClose} aria-label={t('fairy.close')}>
           ×
         </button>
-        <div className="room-body">
+        <div className="room-body" ref={body}>
           <Suspense fallback={<p className="room-loading">{t('common.loading')}</p>}>{ROOMS[room]()}</Suspense>
         </div>
       </div>

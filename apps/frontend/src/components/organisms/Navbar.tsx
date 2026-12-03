@@ -65,7 +65,6 @@ export function Navbar() {
   const publicLinks: { path: string; label: string }[] = [];
 
   const authenticatedLinks = [
-    { path: '/daily-light', label: t('nav.dailyLight') },
     { path: '/gaming', label: t('nav.path') },
     { path: '/synchronicities', label: t('nav.synchronicities') },
     { path: '/forge', label: t('nav.forge') },

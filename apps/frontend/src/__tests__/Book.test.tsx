@@ -20,7 +20,9 @@ describe('Specchio Quantico in chat', () => {
 
 describe('il lettore del libro', () => {
   beforeEach(() => fakeSupabase.signInAs());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('apre il capitolo proposto oggi, con titoletti, e la nota dell’autrice', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -54,7 +56,9 @@ describe('il lettore del libro', () => {
 
 describe('il capitolo letto come appendice del giorno', () => {
   beforeEach(() => fakeSupabase.signInAs());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('nella scheda del giorno si riapre il capitolo letto quel giorno', async () => {
     const fetchMock = vi.fn(async (url: string) => {
