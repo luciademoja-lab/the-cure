@@ -49,7 +49,7 @@
 }
 
 /* ── La fontana ───────────────────────────────────────────────────────── */
-.fountain-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #f3c7ad; animation: fs-in 1.6s ease both; }
+.fountain-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #f2cf95; animation: fs-in 1.6s ease both; }
 .fountain-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fountain-wrap { position: absolute; }
 .fountain-svg, .fountain-mist { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -258,12 +258,12 @@ body.fairy-open { overflow: hidden; }
 .home-orbit:hover .home-orbit-ring, .home-orbit:focus-within .home-orbit-ring { animation-play-state: paused; }
 .home-orbit-item {
   position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
-  color: #7a4f5c; background: radial-gradient(circle at 35% 30%, #fffaf0, #fbe3d6 70%); border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 14px rgba(150, 90, 110, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
+  color: #6b4520; background: radial-gradient(circle at 35% 30%, #fffaf0, #f6e1bd 70%); border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(140, 95, 40, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
   animation: home-orbit-bob 6s ease-in-out infinite alternate; transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 .home-orbit:hover .home-orbit-item, .home-orbit:focus-within .home-orbit-item { animation-play-state: paused; }
-.home-orbit-item:hover, .home-orbit-item:focus-visible { box-shadow: 0 6px 20px rgba(150, 90, 110, 0.35), 0 0 28px rgba(255, 230, 170, 0.8); outline: none; color: #5d3442; }
+.home-orbit-item:hover, .home-orbit-item:focus-visible { box-shadow: 0 6px 20px rgba(140, 95, 40, 0.35), 0 0 28px rgba(255, 230, 170, 0.8); outline: none; color: #4a2e12; }
 @keyframes home-orbit-bob { from { translate: 0 -3px; } to { translate: 0 3px; } }
 @media (prefers-reduced-motion: reduce) { .home-orbit-ring, .home-orbit-item { animation: none; } }
 
@@ -289,27 +289,27 @@ body.fairy-open { overflow: hidden; }
 .day-card { position: fixed; z-index: 150; left: 14px; top: calc(var(--nav-h, 72px) + 16px); display: flex; align-items: flex-start; gap: 0.6rem; max-height: calc(100vh - var(--nav-h, 72px) - 160px); }
 .day-card-toggle {
   flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
-  color: #7a4f5c; background: radial-gradient(circle at 35% 30%, #fffaf0, #fbe3d6 70%); border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 14px rgba(150, 90, 110, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
+  color: #6b4520; background: radial-gradient(circle at 35% 30%, #fffaf0, #f6e1bd 70%); border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(140, 95, 40, 0.25), 0 0 18px rgba(255, 230, 180, 0.45);
 }
 .day-card.is-open .day-card-toggle { box-shadow: 0 0 24px rgba(255, 220, 150, 0.8); }
 .day-card-panel {
   width: min(330px, calc(100vw - 90px)); max-height: inherit; overflow-y: auto; padding: 0.8rem 1rem 1rem; border-radius: 18px;
-  background: rgba(255, 249, 242, 0.94); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 10px 34px rgba(120, 70, 90, 0.25);
-  color: #4b3240; backdrop-filter: blur(6px); animation: fairy-bubble-in 0.4s ease both;
+  background: rgba(255, 249, 236, 0.94); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 10px 34px rgba(110, 75, 30, 0.25);
+  color: #3f2a16; backdrop-filter: blur(6px); animation: fairy-bubble-in 0.4s ease both;
 }
 .day-card-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
-.day-card-head h2 { flex: 1; margin: 0; text-align: center; font-family: var(--font-heading); font-size: 1.05rem; color: #6d3f52; }
+.day-card-head h2 { flex: 1; margin: 0; text-align: center; font-family: var(--font-heading); font-size: 1.05rem; color: #5a3a1c; }
 .day-card-head h2::first-letter { text-transform: uppercase; }
-.day-card-head button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ecd3d6; background: #fff; color: #7a4f5c; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.day-card-head button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ecd6b0; background: #fff; color: #6b4520; font-size: 1.2rem; line-height: 1; cursor: pointer; }
 .day-card-head button:disabled { opacity: 0.35; cursor: default; }
 .day-card-part { margin-top: 0.7rem; }
-.day-card-part h3 { margin: 0 0 0.2rem; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #a0728a; font-weight: 600; }
+.day-card-part h3 { margin: 0 0 0.2rem; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #9a7448; font-weight: 600; }
 .day-card-part p { margin: 0; line-height: 1.5; white-space: pre-wrap; font-size: 0.92rem; }
-.day-card-missing { color: #b9a0ab; font-style: italic; }
-.day-card-empty { margin: 0.4rem 0; color: #8a6b78; font-size: 0.9rem; line-height: 1.5; }
-.day-card-read { margin-top: 0.4rem; background: none; border: none; padding: 0; color: #9a5a74; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
-.day-card .tarot-text { color: #4b3240; font-size: 0.9rem; }
+.day-card-missing { color: #b8a184; font-style: italic; }
+.day-card-empty { margin: 0.4rem 0; color: #7d6247; font-size: 0.9rem; line-height: 1.5; }
+.day-card-read { margin-top: 0.4rem; background: none; border: none; padding: 0; color: #8f5a22; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+.day-card .tarot-text { color: #3f2a16; font-size: 0.9rem; }
 .day-card .tarot-spread--small { margin: 0.3rem 0; }
 @media (max-width: 719px) {
   .day-card { top: calc(var(--nav-h, 64px) + 8px); left: 8px; }
@@ -319,17 +319,17 @@ body.fairy-open { overflow: hidden; }
 /* Il prossimo passo, con quanto manca */
 .next-step {
   position: fixed; z-index: 150; right: 14px; top: calc(var(--nav-h, 72px) + 16px); display: grid; grid-template-columns: auto 1fr; column-gap: 0.55rem; align-items: center; text-align: left;
-  padding: 0.5rem 0.85rem; border-radius: 16px; font: inherit; color: #6d3f52; cursor: default;
-  background: rgba(255, 249, 242, 0.9); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 6px 22px rgba(120, 70, 90, 0.2); backdrop-filter: blur(6px);
+  padding: 0.5rem 0.85rem; border-radius: 16px; font: inherit; color: #5a3a1c; cursor: default;
+  background: rgba(255, 249, 236, 0.9); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 6px 22px rgba(110, 75, 30, 0.2); backdrop-filter: blur(6px);
 }
 .next-step:disabled { opacity: 1; }
-.next-step.is-ready { cursor: pointer; box-shadow: 0 6px 22px rgba(120, 70, 90, 0.2), 0 0 24px rgba(255, 220, 150, 0.75); }
+.next-step.is-ready { cursor: pointer; box-shadow: 0 6px 22px rgba(110, 75, 30, 0.2), 0 0 24px rgba(255, 220, 150, 0.75); }
 .next-step.is-ready:hover { transform: translateY(-1px); }
-.next-step-dot { grid-row: span 3; width: 10px; height: 10px; border-radius: 50%; background: #e7c9d1; }
+.next-step-dot { grid-row: span 3; width: 10px; height: 10px; border-radius: 50%; background: #e8d2a8; }
 .next-step.is-ready .next-step-dot { background: #ffe7a3; box-shadow: 0 0 10px #ffd77a; animation: fs-twinkle 2.6s ease-in-out infinite; }
-.next-step-label { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: #a0728a; }
+.next-step-label { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: #9a7448; }
 .next-step-name { font-size: 0.92rem; font-weight: 600; }
-.next-step-when { font-size: 0.8rem; color: #8a6b78; font-variant-numeric: tabular-nums; }
+.next-step-when { font-size: 0.8rem; color: #7d6247; font-variant-numeric: tabular-nums; }
 .next-step.is-ready .next-step-when { color: #b07a1f; font-weight: 600; }
 @media (max-width: 719px) {
   .next-step { top: calc(var(--nav-h, 64px) + 8px); right: 8px; padding: 0.4rem 0.65rem; }
@@ -374,3 +374,57 @@ body.fairy-open { overflow: hidden; }
 .daily-light-room .daily-practice-header { margin: 0; padding: 0; }
 .fairy-sprite.is-pointing { z-index: 320; }
 .fairy-point { z-index: 321; }
+
+/* ── Il Percorso come mappa ───────────────────────────────────────────── */
+.path-chip { margin: 0 auto 0.8rem; width: fit-content; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 0.85rem; color: var(--text-muted); background: rgba(207, 165, 74, 0.08); border: 1px solid rgba(236, 212, 154, 0.3); }
+.path-chip-points { color: var(--gold-light); font-weight: 600; }
+.path-map { position: relative; width: min(560px, 100%); aspect-ratio: 800 / 1000; margin: 0 auto; }
+.path-map svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3); }
+.path-map-lit { filter: drop-shadow(0 0 6px rgba(255, 220, 140, 0.9)); }
+.path-map-here { animation: pm-breathe 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pm-breathe { 0%, 100% { opacity: 0.75; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.06); } }
+.path-leaves { animation: pm-sway 7s ease-in-out infinite alternate; }
+@keyframes pm-sway { from { opacity: 0.92; } to { opacity: 1; } }
+.path-map-node {
+  position: absolute; transform: translate(-50%, -78%); display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+  background: none; border: none; padding: 0; font: inherit; cursor: pointer; min-width: 64px; min-height: 64px;
+}
+.path-map-node.is-hidden { cursor: default; pointer-events: none; }
+.path-map-symbol { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: #5a3a1c; background: radial-gradient(circle at 35% 30%, #fffaf0, #f4d48a 75%); border: 1.5px solid #fff6de; box-shadow: 0 0 22px rgba(255, 215, 120, 0.8); transition: transform 0.25s ease; }
+.path-map-node:hover .path-map-symbol, .path-map-node.is-selected .path-map-symbol { transform: scale(1.08); }
+.path-map-name { font-size: 0.78rem; font-weight: 600; color: #4a2e12; background: rgba(255, 249, 236, 0.88); padding: 0.1rem 0.55rem; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 8px rgba(110, 75, 30, 0.18); }
+.path-map-node.is-answered .path-map-name::after { content: ' ✦'; color: #b07a1f; }
+@media (prefers-reduced-motion: reduce) { .path-map-here, .path-leaves { animation: none; } }
+.path-stage { position: relative; margin: 1rem auto 0; width: min(620px, 100%); padding: 1.1rem 1.2rem; border-radius: 20px; background: rgba(20, 15, 8, 0.6); border: 1px solid rgba(236, 212, 154, 0.35); }
+.path-stage h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.4rem; font-size: 1.15rem; color: var(--gold-light); }
+.path-stage-hint { margin: 0 0 0.6rem; color: var(--text-muted); font-size: 0.92rem; }
+.path-stage-close { position: absolute; top: 0.5rem; right: 0.7rem; background: none; border: none; color: var(--gold-light); font-size: 1.5rem; cursor: pointer; }
+
+/* ── I medaglioni dorati attorno alla fontana ─────────────────────────── */
+.home-orbit-item {
+  width: 92px; height: auto; margin: -36px 0 0 -46px; border-radius: 0; background: none; border: none; box-shadow: none; color: #5a3a1c;
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+}
+.home-orbit-item:hover, .home-orbit-item:focus-visible { box-shadow: none; color: #3f2610; }
+.home-medal {
+  position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 50% 55%, #f9e3a3 0%, #e8bf63 48%, #b9852f 82%, #8f6222 100%);
+  box-shadow: 0 0 0 2px #fff3cf inset, 0 0 0 4px rgba(143, 98, 34, 0.55) inset, 0 6px 18px rgba(110, 70, 30, 0.35), 0 0 24px rgba(255, 220, 140, 0.55);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.home-medal::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid rgba(110, 70, 25, 0.45); }
+.home-medal svg { filter: drop-shadow(0 1px 0 rgba(255, 245, 210, 0.8)); }
+.home-orbit-item:hover .home-medal, .home-orbit-item:focus-visible .home-medal { transform: translateY(-2px) scale(1.05); box-shadow: 0 0 0 2px #fff3cf inset, 0 0 0 4px rgba(143, 98, 34, 0.55) inset, 0 10px 24px rgba(110, 70, 30, 0.4), 0 0 34px rgba(255, 225, 150, 0.95); }
+.home-medal-label {
+  font-family: var(--font-heading, Georgia, serif); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  color: #fff6de; padding: 0.12rem 0.55rem; border-radius: 999px; background: linear-gradient(135deg, rgba(120, 78, 32, 0.88), rgba(84, 52, 22, 0.88));
+  border: 1px solid rgba(255, 230, 170, 0.6); box-shadow: 0 2px 8px rgba(80, 45, 20, 0.3);
+}
+@media (max-width: 719px) {
+  .home-orbit-item { width: 72px; margin: -28px 0 0 -36px; }
+  .home-medal { width: 50px; height: 50px; }
+  .home-medal svg { width: 18px; height: 18px; }
+  .home-medal-label { font-size: 0.6rem; padding: 0.08rem 0.4rem; }
+}
