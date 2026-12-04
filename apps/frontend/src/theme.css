@@ -2408,9 +2408,17 @@ html.is-home body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 253, 249, 0.00);
-  animation: tarot-dim 4.2s ease-in forwards;
   pointer-events: all;
+}
+/* Il velo chiaro sale con l'opacità (lavora solo la scheda grafica, niente ridisegni). */
+.tarot-star-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(243, 239, 232, 0.9);
+  opacity: 0;
+  animation: tarot-dim 4.2s ease-in forwards;
+  will-change: opacity;
 }
 .tarot-star-halo {
   position: absolute;
@@ -2421,6 +2429,7 @@ html.is-home body {
   opacity: 0;
   transform: scale(0.2);
   animation: tarot-halo 4.2s ease-in forwards;
+  will-change: transform, opacity;
 }
 .tarot-star {
   position: relative;
@@ -2429,8 +2438,10 @@ html.is-home body {
   fill: var(--gold-light);
   opacity: 0;
   transform: scale(0.1) rotate(-30deg);
-  filter: drop-shadow(0 0 6px rgba(236, 210, 154, 0.6));
+  /* Il bagliore è fisso: animare un'ombra di 120px ridisegnava tutto lo schermo a ogni fotogramma. */
+  filter: drop-shadow(0 0 14px rgba(255, 236, 180, 0.95));
   animation: tarot-star 4.2s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
 }
 .tarot-star-inner {
   fill: #fffaf0;
@@ -2445,13 +2456,13 @@ html.is-home body {
   animation: tarot-fade-in 1.5s ease 0.8s forwards;
 }
 @keyframes tarot-dim {
-  to { background: rgba(255, 253, 249, 0.78); }
+  to { opacity: 1; }
 }
 @keyframes tarot-star {
-  0% { opacity: 0; transform: scale(0.1) rotate(-30deg); filter: drop-shadow(0 0 2px rgba(236, 210, 154, 0.4)); }
+  0% { opacity: 0; transform: scale(0.1) rotate(-30deg); }
   35% { opacity: 1; transform: scale(0.6) rotate(0deg); }
-  80% { opacity: 1; transform: scale(1) rotate(8deg); filter: drop-shadow(0 0 30px rgba(255, 236, 180, 1)) drop-shadow(0 0 60px rgba(236, 210, 154, 0.9)); }
-  100% { opacity: 1; transform: scale(1.15) rotate(10deg); filter: drop-shadow(0 0 60px #fff) drop-shadow(0 0 120px rgba(255, 236, 180, 1)) brightness(1.6); }
+  80% { opacity: 1; transform: scale(1) rotate(8deg); }
+  100% { opacity: 1; transform: scale(1.15) rotate(10deg); }
 }
 @keyframes tarot-halo {
   0%, 20% { opacity: 0; transform: scale(0.2); }
@@ -2472,7 +2483,7 @@ html.is-home body {
   justify-content: center;
   overflow-y: auto;
   padding: 4vh 1rem;
-  background: radial-gradient(ellipse at top, rgba(42, 31, 16, 0.96), rgba(255, 253, 249, 0.82) 65%);
+  background: radial-gradient(ellipse at top, rgba(247, 199, 122, 0.28), rgba(243, 239, 232, 0.9) 65%);
   animation: tarot-fade-in 0.6s ease;
 }
 .tarot-modal {
