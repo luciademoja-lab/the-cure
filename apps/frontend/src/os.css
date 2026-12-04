@@ -327,3 +327,88 @@ footer.site-footer {
 .landing-cta .cta-button {
   display: inline-flex;
 }
+
+/* ── Profilo pubblico ────────────────────────────────────── */
+.profile-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.2rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.profile-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--amber);
+}
+
+/* ── Collettivo: bandierine dorate e nome nel cielo ───────── */
+.sky-flag {
+  cursor: pointer;
+}
+.sky-flag-hit {
+  fill: transparent;
+}
+.sky-flag-pole {
+  stroke: #f3d58c;
+  stroke-width: 1.2;
+}
+.sky-flag-cloth {
+  fill: #e6b956;
+  filter: drop-shadow(0 0 4px rgba(247, 199, 122, 0.85));
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.sky-flag:hover .sky-flag-cloth,
+.sky-flag:focus-visible .sky-flag-cloth,
+.sky-flag.is-open .sky-flag-cloth {
+  fill: #ffe39a;
+}
+.sky-flag:focus-visible {
+  outline: none;
+}
+.sky-flag-names {
+  margin: 0.3rem 0 0;
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.sky-name-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(230, 221, 208, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.sky-name-card {
+  width: min(420px, 100%);
+  padding: 1.5rem 1.4rem 1.3rem;
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow-float);
+}
+.sky-name-card h2 {
+  margin: 0 0 0.5rem;
+}
+.sky-name-card p {
+  margin: 0 0 1rem;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+.sky-name-card input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  box-sizing: border-box;
+}
+.sky-name-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { geoPath } from 'd3-geo';
+import { geoDistance, geoPath } from 'd3-geo';
 import { useTranslation } from '../i18n/I18nProvider';
-import { apiGet, apiPost } from '../lib/api';
+import { ApiError, apiGet, apiPost } from '../lib/api';
 import { useAccount } from '../contexts/AccountContext';
 import {
   claimable,
@@ -25,7 +25,14 @@ type SkyState = {
   usedStars: number;
   people: number;
   myCode: string | null;
+  /** Per ogni costellazione reclamata, i nomi sulla bandierina (null: nessun nome scelto). */
+  owners?: Record<string, (string | null)[]>;
+  profilePublic?: boolean;
+  skyName?: string | null;
 };
+
+/** Dove piantare la bandierina: la stella più alta della figura. */
+const flagAnchor = (c: Constellation): [number, number] => c.stars.reduce((top, s) => (s[1] > top[1] ? s : top), c.stars[0]);
 
 const SIZE = 640;
 
@@ -46,6 +53,10 @@ export function CollectivePage() {
   const [offerIndex, setOfferIndex] = useState(0);
   const [claiming, setClaiming] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Profilo privato e nessun nome nel cielo: prima del claim si sceglie il nome da mettere sulla bandierina.
+  const [askName, setAskName] = useState<Constellation | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+  const [flagOpen, setFlagOpen] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; rot: [number, number] } | null>(null);
 
   const load = async () => {
@@ -95,23 +106,34 @@ export function CollectivePage() {
     setZoom((z) => Math.max(0.8, Math.min(6, z * (e.deltaY < 0 ? 1.12 : 0.89))));
   };
 
-  const claim = async (c: Constellation) => {
+  const claim = async (c: Constellation, skyName?: string) => {
+    if (!skyName && sky && !sky.profilePublic && !sky.skyName) {
+      setNameDraft('');
+      setAskName(c);
+      return;
+    }
     setClaiming(true);
     setError('');
     setNotice('');
     try {
-      const result = await apiPost<{ rewarded: boolean }>('/api/sky/claim', { constellation: c.id });
+      const result = await apiPost<{ rewarded: boolean }>('/api/sky/claim', { constellation: c.id, ...(skyName ? { skyName } : {}) });
+      setAskName(null);
       setNotice(result.rewarded ? t('sky.claimedReward', { name: displayName(c, locale) }) : t('sky.claimed', { name: displayName(c, locale) }));
       setOfferIndex(0);
       await load();
       travelTo(c);
       void refresh();
     } catch (e) {
+      if (e instanceof ApiError && e.status === 428) {
+        setAskName(c);
+        return;
+      }
       setError(e instanceof Error ? e.message : t('chat.error.generic'));
     } finally {
       setClaiming(false);
     }
   };
+  const viewCenter: [number, number] = [-rotation[0], -rotation[1]];
 
   const regenerate = async () => {
     if (!window.confirm(t('sky.regenerateConfirm'))) return;
@@ -183,6 +205,39 @@ export function CollectivePage() {
                     </g>
                   );
                 })}
+                {/* Una bandierina dorata su ogni costellazione reclamata: toccandola si legge chi l'ha reclamata. */}
+                {CONSTELLATIONS.filter((c) => sky.claims[c.id]).map((c) => {
+                  const anchor = flagAnchor(c);
+                  if (geoDistance(anchor, viewCenter) > Math.PI / 2 - 0.02) return null;
+                  const at = projection(anchor);
+                  if (!at) return null;
+                  return (
+                    <g
+                      key={`flag-${c.id}`}
+                      className={`sky-flag ${flagOpen === c.id ? 'is-open' : ''}`}
+                      transform={`translate(${at[0]}, ${at[1] - 4})`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t('sky.flagLabel', { name: displayName(c, locale) })}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFocus(c.id);
+                        setFlagOpen(c.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          setFocus(c.id);
+                          setFlagOpen(c.id);
+                        }
+                      }}
+                    >
+                      <circle r="12" cy="-9" className="sky-flag-hit" />
+                      <line x1="0" y1="0" x2="0" y2="-16" className="sky-flag-pole" />
+                      <path d="M0.5 -16 L11 -12.5 L0.5 -9 Z" className="sky-flag-cloth" />
+                    </g>
+                  );
+                })}
               </svg>
               <div className="sky-controls">
                 <button type="button" className="forge-link" onClick={() => setZoom((z) => Math.min(6, z * 1.3))} aria-label={t('sky.zoomIn')}>
@@ -215,6 +270,12 @@ export function CollectivePage() {
                   <strong>{displayName(focused, locale)}</strong> · {t('sky.starsCount', { count: focused.stars.length })} ·{' '}
                   {sky.claims[focused.id] ? t('sky.claimedBy', { count: sky.claims[focused.id] }) : t('sky.nobody')}
                   {mine.has(focused.id) ? ` · ${t('sky.yours')}` : ''}
+                </p>
+              )}
+              {focused && flagOpen === focused.id && sky.owners?.[focused.id] && (
+                <p className="sky-flag-names">
+                  {t('sky.flagBy')}{' '}
+                  {sky.owners[focused.id].map((n) => n || t('sky.flagUnnamed')).join(', ')}
                 </p>
               )}
             </div>
@@ -260,6 +321,40 @@ export function CollectivePage() {
               )}
             </aside>
           </div>
+
+          {askName && (
+            <div className="sky-name-backdrop" role="dialog" aria-modal="true" aria-labelledby="sky-name-title">
+              <form
+                className="sky-name-card"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = nameDraft.trim();
+                  if (name.length >= 2) void claim(askName, name);
+                }}
+              >
+                <h2 id="sky-name-title">{t('sky.nameTitle', { name: displayName(askName, locale) })}</h2>
+                <p>{t('sky.nameWhy')}</p>
+                <input
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  minLength={2}
+                  maxLength={40}
+                  placeholder={t('sky.namePlaceholder')}
+                  aria-label={t('sky.namePlaceholder')}
+                  autoFocus
+                />
+                <div className="sky-name-actions">
+                  <button type="submit" className="cta-button primary" disabled={claiming || nameDraft.trim().length < 2}>
+                    {t('sky.claim')}
+                  </button>
+                  <button type="button" className="cta-button secondary" onClick={() => setAskName(null)}>
+                    {t('sky.nameCancel')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           <ul className="constellation-legend">
             <li className="me">{t('sky.legendMine')}</li>

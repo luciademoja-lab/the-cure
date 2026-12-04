@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
-import { apiPost } from '../lib/api';
+import { ApiError, apiPost } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { AvatarKind, planOf, useAccount } from '../contexts/AccountContext';
@@ -56,6 +56,9 @@ export function ProfilePage() {
   const { account, refresh } = useAccount();
   const [nickname, setNickname] = useState(account?.nickname || '');
   const [notes, setNotes] = useState(account?.elayraNotes || '');
+  const [skyName, setSkyName] = useState(account?.skyName || '');
+  // Chi rende privato il profilo dopo aver reclamato una costellazione deve darle un nome.
+  const [needSkyName, setNeedSkyName] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,6 +88,33 @@ export function ProfilePage() {
     e.preventDefault();
     void run('name', async () => {
       await apiPost('/api/profile', { nickname });
+      await refresh();
+      return t('profile.saved');
+    });
+  };
+
+  const setPublic = (value: boolean, name?: string) =>
+    run('sky', async () => {
+      try {
+        await apiPost('/api/profile', { profilePublic: value, ...(name ? { skyName: name } : {}) });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 428) {
+          setNeedSkyName(true);
+          throw new Error(t('profile.skyNameNeeded'));
+        }
+        throw e;
+      }
+      setNeedSkyName(false);
+      await refresh();
+      return value ? t('profile.publicOn') : t('profile.publicOff');
+    });
+
+  const saveSkyName = (e: FormEvent) => {
+    e.preventDefault();
+    const name = skyName.trim();
+    if (needSkyName) return void setPublic(false, name);
+    void run('sky', async () => {
+      await apiPost('/api/profile', { skyName: name || null });
       await refresh();
       return t('profile.saved');
     });
@@ -292,6 +322,40 @@ export function ProfilePage() {
           </button>
         </form>
         {note('name')}
+      </section>
+
+      <section className="card profile-card" aria-labelledby="profile-sky">
+        <h2 id="profile-sky">{t('profile.publicTitle')}</h2>
+        <label className="profile-check">
+          <input
+            type="checkbox"
+            checked={Boolean(account.profilePublic)}
+            disabled={busy !== null}
+            onChange={(e) => void setPublic(e.target.checked)}
+          />
+          <span>{t('profile.public')}</span>
+        </label>
+        <p className="profile-muted profile-small">{t('profile.publicHint')}</p>
+        <form onSubmit={saveSkyName} className="profile-form">
+          <input
+            type="text"
+            value={skyName}
+            minLength={2}
+            maxLength={40}
+            onChange={(e) => setSkyName(e.target.value)}
+            placeholder={t('profile.skyName')}
+            aria-label={t('profile.skyName')}
+          />
+          <button
+            type="submit"
+            className={`cta-button ${needSkyName ? 'primary' : 'secondary'}`}
+            disabled={busy !== null || (needSkyName && skyName.trim().length < 2)}
+          >
+            {needSkyName ? t('profile.skyNameApply') : t('profile.save')}
+          </button>
+        </form>
+        <p className="profile-muted profile-small">{t('profile.skyNameHint')}</p>
+        {note('sky')}
       </section>
 
       <TwoFactorSection />

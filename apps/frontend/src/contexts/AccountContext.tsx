@@ -21,6 +21,10 @@ export interface Account {
   avatarKind: AvatarKind | null;
   avatarPath: string | null;
   elayraNotes: string;
+  /** Profilo pubblico: il nome del profilo compare sulle costellazioni reclamate. */
+  profilePublic?: boolean;
+  /** Il nome nel cielo, usato sulle costellazioni quando il profilo è privato. */
+  skyName?: string | null;
   /** Consenso ad aiutare Elayra a crescere: null finché non si sceglie. */
   trainingConsent?: boolean | null;
   /** Solo per chi gestisce Elayra: mostra il backoffice. */

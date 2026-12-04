@@ -228,7 +228,9 @@ export function createApp() {
         avatar_path: string | null;
         elayra_notes: string | null;
         training_consent: boolean | null;
-      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent'),
+        profile_public?: boolean;
+        sky_name?: string | null;
+      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent,profile_public,sky_name'),
     ]);
     const planId: PlanId = isPlanId(plan.data) ? plan.data : 'free';
     const p = profile.data?.[0];
@@ -242,6 +244,8 @@ export function createApp() {
       avatarPath: p?.avatar_path || null,
       elayraNotes: p?.elayra_notes || '',
       trainingConsent: p?.training_consent ?? null,
+      profilePublic: p?.profile_public ?? false,
+      skyName: p?.sky_name ?? null,
     };
   };
 
@@ -456,6 +460,8 @@ export function createApp() {
         avatarPath: account.avatarPath,
         elayraNotes: account.elayraNotes,
         trainingConsent: account.trainingConsent,
+        profilePublic: account.profilePublic,
+        skyName: account.skyName,
         isAdmin: await isAdmin(req.user.id),
         plan: account.plan.id,
         usage: { used: account.used, limit: account.plan.monthlyMessages },
@@ -472,7 +478,7 @@ export function createApp() {
     requireAuth,
     route(async (req, res) => {
       const body = req.body || {};
-      const patch: Record<string, string | null> = {};
+      const patch: Record<string, string | boolean | null> = {};
       if (body.nickname !== undefined) {
         const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : '';
         if (nickname.length < 2 || nickname.length > 40) throw new HttpError(400, 'Il nome deve avere tra 2 e 40 caratteri');
@@ -499,6 +505,29 @@ export function createApp() {
         const notes = (body.elayraNotes || '').trim();
         if (notes.length > 6000) throw new HttpError(413, 'Puoi scrivere fino a 6000 caratteri');
         patch.elayra_notes = notes || null;
+      }
+      // Il nome nel cielo: compare sulle costellazioni reclamate quando il profilo è privato.
+      if (body.skyName !== undefined) {
+        if (body.skyName !== null && typeof body.skyName !== 'string') throw new HttpError(400, 'Nome non valido');
+        const name = (body.skyName || '').trim();
+        if (name && (name.length < 2 || name.length > 40)) throw new HttpError(400, 'Il nome deve avere tra 2 e 40 caratteri');
+        patch.sky_name = name || null;
+      }
+      if (body.profilePublic !== undefined) {
+        if (typeof body.profilePublic !== 'boolean') throw new HttpError(400, 'Valore non valido');
+        patch.profile_public = body.profilePublic;
+      }
+      // Profilo privato con costellazioni reclamate: serve un nome da mettere sulle bandierine.
+      if (patch.profile_public === false || patch.sky_name === null) {
+        const [{ data: me }, { data: claims }] = await Promise.all([
+          db<{ profile_public: boolean; sky_name: string | null }[]>(req.user, 'profiles?select=profile_public,sky_name'),
+          db<{ id: string }[]>(req.user, 'constellation_claims?select=id&limit=1'),
+        ]);
+        const willBePublic = patch.profile_public ?? me?.[0]?.profile_public ?? false;
+        const name = patch.sky_name !== undefined ? patch.sky_name : me?.[0]?.sky_name ?? null;
+        if (!willBePublic && !name && (claims?.length ?? 0) > 0) {
+          throw new HttpError(428, 'Scegli un nome da mostrare sulle tue costellazioni');
+        }
       }
       if (Object.keys(patch).length === 0) throw new HttpError(400, 'Niente da cambiare');
       await db(req.user, `profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: patch });
@@ -1644,14 +1673,20 @@ export function createApp() {
     route(async (req, res) => {
       const id = typeof req.body?.constellation === 'string' ? req.body.constellation : '';
       if (!/^[A-Za-z]{2,4}$/.test(id)) throw new HttpError(400, 'Costellazione non valida');
+      const skyName = typeof req.body?.skyName === 'string' ? req.body.skyName.trim() : '';
       try {
-        const { data } = await db(req.user, 'rpc/claim_constellation', { method: 'POST', body: { p_id: id } });
+        const { data } = await db(req.user, 'rpc/claim_constellation', {
+          method: 'POST',
+          body: { p_id: id, p_sky_name: skyName || null },
+        });
         res.status(201).json(data);
       } catch (e) {
         const detail = dbErrorText(e);
         if (detail.includes('not enough stars')) throw new HttpError(409, 'Non hai ancora abbastanza stelle per questa costellazione');
         if (detail.includes('already claimed')) throw new HttpError(409, 'Questa costellazione l’hai già reclamata');
         if (detail.includes('unknown constellation')) throw new HttpError(400, 'Costellazione non valida');
+        if (detail.includes('sky name required')) throw new HttpError(428, 'Il tuo profilo è privato: scegli un nome da mostrare sulla costellazione');
+        if (detail.includes('sky name invalid')) throw new HttpError(400, 'Il nome deve avere tra 2 e 40 caratteri');
         throw e;
       }
     })
