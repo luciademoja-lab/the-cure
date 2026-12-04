@@ -29,6 +29,12 @@ function recognitionCtor(): RecognitionCtor | null {
 
 export const speechLang = (locale: string) => (locale === 'it' ? 'it-IT' : 'en-US');
 
+/** Su Android la modalità continua ripete i risultati: lì si ascolta una frase alla volta e si riparte. */
+const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
+/** Gli errori del riconoscimento che fermano la dettatura, con il motivo da mostrare. */
+export type DictationError = '' | 'mic' | 'nomic' | 'network' | 'lang' | 'other';
+
 export function useDictation(opts: {
   locale: string;
   onFinal: (text: string) => void;
@@ -37,7 +43,7 @@ export function useDictation(opts: {
 }) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<DictationError>('');
   const recRef = useRef<Recognition | null>(null);
   const wantRef = useRef(false);
   const optsRef = useRef(opts);
@@ -55,7 +61,7 @@ export function useDictation(opts: {
     setError('');
     const rec = new Ctor();
     rec.lang = speechLang(optsRef.current.locale);
-    rec.continuous = true;
+    rec.continuous = !isAndroid();
     rec.interimResults = true;
     rec.onresult = (e) => {
       let pending = '';
@@ -70,18 +76,32 @@ export function useDictation(opts: {
         }
       }
       setInterim(pending);
-      if (pending) optsRef.current.onInterim?.(pending);
+      // Il testo si vede mentre si parla, non solo alla fine.
+      optsRef.current.onInterim?.(pending);
     };
     rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        wantRef.current = false;
-        setError('mic');
-      } else if (e.error === 'no-speech') {
+      if (e.error === 'no-speech') {
         optsRef.current.onSilence?.();
+        return;
       }
+      if (e.error === 'aborted') return;
+      // Ogni altro errore ferma la dettatura e lo dice, invece di ripartire all'infinito in silenzio.
+      wantRef.current = false;
+      setError(
+        e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? 'mic'
+          : e.error === 'audio-capture'
+            ? 'nomic'
+            : e.error === 'network'
+              ? 'network'
+              : e.error === 'language-not-supported'
+                ? 'lang'
+                : 'other'
+      );
     };
     rec.onend = () => {
       setInterim('');
+      optsRef.current.onInterim?.('');
       // Il browser chiude la sessione dopo una pausa: se la persona sta ancora dettando, riparte.
       if (wantRef.current) {
         try {
@@ -100,7 +120,9 @@ export function useDictation(opts: {
       rec.start();
       setListening(true);
     } catch {
+      wantRef.current = false;
       setListening(false);
+      setError('other');
     }
   }, []);
 

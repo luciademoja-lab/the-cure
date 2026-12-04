@@ -136,6 +136,9 @@ export function FairyStage() {
 
   const [phase, setPhase] = useState<Phase>('asleep');
   const [text, setText] = useState('');
+  // Dettatura: il pezzo che si sta ancora pronunciando (si vede nel campo) e l'eventuale errore.
+  const [dictating, setDictating] = useState('');
+  const [dictError, setDictError] = useState('');
   const [typed, setTyped] = useState(0);
   const [idle, setIdle] = useState(false);
   /** Il campo per scrivere compare solo quando si sceglie di rispondere: è Elayra a condurre. */
@@ -384,9 +387,10 @@ export function FairyStage() {
     bubbleStyle.top = Math.max(vp.nav + 14, orbitCy - 90);
     bubbleStyle.maxWidth = Math.min(460, vp.w - besideOrbit - 24);
   } else if (home && !room) {
-    bubbleStyle.left = 12;
-    bubbleStyle.right = 12;
-    bubbleStyle.bottom = replying ? 112 : 14;
+    // Su telefono la voce sale dal fondo dello schermo, come luce: da bordo a bordo.
+    bubbleStyle.left = mobile ? 0 : 12;
+    bubbleStyle.right = mobile ? 0 : 12;
+    bubbleStyle.bottom = replying ? 104 : 0;
     if (!mobile) {
       const w = Math.min(560, vp.w - 24);
       bubbleStyle.left = (vp.w - w) / 2;
@@ -609,7 +613,7 @@ export function FairyStage() {
       {showBubble && (
         <div
           ref={bubbleRef}
-          className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`}
+          className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${home && !room && mobile ? 'is-docked' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`}
           style={bubbleStyle}
           role="log"
           aria-live="polite"
@@ -711,8 +715,11 @@ export function FairyStage() {
           {replying && (
           <div className="fairy-input-row">
             <TextArea
-              value={text}
-              onChange={setText}
+              value={dictating ? appendDictated(text, dictating) : text}
+              onChange={(v) => {
+                setDictating('');
+                setText(v);
+              }}
               placeholder={ritual ? t(ritual === 'morning' ? 'ritual.morningPlaceholder' : 'ritual.eveningPlaceholder') : t('journal.placeholder')}
               ariaLabel={t('chat.inputLabel')}
               rows={1}
@@ -726,7 +733,15 @@ export function FairyStage() {
                 }
               }}
             />
-            <DictationButton disabled={chat.thinking || chat.streaming} onText={(piece) => setText((prev) => appendDictated(prev, piece))} />
+            <DictationButton
+              disabled={chat.thinking || chat.streaming}
+              onText={(piece) => {
+                setDictating('');
+                setText((prev) => appendDictated(prev, piece));
+              }}
+              onInterim={setDictating}
+              onError={setDictError}
+            />
             <button
               type="button"
               className="chat-send"
@@ -743,7 +758,13 @@ export function FairyStage() {
           )}
           {replying && (
             <p className="fairy-input-foot">
-              <span className="fairy-disclaimer">{t('chat.disclaimer')}</span>
+              {dictError ? (
+                <span className="fairy-dictation-error" role="alert">
+                  {dictError}
+                </span>
+              ) : (
+                <span className="fairy-disclaimer">{t('chat.disclaimer')}</span>
+              )}
             </p>
           )}
         </div>
