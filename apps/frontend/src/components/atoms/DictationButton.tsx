@@ -1,12 +1,30 @@
+import { useEffect } from 'react';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { useDictation } from '../../hooks/useDictation';
 import { useAccount } from '../../contexts/AccountContext';
 import { canDictate, UpgradeDictationButton } from './UpgradeVoiceButton';
 
 /** Pulsante microfono: detta e trascrive nel campo di testo accanto. */
-export function DictationButton({ onText, disabled }: { onText: (piece: string) => void; disabled?: boolean }) {
+export function DictationButton({
+  onText,
+  onInterim,
+  onError,
+  disabled,
+}: {
+  onText: (piece: string) => void;
+  /** Il pezzo ancora in corso, da mostrare mentre si parla. */
+  onInterim?: (text: string) => void;
+  /** Il motivo per cui la dettatura si è fermata ('' quando va tutto bene). */
+  onError?: (message: string) => void;
+  disabled?: boolean;
+}) {
   const { t, locale } = useTranslation();
-  const { supported, listening, interim, error, start, stop } = useDictation({ locale, onFinal: onText });
+  const { supported, listening, interim, error, start, stop } = useDictation({ locale, onFinal: onText, onInterim });
+  const message = error ? t(`voice.error.${error}`) : '';
+  useEffect(() => {
+    onError?.(message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [message]);
   const { account } = useAccount();
 
   if (!canDictate(account?.plan)) return <UpgradeDictationButton />;
@@ -28,7 +46,7 @@ export function DictationButton({ onText, disabled }: { onText: (piece: string) 
         <MicIcon />
       </button>
       <span className="dictation-status" aria-live="polite">
-        {error === 'mic' ? t('voice.micDenied') : listening ? interim || t('voice.listening') : ''}
+        {message || (listening ? interim || t('voice.listening') : '')}
       </span>
     </div>
   );
