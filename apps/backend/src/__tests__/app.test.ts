@@ -63,6 +63,9 @@ let rituals: Row[] = [];
 let reflections: Row[] = [];
 let forgeProfiles: Row[] = [];
 const rpcCalls: string[] = [];
+const rpcBodies: Record<string, unknown> = {};
+let claimError: string | null = null;
+let myClaims: Row[] = [];
 const profilePatches: { query: string; body: Row }[] = [];
 let seq = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
@@ -275,6 +278,7 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     if (url.searchParams.get('opened_at') === 'not.is.null') rows = rows.filter((r) => r.opened_at);
     return json(rows);
   }
+  if (url.pathname === '/rest/v1/constellation_claims') return json(myClaims);
   if (url.pathname === '/rest/v1/profiles') {
     if (method === 'PATCH') {
       profilePatches.push({ query: url.search, body: JSON.parse(init.body) });
@@ -287,6 +291,8 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
   if (url.pathname.startsWith('/rest/v1/rpc/')) {
     const fn = url.pathname.split('/').pop() as string;
     rpcCalls.push(fn);
+    rpcBodies[fn] = init?.body ? JSON.parse(init.body) : undefined;
+    if (fn === 'claim_constellation' && claimError) return json({ message: claimError }, { status: 400 });
     if (fn === 'effective_plan') return json(currentPlan);
     if (fn === 'forge_my_matches') return json(myMatches);
     if (fn === 'my_active_days') return json(activeDayRows.map((day) => ({ day })));
@@ -315,6 +321,8 @@ beforeEach(() => {
   reflections = [];
   forgeProfiles = [];
   rpcCalls.length = 0;
+  claimError = null;
+  myClaims = [];
   currentPlan = 'free';
   usage = [];
   profileRow = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
@@ -827,6 +835,28 @@ describe('piani, pagamenti e Forgia a pagamento', () => {
     const res = await request(app).post('/api/sky/claim').set(authed).send({ constellation: 'Ori' });
     expect(res.status).toBe(201);
     expect(rpcCalls).toContain('claim_constellation');
+  });
+
+  it('con il profilo privato il claim chiede un nome nel cielo, e lo passa al database', async () => {
+    claimError = 'sky name required';
+    const ask = await request(app).post('/api/sky/claim').set(authed).send({ constellation: 'Ori' });
+    expect(ask.status).toBe(428);
+    claimError = null;
+    const ok = await request(app).post('/api/sky/claim').set(authed).send({ constellation: 'Ori', skyName: '  Stellina ' });
+    expect(ok.status).toBe(201);
+    expect(rpcBodies.claim_constellation).toEqual({ p_id: 'Ori', p_sky_name: 'Stellina' });
+  });
+
+  it('chi rende privato il profilo dopo un claim deve dare un nome alle sue costellazioni', async () => {
+    profilePatches.length = 0;
+    profileRow = { ...profileRow, profile_public: true, sky_name: null };
+    // Senza costellazioni non serve nessun nome.
+    expect((await request(app).post('/api/profile').set(authed).send({ profilePublic: false })).status).toBe(204);
+    myClaims = [{ id: 'c1' }];
+    expect((await request(app).post('/api/profile').set(authed).send({ profilePublic: false })).status).toBe(428);
+    const ok = await request(app).post('/api/profile').set(authed).send({ profilePublic: false, skyName: 'Stellina' });
+    expect(ok.status).toBe(204);
+    expect(profilePatches[profilePatches.length - 1].body).toEqual({ sky_name: 'Stellina', profile_public: false });
   });
 });
 

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CollectivePage } from '../pages/CollectivePage';
@@ -10,7 +10,18 @@ import { claimable, CONSTELLATIONS, nextTarget, rotationTo, skyProjection } from
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const baseSky = { claims: { Ori: 3, Lyr: 1 }, mine: ['Lyr'], availableStars: 0, invited: 2, usedStars: 0, people: 42, myCode: 'abc12345' };
+const baseSky = {
+  claims: { Ori: 3, Lyr: 1 },
+  owners: { Ori: ['Bella', null, 'Stellina'], Lyr: ['Lumira'] },
+  mine: ['Lyr'],
+  availableStars: 0,
+  invited: 2,
+  usedStars: 0,
+  people: 42,
+  myCode: 'abc12345',
+  profilePublic: true,
+  skyName: null,
+};
 
 const renderSky = () =>
   render(
@@ -90,6 +101,34 @@ describe('CollectivePage', () => {
     const claimCall = fetchMock.mock.calls.find(([url]) => url === '/api/sky/claim');
     expect(JSON.parse(claimCall![1].body)).toEqual({ constellation: first.id });
     expect(await screen.findByText(new RegExp(`${first.name} is yours`))).toBeInTheDocument();
+  });
+
+  it('con il profilo privato e senza nome nel cielo, prima del claim chiede il nome e lo invia', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(json({ ...baseSky, profilePublic: false, availableStars: 8 }));
+    renderSky();
+    const first = claimable(['Lyr'], 8, 'en')[0];
+    await screen.findByRole('heading', { name: first.name });
+    await user.click(screen.getByRole('button', { name: 'Claim this constellation' }));
+    expect(fetchMock.mock.calls.find(([url]) => url === '/api/sky/claim')).toBeUndefined();
+    await user.type(screen.getByLabelText('Your name in the sky'), 'Stellina');
+    fetchMock.mockResolvedValueOnce(json({ constellation: first.id, stars: first.stars.length, rewarded: false }, 201));
+    fetchMock.mockResolvedValue(json({ ...baseSky, profilePublic: false, skyName: 'Stellina' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Claim this constellation' }));
+    const claimCall = fetchMock.mock.calls.find(([url]) => url === '/api/sky/claim');
+    expect(JSON.parse(claimCall![1].body)).toEqual({ constellation: first.id, skyName: 'Stellina' });
+  });
+
+  it('una bandierina dorata su ogni costellazione reclamata in vista: toccandola compaiono i nomi', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(json(baseSky));
+    const { container } = renderSky();
+    await screen.findByText(/42/);
+    const flag = await screen.findByRole('button', { name: 'Who claimed Orion' });
+    expect(container.querySelectorAll('.sky-flag').length).toBeGreaterThanOrEqual(1);
+    await user.click(flag);
+    expect(screen.getByText(/Claimed by Bella, a nameless star, Stellina/)).toBeInTheDocument();
   });
 
   it('senza stelle sufficienti mostra la prossima meta, senza pulsante', async () => {
