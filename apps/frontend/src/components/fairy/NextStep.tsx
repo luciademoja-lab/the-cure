@@ -63,23 +63,43 @@ export function NextStep({ refreshKey, onStart }: { refreshKey?: unknown; onStar
     return () => window.clearInterval(id);
   }, []);
 
+  const [hiddenKey, setHiddenKey] = useState<string | null>(() => readHidden());
   if (!today) return null;
   const step = nextStep(today, now);
   const name = t(step.kind === 'morning' ? 'nextStep.morning' : 'nextStep.evening');
   const ready = step.at === null;
+  // Chiuso con la ×: resta nascosto per quel momento della giornata, torna con il successivo.
+  const key = `${localDayString()}.${step.kind}`;
+  if (hiddenKey === key) return null;
+  const hide = () => {
+    try {
+      window.sessionStorage.setItem(HIDDEN, key);
+    } catch {
+      /* senza storage resta nascosto finché la pagina è aperta */
+    }
+    setHiddenKey(key);
+  };
 
   return (
-    <button
-      type="button"
-      className={`next-step ${ready ? 'is-ready' : ''}`}
-      onClick={() => ready && onStart(step.kind)}
-      disabled={!ready}
-      aria-live="polite"
-    >
-      <span className="next-step-dot" aria-hidden="true" />
-      <span className="next-step-label">{t('nextStep.label')}</span>
-      <span className="next-step-name">{name}</span>
-      <span className="next-step-when">{ready ? t('nextStep.now') : untilLabel(step.at!.getTime() - now.getTime(), t)}</span>
-    </button>
+    <div className={`next-step ${ready ? 'is-ready' : ''}`} aria-live="polite">
+      <button type="button" className="next-step-main" onClick={() => ready && onStart(step.kind)} disabled={!ready}>
+        <span className="next-step-dot" aria-hidden="true" />
+        <span className="next-step-label">{t('nextStep.label')}</span>
+        <span className="next-step-name">{name}</span>
+        <span className="next-step-when">{ready ? t('nextStep.now') : untilLabel(step.at!.getTime() - now.getTime(), t)}</span>
+      </button>
+      <button type="button" className="next-step-close" onClick={hide} aria-label={t('nextStep.hide')} title={t('nextStep.hide')}>
+        ×
+      </button>
+    </div>
   );
+}
+
+const HIDDEN = 'elayra.nextStep.hidden';
+function readHidden(): string | null {
+  try {
+    return window.sessionStorage.getItem(HIDDEN);
+  } catch {
+    return null;
+  }
 }

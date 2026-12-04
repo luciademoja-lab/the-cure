@@ -18,8 +18,11 @@ export function TarotModal({
   onClose,
   onOptOut,
   fromStar = false,
+  waiting = false,
 }: {
   day: string;
+  /** La stella brilla ancora: la lettura si prepara già, nascosta, così le carte sono pronte quando si apre. */
+  waiting?: boolean;
   /** Arriva dalla stella: lo schermo è già scuro e la luce della stella si dissolve nella lettura. */
   fromStar?: boolean;
   onClose: (reading: TarotReading | null) => void;
@@ -47,7 +50,6 @@ export function TarotModal({
       {
         cards: (p: { cards: TarotCardData[] }) => {
           setCards(p.cards);
-          p.cards.forEach((_, i) => window.setTimeout(() => setRevealed((r) => Math.max(r, i + 1)), 700 + i * 900));
         },
         delta: (p: { text: string }) => {
           target.current += p.text;
@@ -70,6 +72,16 @@ export function TarotModal({
     return () => abort.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day]);
+
+  // Le carte si girano una alla volta, ma solo quando la lettura è davvero visibile.
+  const cardCount = cards.length;
+  useEffect(() => {
+    if (!cardCount || waiting) return;
+    const timers = Array.from({ length: cardCount }, (_, i) =>
+      window.setTimeout(() => setRevealed((r) => Math.max(r, i + 1)), 700 + i * 900)
+    );
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [cardCount, waiting]);
 
   // Il testo si scrive a mano a mano, dopo che le carte sono girate.
   useEffect(() => {
@@ -102,7 +114,13 @@ export function TarotModal({
   };
 
   return (
-    <div className={`tarot-modal-backdrop ${fromStar ? 'from-star' : ''}`} role="dialog" aria-modal="true" aria-labelledby="tarot-title">
+    <div
+      className={`tarot-modal-backdrop ${fromStar ? 'from-star' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tarot-title"
+      hidden={waiting}
+    >
       <div className="tarot-modal">
         <button type="button" className="tarot-close" aria-label={t('common.close')} onClick={() => onClose(result.current)}>
           ×

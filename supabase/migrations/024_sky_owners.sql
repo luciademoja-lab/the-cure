@@ -200,3 +200,10 @@ end;
 $$;
 revoke execute on function public.claim_constellation(text, text) from public, anon;
 grant execute on function public.claim_constellation(text, text) to authenticated;
+
+-- Chi era già iscritto senza referrer entra nel cielo di Lumira (scelta di Lumira, 4 dicembre 2026).
+update public.profiles
+set referred_by = public.default_referrer()
+where referred_by is null
+  and public.default_referrer() is not null
+  and id <> public.default_referrer();
