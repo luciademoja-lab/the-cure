@@ -377,37 +377,6 @@ export function FairyStage() {
   }
   const fairyStyle: CSSProperties = { transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, width: size };
 
-  // La nuvoletta: accanto alla fata su schermi larghi, sopra il box di testo sui telefoni.
-  const bubbleStyle: CSSProperties = {};
-  const roomRight = vp.w - (x + size * 0.9) - 24;
-  // Sulla casa la voce non copre le stanze: a destra del cerchio sugli schermi larghi, in fondo sui telefoni.
-  const besideOrbit = f.bowlX + orbitR + 56;
-  if (home && !room && !mobile && vp.w - besideOrbit - 24 >= 300) {
-    bubbleStyle.left = besideOrbit;
-    bubbleStyle.top = Math.max(vp.nav + 14, orbitCy - 90);
-    bubbleStyle.maxWidth = Math.min(460, vp.w - besideOrbit - 24);
-  } else if (home && !room) {
-    // Su telefono la voce sale dal fondo dello schermo, come luce: da bordo a bordo.
-    bubbleStyle.left = mobile ? 0 : 12;
-    bubbleStyle.right = mobile ? 0 : 12;
-    bubbleStyle.bottom = replying ? 104 : 0;
-    if (!mobile) {
-      const w = Math.min(560, vp.w - 24);
-      bubbleStyle.left = (vp.w - w) / 2;
-      bubbleStyle.right = 'auto';
-      bubbleStyle.width = w;
-    }
-  } else if (!mobile && roomRight >= 300) {
-    bubbleStyle.left = x + size * 0.9;
-    bubbleStyle.top = Math.max(vp.nav + 14, y - 6);
-    bubbleStyle.maxWidth = Math.min(480, roomRight);
-  } else {
-    bubbleStyle.left = 12;
-    bubbleStyle.right = 12;
-    if (mobile && !home) bubbleStyle.top = y + size + 4;
-    else bubbleStyle.top = vp.nav + 10;
-  }
-
   // La pagina sotto prende la luce della fata e si sfoca.
   useEffect(() => {
     document.body.classList.toggle('fairy-home', home);
@@ -536,6 +505,9 @@ export function FairyStage() {
   });
   const showBubble = (phase === 'awake' || phase === 'waking') && !!bubble;
   const bubbleDone = !!bubble && !waitingNow(chat, bubble, fullLength) && typed >= fullLength;
+  // Finito di parlare, Elayra lascia subito la riga per rispondere (niente pulsante «Rispondi»),
+  // tranne quando propone qualcosa da scegliere.
+  const answering = replying || (bubbleDone && !!bubble && bubble.kind !== 'nudge' && bubble.kind !== 'limit');
   const waiting = waitingNow(chat, bubble, fullLength);
   const lightX = x + size / 2;
   const lightY = y + size / 2;
@@ -610,11 +582,13 @@ export function FairyStage() {
         </div>
       )}
 
+      {/* Quando Elayra parla, lo schermo si oscura come in ombra e le sue parole stanno al centro, sopra a tutto. */}
+      {showBubble && <div className="fairy-shade" onClick={() => sleep(true)} aria-hidden="true" />}
+      <div className={`fairy-stage ${showBubble ? 'is-speaking' : ''}`}>
       {showBubble && (
         <div
           ref={bubbleRef}
-          className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${home && !room && mobile ? 'is-docked' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`}
-          style={bubbleStyle}
+          className={`fairy-bubble ${mobile ? 'is-mobile' : ''} ${bubble.kind === 'error' ? 'is-error' : ''}`}
           role="log"
           aria-live="polite"
           {...history.handlers}
@@ -673,7 +647,7 @@ export function FairyStage() {
               <span />
             </div>
           )}
-          {bubbleDone && !replying && (
+          {bubbleDone && !answering && (
             <div className="fairy-choices">
               {bubble.kind === 'limit' ? (
                 <button type="button" className="fairy-choice is-main" onClick={() => openRoom('plans')}>
@@ -702,7 +676,7 @@ export function FairyStage() {
       )}
 
       {(phase === 'awake' || phase === 'waking') && (
-        <div className={`fairy-input ${home ? 'is-home' : ''} ${replying ? '' : 'is-collapsed'}`}>
+        <div className={`fairy-input ${home ? 'is-home' : ''} ${answering ? '' : 'is-collapsed'}`}>
           {ritual && (
             <div className="ritual-banner">
               <span className="ritual-banner-dot" aria-hidden="true" />
@@ -712,7 +686,7 @@ export function FairyStage() {
               </button>
             </div>
           )}
-          {replying && (
+          {answering && (
           <div className="fairy-input-row">
             <TextArea
               value={dictating ? appendDictated(text, dictating) : text}
@@ -720,7 +694,7 @@ export function FairyStage() {
                 setDictating('');
                 setText(v);
               }}
-              placeholder={ritual ? t(ritual === 'morning' ? 'ritual.morningPlaceholder' : 'ritual.eveningPlaceholder') : t('journal.placeholder')}
+              placeholder=" "
               ariaLabel={t('chat.inputLabel')}
               rows={1}
               maxLength={4000}
@@ -733,6 +707,8 @@ export function FairyStage() {
                 }
               }}
             />
+            {/* Il cursore della console: a campo vuoto una linea d'oro lampeggia dove si scrive. */}
+            {!text && !dictating && <span className="fairy-console-cursor" aria-hidden="true" />}
             <DictationButton
               disabled={chat.thinking || chat.streaming}
               onText={(piece) => {
@@ -756,7 +732,7 @@ export function FairyStage() {
             </button>
           </div>
           )}
-          {replying && (
+          {answering && (
             <p className="fairy-input-foot">
               {dictError ? (
                 <span className="fairy-dictation-error" role="alert">
@@ -769,6 +745,7 @@ export function FairyStage() {
           )}
         </div>
       )}
+      </div>
 
       <TreasureChest />
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}

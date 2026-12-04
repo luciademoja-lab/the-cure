@@ -28,9 +28,9 @@ const renderChat = async () => {
   return user;
 };
 
-/** Elayra conduce: per scriverle si sceglie "Rispondi" sotto il suo messaggio. */
-const reply = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole('button', { name: 'Reply' }, { timeout: 5000 }));
+/** Quando Elayra ha finito di parlare, la riga per risponderle si apre da sola (niente pulsante «Rispondi»). */
+const reply = async (_user: ReturnType<typeof userEvent.setup>) => {
+  await screen.findByLabelText('Write to Elayra', undefined, { timeout: 5000 });
 };
 
 const json = (body: unknown, status = 200) =>
@@ -148,8 +148,8 @@ describe('Elayra fata: la conversazione', () => {
     const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
     expect(JSON.parse(call[1].body)).toEqual({ content: 'mi sento sola' });
     expect(call[1].headers.Authorization).toBe('Bearer test-token');
-    // Inviato il messaggio, il campo si richiude: si torna ad ascoltare Elayra.
-    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
+    // Quando Elayra ha risposto, la riga per scrivere torna da sola, vuota.
+    expect(await screen.findByLabelText('Write to Elayra', undefined, { timeout: 5000 })).toHaveValue('');
   });
 
   it('mostra l’errore del server invece di una risposta finta', async () => {
@@ -235,14 +235,13 @@ describe('Elayra fata: la conversazione', () => {
     expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
   }, 10000);
 
-  it('il campo per scrivere compare solo con "Rispondi", pulito, con l’avviso in piccolo sotto', async () => {
+  it('finito il messaggio, la riga per scrivere si apre da sola, senza pulsante «Rispondi», con l’avviso in piccolo sotto', async () => {
     routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{}] }) : undefined);
     const user = await renderChat();
     await screen.findByText("Here I am, Lucia. I'm listening.");
-    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
-    expect(screen.queryByText(/not a therapist/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Upgrade to H24/ })).toBeNull();
     await reply(user);
+    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
     expect(screen.getByLabelText('Write to Elayra')).toBeInTheDocument();
     expect(screen.getByText(/not a therapist/)).toBeInTheDocument();
   });
