@@ -84,7 +84,7 @@ export function Navbar() {
   };
 
   return (
-    <nav className="navbar" role="navigation" aria-label={t('nav.home')}>
+    <nav className={`navbar ${menuOpen ? 'is-menu-open' : ''}`} role="navigation" aria-label={t('nav.home')}>
       <div className="navbar-container">
         <div className="navbar-brand">
           <Link to={isAuthenticated ? '/journal' : '/'} className="brand-link">

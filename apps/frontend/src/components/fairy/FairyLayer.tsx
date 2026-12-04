@@ -752,7 +752,10 @@ export function FairyStage() {
       <TreasureChest />
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
       {reading && <BookReader slug={reading} day={localDayString()} open onClose={() => setReading(null)} />}
-      {tarotStage === 'reading' && <TarotModal day={localDayString()} fromStar onClose={() => setTarotStage('idle')} />}
+      {/* La lettura parte insieme alla stella: quando la luce è al massimo, le carte sono già arrivate. */}
+      {tarotStage !== 'idle' && (
+        <TarotModal day={localDayString()} fromStar waiting={tarotStage === 'star'} onClose={() => setTarotStage('idle')} />
+      )}
 
     </>
   );

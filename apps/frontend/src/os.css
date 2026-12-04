@@ -11,16 +11,10 @@ body {
   font-feature-settings: 'ss01', 'cv11';
 }
 
-/* Grana finissima sopra il campo di luce: dà definizione senza disegni. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.35;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* La grana finissima è dipinta nello sfondo una volta sola, sotto tutto: un velo sopra lo schermo
+   con 'multiply' costringeva il telefono a rifondere ogni fotogramma (le animazioni si impallavano). */
+html {
+  background-color: var(--field-bottom);
 }
 #root {
   position: relative;
@@ -317,13 +311,12 @@ footer.site-footer {
 }
 
 /* ── Ritocchi da pagine singole ──────────────────────────── */
-/* La prima pagina: l'invito a cominciare sta sotto il cerchio, non in un angolo. */
-.landing-cta {
-  top: calc(var(--orbit-cy, calc(var(--nav-h, 72px) + (100vh - var(--nav-h, 72px)) * 0.46)) + clamp(64px, 11vh, 110px));
-  bottom: auto;
-  left: 50%;
-  transform: translateX(-50%);
-}
+/* La prima pagina: «Entra» resta in alto a sinistra (scelta di Lumira). */
 .landing-cta .cta-button {
   display: inline-flex;
+}
+
+/* Il menu del profilo sta sopra a tutto, anche sopra la lucina e i suoi avvisi. */
+.navbar.is-menu-open {
+  z-index: 1000;
 }

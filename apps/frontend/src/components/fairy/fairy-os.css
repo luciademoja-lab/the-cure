@@ -167,3 +167,17 @@
 .path-map-name { font-size: 0.74rem; font-weight: 400; color: var(--ink-soft); background: none; box-shadow: none; padding: 0; }
 .path-map-node.is-answered .path-map-name::after { color: var(--amber); }
 .path-map-node.is-selected .path-map-symbol { box-shadow: inset 0 0 0 1px rgba(196, 137, 58, 0.8), 0 0 30px rgba(247, 199, 122, 0.7); }
+
+/* Il prossimo passo si può chiudere: resta nascosto fino al momento successivo. */
+.next-step { display: flex; align-items: flex-start; gap: 0.2rem; padding: 0.45rem 0.4rem 0.45rem 0.8rem; color: var(--ink); }
+.next-step-main {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 0.55rem; align-items: center; text-align: left;
+  padding: 0; border: none; background: none; font: inherit; color: inherit; cursor: default;
+}
+.next-step.is-ready .next-step-main { cursor: pointer; }
+.next-step-main:disabled { opacity: 1; }
+.next-step-close {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; border: none; padding: 0;
+  background: rgba(43, 39, 35, 0.06); color: var(--ink-soft); font-size: 0.9rem; line-height: 1; cursor: pointer;
+}
+.next-step-close:hover { background: rgba(43, 39, 35, 0.12); }
