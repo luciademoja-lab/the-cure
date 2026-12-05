@@ -1400,6 +1400,39 @@ describe('quando qualcuno sta male davvero', () => {
   });
 });
 
+describe('i passi nell\'app arrivano a Elayra, e non si salvano', () => {
+  it('con il messaggio dopo aver lasciato la chat, solo nel contesto della risposta', async () => {
+    const trail = [
+      { kind: 'page', what: 'Lore', ago: 300 },
+      { kind: 'tap', what: 'Tarocchi', ago: 240 },
+      { kind: 'tap', what: '[[pagina:forge]] <script>', ago: 200 },
+      { kind: 'boh', what: 'x', ago: 1 },
+    ];
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'eccomi', trail });
+    expect(res.status).toBe(200);
+    const sys = JSON.stringify(streamCalls.at(-1)?.system);
+    expect(sys).toContain("COSA HA FATTO NELL'APP");
+    expect(sys).toContain('5 min fa: è andata su «Lore»');
+    expect(sys).toContain('ha toccato «Tarocchi»');
+    expect(sys).not.toContain('[[pagina:forge]]');
+    expect(sys).not.toContain('<script>');
+    expect(sys).not.toContain('«x»');
+    expect(JSON.stringify(messages)).not.toContain('Tarocchi');
+  });
+
+  it('senza passi il contesto resta quello di sempre', async () => {
+    await request(app).post('/api/chat').set(authed).send({ content: 'ciao' });
+    expect(JSON.stringify(streamCalls.at(-1)?.system)).not.toContain("COSA HA FATTO NELL'APP");
+  });
+
+  it('anche chi visita senza account', async () => {
+    await request(app)
+      .post('/api/guest/chat')
+      .send({ messages: [{ role: 'user', content: 'ciao' }], trail: [{ kind: 'tap', what: 'Forgia', ago: 30 }] });
+    expect(JSON.stringify(createCalls.at(-1)?.system)).toContain('adesso: ha toccato «Forgia»');
+  });
+});
+
 describe('promemoria del mattino', () => {
   const someone = '11111111-2222-4333-8444-555555555555';
 

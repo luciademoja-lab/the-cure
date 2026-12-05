@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, apiGet, apiPost, ChatMessage, streamChat } from '../../lib/api';
+import { takeTrail } from '../../lib/trail';
 import { fairySignals } from './fairySignals';
 import type { Nudge } from './ChatNudges';
 
@@ -89,6 +90,8 @@ export function useFairyChat() {
     let started = false;
     const update = (fn: (b: FairyBubble) => FairyBubble) => setBubble((b) => (b && b.key === key ? fn(b) : b));
     try {
+      // I passi nell'app da quando ha lasciato la chat: partono con questo messaggio e poi si dimenticano.
+      const trail = takeTrail();
       await streamChat(content, {
         onDelta: (text) => {
           if (!started) {
@@ -108,7 +111,7 @@ export function useFairyChat() {
         onNote: (text) => update((b) => ({ ...b, content: `${b.content}\n[[pausa]]\n${text}` })),
         onRitual: ritual?.onSaved,
         onCrisis: () => setCrisis(true),
-        extra: ritual ? { ritual: ritual.kind, day: ritual.day } : undefined,
+        extra: ritual || trail ? { ...(ritual ? { ritual: ritual.kind, day: ritual.day } : {}), ...(trail ? { trail } : {}) } : undefined,
       });
     } catch (e) {
       const recovered = e instanceof ApiError && e.status === 0 ? await recoverReply(content) : null;

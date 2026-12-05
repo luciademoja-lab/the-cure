@@ -100,3 +100,30 @@
   font-style: italic;
   color: #8a6a3a;
 }
+
+/* Le tre parti del capitolo: il segno a sinistra, sotto il titolo che cosa si sta per leggere. */
+.book-reader h3.book-part {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  column-gap: 0.55rem;
+  align-items: baseline;
+  margin-top: 2rem;
+}
+.book-part-sign {
+  grid-row: span 2;
+  align-self: center;
+  font-size: 1.15rem;
+  line-height: 0;
+  color: #c08a2e;
+  text-align: center;
+}
+.book-part-kind {
+  grid-column: 2;
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-style: italic;
+  color: #8a6a3a;
+}
+
+.part-sign { display: inline-block; vertical-align: middle; }
