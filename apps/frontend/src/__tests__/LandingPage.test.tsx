@@ -42,6 +42,7 @@ describe('la home di chi visita senza account', () => {
   it('Elayra si presenta come guida, e le stanze sono stelle', async () => {
     renderAt('/');
     expect(await screen.findByText(/I'll be your guide on a path designed for your personal growth/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Write how you feel. Elayra helps you find the answer within yourself.' })).toBeInTheDocument();
     const stars = screen.getByRole('navigation', { name: 'The rooms of Elayra' });
     expect(stars.querySelectorAll('button')).toHaveLength(8);
     const user = userEvent.setup();

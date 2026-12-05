@@ -113,6 +113,13 @@ export function ProfilePage() {
       return value ? t('profile.publicOn') : t('profile.publicOff');
     });
 
+  const setReminder = (value: boolean) =>
+    run('reminder', async () => {
+      await apiPost('/api/profile', { morningReminder: value });
+      await refresh();
+      return value ? t('profile.reminderOn') : t('profile.reminderOff');
+    });
+
   const saveSkyName = (e: FormEvent) => {
     e.preventDefault();
     const name = skyName.trim();
@@ -348,6 +355,21 @@ export function ProfilePage() {
             {trailNote}
           </p>
         )}
+      </section>
+
+      <section className="card profile-card" aria-labelledby="profile-reminder">
+        <h2 id="profile-reminder">{t('profile.reminderTitle')}</h2>
+        <label className="profile-check">
+          <input
+            type="checkbox"
+            checked={Boolean(account.morningReminder)}
+            disabled={busy !== null}
+            onChange={(e) => void setReminder(e.target.checked)}
+          />
+          <span>{t('profile.reminder')}</span>
+        </label>
+        <p className="profile-muted profile-small">{t('profile.reminderHint')}</p>
+        {note('reminder')}
       </section>
 
       <section className="card profile-card" aria-labelledby="profile-sky">

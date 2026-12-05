@@ -93,6 +93,9 @@ let guestTakes = 0;
 /** Punti luce in più (come forzieri aperti): di base la persona dei test è all'ultimo livello e vede ogni stanza. */
 let extraPoints = 400;
 let guestOk = true;
+const CRON_KEY = 'c'.repeat(64);
+let reminderPeople: Row[] = [];
+let sentEmails: any[] = [];
 let usage: Row[] = [];
 let profileRow: Row = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
 let adminCalls: { path: string; method: string; body: unknown }[] = [];
@@ -205,11 +208,18 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     }
     return json(forgeProfiles.filter((p) => !only || p.id === only));
   }
+  if (url.hostname === 'api.resend.com') {
+    sentEmails.push(JSON.parse(init.body));
+    return json({ id: 'email-1' });
+  }
   // Chiamate con la chiave segreta del server
   if (init.headers?.apikey === 'sb_secret_test') {
     adminCalls.push({ path: url.pathname + url.search, method, body: init.body ? JSON.parse(init.body) : null });
     if (url.pathname === '/rest/v1/rpc/ai_cost_today') return json(costToday);
     if (url.pathname === '/rest/v1/rpc/has_totp') return json(hasTotp);
+    if (url.pathname === '/rest/v1/rpc/check_cron_key') return json(JSON.parse(init.body).p_key === CRON_KEY);
+    if (url.pathname === '/rest/v1/rpc/morning_reminder_recipients') return json(reminderPeople);
+    if (url.pathname === '/rest/v1/rpc/mark_morning_reminded') return json(null, { status: 204 });
     if (url.pathname === '/rest/v1/rpc/guest_chat_take') {
       guestTakes += 1;
       return json(guestOk);
@@ -317,6 +327,8 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
 vi.stubGlobal('fetch', fetchMock);
 
 import { createApp } from '../app';
+import { config } from '../config';
+import { reminderToken } from '../reminder';
 import { normalizeTurns } from '../services/ai.service';
 import { buildElayraSystemPrompt } from '../elayra.prompt';
 import { sanitizeDraft, shouldCheckForge } from '../forge';
@@ -341,6 +353,8 @@ beforeEach(() => {
   guestTakes = 0;
   extraPoints = 400;
   guestOk = true;
+  reminderPeople = [];
+  sentEmails = [];
   usage = [];
   profileRow = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
   adminCalls = [];
@@ -1416,5 +1430,49 @@ describe('i passi nell\'app arrivano a Elayra, e non si salvano', () => {
       .post('/api/guest/chat')
       .send({ messages: [{ role: 'user', content: 'ciao' }], trail: [{ kind: 'tap', what: 'Forgia', ago: 30 }] });
     expect(JSON.stringify(createCalls.at(-1)?.system)).toContain('adesso: ha toccato «Forgia»');
+  });
+});
+
+describe('promemoria del mattino', () => {
+  const someone = '11111111-2222-4333-8444-555555555555';
+
+  it('si accende e si spegne dal profilo', async () => {
+    expect((await request(app).post('/api/profile').set(authed).send({ morningReminder: 'sì' })).status).toBe(400);
+    expect((await request(app).post('/api/profile').set(authed).send({ morningReminder: true })).status).toBe(204);
+    expect(profilePatches.at(-1)?.body).toEqual({ morning_reminder: true });
+  });
+
+  it('parte solo con la chiave giusta, e senza chiave email non manda niente', async () => {
+    expect((await request(app).post('/api/cron/morning-reminders')).status).toBe(401);
+    expect((await request(app).post('/api/cron/morning-reminders').set('x-cron-key', 'd'.repeat(64))).status).toBe(401);
+    reminderPeople = [{ user_id: someone, email: 'a@b.it', nickname: 'Ada' }];
+    const res = await request(app).post('/api/cron/morning-reminders').set('x-cron-key', CRON_KEY);
+    expect(res.body).toEqual({ sent: 0, skipped: 'no-email-key' });
+    expect(sentEmails).toHaveLength(0);
+  });
+
+  it('manda la domanda del giorno a chi l\'ha chiesto e lo segna', async () => {
+    config.resendApiKey = 're_test';
+    try {
+      reminderPeople = [{ user_id: someone, email: 'a@b.it', nickname: 'Ada' }];
+      const res = await request(app).post('/api/cron/morning-reminders').set('x-cron-key', CRON_KEY);
+      expect(res.body).toEqual({ sent: 1, failed: 0 });
+      expect(sentEmails[0].to).toEqual(['a@b.it']);
+      expect(sentEmails[0].text).toContain('Buongiorno Ada.');
+      expect(sentEmails[0].text).toContain(`/api/reminders/unsubscribe?u=${someone}&t=${reminderToken(someone)}`);
+      expect(sentEmails[0].headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+      expect(adminCalls.find((c) => c.path.includes('mark_morning_reminded'))?.body).toEqual({ p_ids: [someone] });
+    } finally {
+      config.resendApiKey = '';
+    }
+  });
+
+  it('si disattiva con un clic, ma solo con il link giusto', async () => {
+    expect((await request(app).get(`/api/reminders/unsubscribe?u=${someone}&t=sbagliato`)).status).toBe(400);
+    const res = await request(app).get(`/api/reminders/unsubscribe?u=${someone}&t=${reminderToken(someone)}`);
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('non riceverai più');
+    expect(adminCalls.at(-1)).toEqual({ path: `/rest/v1/profiles?id=eq.${someone}`, method: 'PATCH', body: { morning_reminder: false } });
+    expect((await request(app).post(`/api/reminders/unsubscribe?u=${someone}&t=${reminderToken(someone)}`)).status).toBe(204);
   });
 });

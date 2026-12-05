@@ -5,6 +5,8 @@ import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { config } from './config';
 import { aiService, ChatTurn } from './services/ai.service';
+import { morningEmail, reminderTokenOk } from './reminder';
+import { sendEmail } from './services/email';
 import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
 import { isPlanId, PLANS, PlanId, startOfMonthUtc, PLANS_ON_SALE } from './plans';
@@ -238,7 +240,8 @@ export function createApp() {
         training_consent: boolean | null;
         profile_public?: boolean;
         sky_name?: string | null;
-      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent,profile_public,sky_name'),
+      morning_reminder?: boolean;
+      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent,profile_public,sky_name,morning_reminder'),
     ]);
     const planId: PlanId = isPlanId(plan.data) ? plan.data : 'free';
     const p = profile.data?.[0];
@@ -254,6 +257,7 @@ export function createApp() {
       trainingConsent: p?.training_consent ?? null,
       profilePublic: p?.profile_public ?? false,
       skyName: p?.sky_name ?? null,
+      morningReminder: p?.morning_reminder ?? false,
     };
   };
 
@@ -490,6 +494,7 @@ export function createApp() {
         elayraNotes: account.elayraNotes,
         trainingConsent: account.trainingConsent,
         profilePublic: account.profilePublic,
+        morningReminder: account.morningReminder,
         skyName: account.skyName,
         isAdmin: await isAdmin(req.user.id),
         plan: account.plan.id,
@@ -548,6 +553,10 @@ export function createApp() {
       if (body.profilePublic !== undefined) {
         if (typeof body.profilePublic !== 'boolean') throw new HttpError(400, 'Valore non valido');
         patch.profile_public = body.profilePublic;
+      }
+      if (body.morningReminder !== undefined) {
+        if (typeof body.morningReminder !== 'boolean') throw new HttpError(400, 'Valore non valido');
+        patch.morning_reminder = body.morningReminder;
       }
       // Profilo privato con costellazioni reclamate: serve un nome da mettere sulle bandierine.
       if (patch.profile_public === false || patch.sky_name === null) {
@@ -1966,12 +1975,67 @@ export function createApp() {
 
   // ── Chi visita senza account può scambiare tre messaggi con Elayra ──
 
+  /** Messaggi al giorno per tutti gli ospiti insieme. */
+  const GUEST_DAILY_CAP = 300;
+
   const visitorOf = (req: Request) => {
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     const ip = String(req.headers['x-real-ip'] || '') || fwd || req.socket.remoteAddress || '';
     const day = new Date().toISOString().slice(0, 10);
     return createHash('sha256').update(`${config.supabaseSecretKey}|guest|${day}|${ip}`).digest('hex');
   };
+
+  // Il promemoria del mattino. Lo chiama Supabase ogni mattina (pg_cron), con la chiave che solo il database conosce.
+  app.post(
+    '/api/cron/morning-reminders',
+    route(async (req, res) => {
+      const key = String(req.get('x-cron-key') || '');
+      const { data: ok } = key.length >= 32 ? await adminDb<boolean>('rpc/check_cron_key', { method: 'POST', body: { p_key: key } }) : { data: false };
+      if (ok !== true) throw new HttpError(401, 'Chiave non valida');
+      if (!config.resendApiKey) {
+        res.json({ sent: 0, skipped: 'no-email-key' });
+        return;
+      }
+      const { data: people } = await adminDb<{ user_id: string; email: string; nickname: string | null }[]>('rpc/morning_reminder_recipients', {
+        method: 'POST',
+        body: {},
+      });
+      const proto = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0];
+      const apiUrl = `${proto}://${req.get('host')}`;
+      const done: string[] = [];
+      let failed = 0;
+      for (const p of people ?? []) {
+        try {
+          const mail = morningEmail({ nickname: p.nickname, userId: p.user_id, apiUrl });
+          if (await sendEmail({ to: p.email, ...mail })) done.push(p.user_id);
+        } catch (e) {
+          failed += 1;
+          console.error('promemoria non inviato', (e as Error).message);
+        }
+      }
+      if (done.length) await adminDb('rpc/mark_morning_reminded', { method: 'POST', body: { p_ids: done } });
+      res.json({ sent: done.length, failed });
+    })
+  );
+
+  // "Non riceverla più": un clic dall'email, senza dover entrare.
+  const unsubscribe = route(async (req, res) => {
+    const u = String(req.query.u || '');
+    const t = String(req.query.t || '');
+    if (!UUID_RE.test(u) || !reminderTokenOk(u, t)) throw new HttpError(400, 'Link non valido');
+    await adminDb(`profiles?id=eq.${u}`, { method: 'PATCH', body: { morning_reminder: false } });
+    if (req.method === 'POST') {
+      res.status(204).end();
+      return;
+    }
+    res
+      .type('html')
+      .send(
+        `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elayra</title><body style="margin:0;background:#f6efe2;font-family:Georgia,serif;color:#2b2723;"><div style="max-width:460px;margin:12vh auto;padding:24px;"><p style="font-size:20px;line-height:1.5;">Fatto: non riceverai più il promemoria del mattino.</p><p style="font-size:16px;line-height:1.6;">Se cambi idea, lo riaccendi dal tuo profilo.</p><p><a href="${config.appUrl}/profile" style="color:#5a3a10;">Vai al profilo</a></p></div></body></html>`
+      );
+  });
+  app.get('/api/reminders/unsubscribe', unsubscribe);
+  app.post('/api/reminders/unsubscribe', unsubscribe);
 
   app.post(
     '/api/guest/chat',
@@ -1993,8 +2057,9 @@ export function createApp() {
       const crisis = detectCrisis(mine[mine.length - 1].content);
       const { data: ok } = await adminDb<boolean>('rpc/guest_chat_take', {
         method: 'POST',
-        // Un piccolo margine per chi ricarica la pagina; e un tetto per tutti, per i costi.
-        body: { p_visitor: visitorOf(req), p_per_visitor: GUEST_MESSAGES + 3, p_per_day: 1500 },
+        // Un piccolo margine per chi ricarica la pagina; e un tetto per tutti, per i costi:
+        // 300 messaggi al giorno restano sotto i 30 $ al mese anche nel caso peggiore (budget: 50 $).
+        body: { p_visitor: visitorOf(req), p_per_visitor: GUEST_MESSAGES + 3, p_per_day: GUEST_DAILY_CAP },
       });
       if (ok !== true && !crisis) {
         throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
