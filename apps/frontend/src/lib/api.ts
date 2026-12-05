@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) || '').replace(/\/$/, '');
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code = '') {
     super(message);
   }
 }
@@ -75,9 +75,47 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
         window.location.assign('/login?sospeso=1');
       }
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
   return res;
+}
+
+/**
+ * Le chiamate aperte anche a chi non ha fatto l'accesso (Elayra per chi visita, la pagina Lore):
+ * se c'è una sessione la si manda, altrimenti si va senza.
+ */
+async function publicRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  const token = data.session?.access_token;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Accept-Language': appLocale() };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, msg('offline'));
+  }
+  if (!res.ok) {
+    let message = msg('generic');
+    let code = '';
+    try {
+      const body = await res.json();
+      if (body?.error) message = body.error;
+      if (typeof body?.code === 'string') code = body.code;
+    } catch {
+      /* risposta senza corpo JSON */
+    }
+    throw new ApiError(res.status, message, code);
+  }
+  return res;
+}
+
+export async function publicGet<T>(path: string): Promise<T> {
+  return (await publicRequest(path)).json();
+}
+
+export async function publicPost<T>(path: string, body: unknown): Promise<T> {
+  return (await publicRequest(path, { method: 'POST', body: JSON.stringify(body) })).json();
 }
 
 export async function apiGet<T>(path: string): Promise<T> {

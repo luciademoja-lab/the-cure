@@ -39,6 +39,9 @@ vi.mock('@anthropic-ai/sdk', () => {
       },
       create: async (params: any) => {
         createCalls.push(params);
+        if (JSON.stringify(params.system || '').includes('CHI TI SCRIVE ORA')) {
+          return { content: [{ type: 'text', text: '[[umore:curiosa]]\nCiao, sono qui. Cosa ti porta?' }], stop_reason: 'end_turn' };
+        }
         if (params.tools?.[0]?.name === 'registra_feedback') {
           return { content: [{ type: 'tool_use', name: 'registra_feedback', input: { notes: [{ category: 'problema', area: 'Diario', summary: 'La persona non trova le pagine passate.', severity: 2 }] } }] };
         }
@@ -86,6 +89,8 @@ let hasTotp = true;
 let adminUsers: string[] = [];
 
 let currentPlan = 'free';
+let guestTakes = 0;
+let guestOk = true;
 let usage: Row[] = [];
 let profileRow: Row = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
 let adminCalls: { path: string; method: string; body: unknown }[] = [];
@@ -203,6 +208,10 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     adminCalls.push({ path: url.pathname + url.search, method, body: init.body ? JSON.parse(init.body) : null });
     if (url.pathname === '/rest/v1/rpc/ai_cost_today') return json(costToday);
     if (url.pathname === '/rest/v1/rpc/has_totp') return json(hasTotp);
+    if (url.pathname === '/rest/v1/rpc/guest_chat_take') {
+      guestTakes += 1;
+      return json(guestOk);
+    }
     if (url.pathname === '/rest/v1/admins') {
       const only = (url.searchParams.get('user_id') || '').replace('eq.', '');
       return json(adminUsers.filter((u) => !only || u === only).map((user_id) => ({ user_id })));
@@ -324,6 +333,8 @@ beforeEach(() => {
   claimError = null;
   myClaims = [];
   currentPlan = 'free';
+  guestTakes = 0;
+  guestOk = true;
   usage = [];
   profileRow = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
   adminCalls = [];
@@ -1244,5 +1255,56 @@ describe('backoffice e uso dell’app', () => {
     expect(res.status).toBe(200);
     expect(profilePatches.some((p) => p.body.feedback_asked_at)).toBe(true);
     expect(adminCalls.some((c: Row) => c.path === '/rest/v1/app_feedback')).toBe(false);
+  });
+});
+
+describe('chi visita senza account', () => {
+  it('parla con Elayra fino a tre messaggi, poi deve registrarsi', async () => {
+    const one = await request(app).post('/api/guest/chat').send({ messages: [{ role: 'user', content: 'ciao' }] });
+    expect(one.status).toBe(200);
+    expect(one.body).toEqual({ content: '[[umore:curiosa]]\nCiao, sono qui. Cosa ti porta?', left: 2 });
+    const sys = JSON.stringify(createCalls.at(-1)?.system);
+    expect(sys).toContain('CHI TI SCRIVE ORA');
+    expect(sys).not.toContain('[[pagina:CHIAVE]] (le chiavi');
+    expect(guestTakes).toBe(1);
+    const four = await request(app)
+      .post('/api/guest/chat')
+      .send({ messages: ['a', 'b', 'c', 'd'].flatMap((c) => [{ role: 'user', content: c }, { role: 'assistant', content: 'ok' }]).slice(0, 7) });
+    expect(four.status).toBe(429);
+    expect(four.body.code).toBe('guest_limit');
+    expect(guestTakes).toBe(1);
+  });
+
+  it('il server ferma chi supera il limite anche se il browser non lo conta', async () => {
+    guestOk = false;
+    const res = await request(app).post('/api/guest/chat').send({ messages: [{ role: 'user', content: 'ciao' }] });
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe('guest_limit');
+  });
+
+  it('rifiuta messaggi vuoti o troppo lunghi', async () => {
+    expect((await request(app).post('/api/guest/chat').send({ messages: [] })).status).toBe(400);
+    expect((await request(app).post('/api/guest/chat').send({ messages: [{ role: 'user', content: 'x'.repeat(900) }] })).status).toBe(413);
+  });
+});
+
+describe('Lore: Specchio Quantico da sfogliare', () => {
+  it('tre capitoli per tutti, il resto (fine compresa) dal piano Part time', async () => {
+    const guest = await request(app).get('/api/lore');
+    expect(guest.status).toBe(200);
+    expect(guest.body.whole).toBe(false);
+    expect(guest.body.chapters.filter((c: Row) => c.open).map((c: Row) => c.slug)).toEqual(['cap-i', 'cap-vii', 'cap-xv']);
+    expect((await request(app).get('/api/lore/cap-vii')).body.chapter).toMatchObject({ slug: 'cap-vii', body: 'Testo di cap-vii' });
+    expect((await request(app).get('/api/lore/nota')).status).toBe(200);
+    const end = await request(app).get('/api/lore/chiusura');
+    expect(end.status).toBe(401);
+    expect(end.body.code).toBe('plan');
+    expect((await request(app).get('/api/lore/chiusura').set(authed)).status).toBe(403);
+    currentPlan = 'part';
+    const whole = await request(app).get('/api/lore').set(authed);
+    expect(whole.body.whole).toBe(true);
+    expect(whole.body.chapters.every((c: Row) => c.open)).toBe(true);
+    expect((await request(app).get('/api/lore/chiusura').set(authed)).status).toBe(200);
+    expect((await request(app).get('/api/lore/inventato')).status).toBe(404);
   });
 });

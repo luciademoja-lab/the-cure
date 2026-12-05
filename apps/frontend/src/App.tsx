@@ -20,6 +20,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { PlansPage } from './pages/PlansPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
+import { LorePage } from './pages/LorePage';
 import { FaqPage } from './pages/FaqPage';
 import { PrivacyPage } from './pages/legal/PrivacyPage';
 import { TermsPage } from './pages/legal/TermsPage';
@@ -98,6 +99,8 @@ function App() {
             </ProtectedRoute>
           } />
           <Route path="/faq" element={<FaqPage />} />
+          {/* Lore: tre capitoli del libro aperti a tutti, anche senza account. */}
+          <Route path="/lore" element={<LorePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/termini" element={<TermsPage />} />
           <Route path="/cookie" element={<CookiePage />} />

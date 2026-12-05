@@ -405,3 +405,13 @@ footer.site-footer {
 .navbar.is-menu-open {
   z-index: 1000;
 }
+
+/* ── Accesso e registrazione da telefono: la scheda usa lo spazio, il controllo di Cloudflare ci sta dentro ── */
+.turnstile-box { width: 100%; max-width: 100%; display: flex; justify-content: center; overflow: hidden; }
+
+.form-group label { text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 500; }
+@media (max-width: 520px) {
+  .auth-page { padding: 1rem 0.75rem; align-items: flex-start; }
+  .auth-container { padding: 1.75rem 1.25rem; border-radius: 20px; }
+}
+.auth-divider { text-transform: none; letter-spacing: 0; font-size: 0.85rem; }

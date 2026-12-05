@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { config } from './config';
@@ -25,7 +26,8 @@ import {
   stripMarks,
 } from './discovery';
 import { stampNow, stampPast } from './timeline';
-import { BOOK_TITLE, chapterBySlug } from './book';
+import { GUEST_MESSAGES } from './elayra.prompt';
+import { BOOK_CATALOG, BOOK_TITLE, chapterBySlug, isLoreFree, LORE_FREE } from './book';
 import { ForgeDraft, forgeInvitation, forgeMissing, FORGE_AREAS, FORGE_SKILLS, MAX_FORGE_PROJECTS, sanitizeDraft, shouldCheckForge } from './forge';
 
 type AuthedRequest = Request & { user: AuthedUser };
@@ -1838,6 +1840,107 @@ export function createApp() {
       const { data } = await db<{ day: string }[]>(req.user, `book_reads?select=day&slug=eq.${slug}`);
       if (!data?.length) throw new HttpError(403, 'Questo capitolo si apre quando Elayra te lo propone.');
       res.json({ chapter: { ...(await loadChapter(slug)), title: meta.title }, day: data[0].day });
+    })
+  );
+
+  // ── Lore: Specchio Quantico da sfogliare. Tre capitoli per tutti, il libro intero dal piano Part time ──
+
+  /** Chi chiama, se ha fatto l'accesso; altrimenti null (la pagina Lore è aperta anche a chi visita). */
+  const optionalUser = async (req: Request): Promise<AuthedUser | null> => {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    if (!token) return null;
+    try {
+      const user = await getUserFromToken(token);
+      if (await userDisabled(user.id)) return null;
+      if (user.aal !== 'aal2' && (await userHasTotp(user.id))) return null;
+      return user;
+    } catch {
+      return null;
+    }
+  };
+  const hasWholeBook = async (user: AuthedUser | null) => {
+    if (!user) return false;
+    const account = await loadAccount(user).catch(() => null);
+    return account?.plan.tier === 'full';
+  };
+
+  app.get(
+    '/api/lore',
+    route(async (req, res) => {
+      const user = await optionalUser(req);
+      const whole = await hasWholeBook(user);
+      const read = user
+        ? new Set(((await db<{ slug: string }[]>(user, 'book_reads?select=slug').catch(() => ({ data: [] }))).data || []).map((r) => r.slug))
+        : new Set<string>();
+      res.json({
+        book: BOOK_TITLE,
+        whole,
+        signedIn: Boolean(user),
+        free: LORE_FREE,
+        chapters: BOOK_CATALOG.map((c) => ({
+          slug: c.slug,
+          title: c.title,
+          open: whole || isLoreFree(c.slug) || read.has(c.slug),
+          free: isLoreFree(c.slug),
+        })),
+      });
+    })
+  );
+
+  app.get(
+    '/api/lore/:slug',
+    route(async (req, res) => {
+      const slug = String(req.params.slug);
+      const meta = slug === 'nota' ? { title: "Nota dell'autrice" } : chapterBySlug(slug);
+      if (!meta) throw new HttpError(404, 'Capitolo non trovato');
+      if (!isLoreFree(slug)) {
+        const user = await optionalUser(req);
+        const whole = await hasWholeBook(user);
+        const read = user && !whole ? (await db<{ slug: string }[]>(user, `book_reads?select=slug&slug=eq.${slug}`)).data || [] : [];
+        if (!whole && !read.length) {
+          throw Object.assign(new HttpError(user ? 403 : 401, 'Il libro intero si legge dal piano Part time.'), { code: 'plan' });
+        }
+      }
+      res.json({ chapter: { ...(await loadChapter(slug)), title: meta.title }, book: BOOK_TITLE });
+    })
+  );
+
+  // ── Chi visita senza account può scambiare tre messaggi con Elayra ──
+
+  const visitorOf = (req: Request) => {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = String(req.headers['x-real-ip'] || '') || fwd || req.socket.remoteAddress || '';
+    const day = new Date().toISOString().slice(0, 10);
+    return createHash('sha256').update(`${config.supabaseSecretKey}|guest|${day}|${ip}`).digest('hex');
+  };
+
+  app.post(
+    '/api/guest/chat',
+    route(async (req, res) => {
+      const raw: unknown[] = Array.isArray(req.body?.messages) ? req.body.messages : [];
+      const turns: ChatTurn[] = raw
+        .filter((m): m is { role: string; content: string } => !!m && typeof m === 'object' && typeof (m as { content?: unknown }).content === 'string')
+        .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).trim() } as ChatTurn))
+        .filter((m) => m.content);
+      const mine = turns.filter((t) => t.role === 'user');
+      if (!mine.length || turns[turns.length - 1].role !== 'user') throw new HttpError(400, 'Il messaggio è vuoto');
+      if (mine.length > GUEST_MESSAGES) {
+        throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
+      }
+      if (mine.some((t) => t.content.length > 800) || turns.some((t) => t.content.length > 4000)) {
+        throw new HttpError(413, 'Il messaggio è troppo lungo');
+      }
+      const { data: ok } = await adminDb<boolean>('rpc/guest_chat_take', {
+        method: 'POST',
+        // Un piccolo margine per chi ricarica la pagina; e un tetto per tutti, per i costi.
+        body: { p_visitor: visitorOf(req), p_per_visitor: GUEST_MESSAGES + 3, p_per_day: 1500 },
+      });
+      if (ok !== true) {
+        throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
+      }
+      const reply = await aiService.guestReply(turns.slice(-2 * GUEST_MESSAGES));
+      res.json({ content: reply, left: Math.max(0, GUEST_MESSAGES - mine.length) });
     })
   );
 

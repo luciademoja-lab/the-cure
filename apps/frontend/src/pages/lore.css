@@ -1,0 +1,158 @@
+/* Lore: il libro come un oggetto di carta, dentro la luce chiara del sito. */
+
+.lore-page {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+  box-sizing: border-box;
+}
+.lore-head { margin-bottom: 2.4rem; }
+.lore-kicker { margin: 0 0 0.6rem; color: var(--amber, #c4893a); font-size: 0.95rem; }
+.lore-head h1 {
+  margin: 0 0 1rem;
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.1;
+  color: var(--ink, #2b2723);
+}
+.lore-lead {
+  margin: 0;
+  max-width: 34rem;
+  font-family: var(--font-voice);
+  font-size: 1.25rem;
+  line-height: 1.55;
+  color: var(--ink-soft, #4b443c);
+}
+.lore-sign { margin: 0.6rem 0 0; font-family: var(--font-voice); font-style: italic; color: var(--amber, #c4893a); }
+.lore-note { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--ink-faint, #8a8076); }
+.lore-nota {
+  margin-top: 1.2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink-soft, #4b443c);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lore-contents h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-soft, #4b443c);
+}
+.lore-contents ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(43, 39, 35, 0.08); }
+.lore-contents li { border-bottom: 1px solid rgba(43, 39, 35, 0.08); }
+.lore-contents li > button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.9rem;
+  width: 100%;
+  padding: 0.85rem 0.2rem;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.lore-chapter-title { font-family: var(--font-voice); font-size: 1.2rem; flex: 1 1 14rem; }
+.lore-contents li.is-open .lore-chapter-title { color: var(--ink, #2b2723); }
+.lore-contents li.is-free .lore-chapter-title { color: #7a4f14; }
+.lore-contents li.is-locked .lore-chapter-title { color: rgba(43, 39, 35, 0.38); }
+.lore-contents li > button:hover .lore-chapter-title { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.lore-contents li > button:focus-visible { outline: 2px solid var(--amber, #c4893a); outline-offset: 2px; border-radius: 6px; }
+.lore-tag {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(196, 137, 58, 0.14);
+  color: #7a4f14;
+  font-size: 0.78rem;
+}
+.lore-lock { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: rgba(43, 39, 35, 0.42); }
+
+.lore-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background: rgba(196, 137, 58, 0.09);
+}
+.lore-more p { margin: 0; flex: 1 1 16rem; color: var(--ink-soft, #4b443c); font-size: 0.95rem; }
+.lore-cta {
+  display: inline-flex;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  background: var(--ink, #2b2723);
+  color: #fbf3e2;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.lore-status { color: var(--ink-faint, #8a8076); }
+
+/* Leggendo: il foglio di carta del lettore, a tutta pagina, senza finestra sopra. */
+.lore-page.is-reading { width: min(46rem, 100%); }
+.lore-sheet.book-reader { width: 100%; max-height: none; overflow: visible; }
+.lore-back {
+  border: 1px solid rgba(190, 140, 60, 0.55);
+  border-radius: 999px;
+  background: none;
+  padding: 0.35rem 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #7a5520;
+  cursor: pointer;
+}
+.lore-turn {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem 0 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(160, 110, 40, 0.25);
+}
+.lore-turn button {
+  max-width: 48%;
+  border: none;
+  background: none;
+  padding: 0.3rem 0;
+  font: inherit;
+  font-size: 0.95rem;
+  color: #7a4f14;
+  cursor: pointer;
+  text-align: left;
+}
+.lore-turn button:last-child { text-align: right; }
+.lore-sheet .lore-more { background: rgba(196, 137, 58, 0.12); }
+
+.lore-start { margin-bottom: 2.4rem; }
+.lore-start h2 { margin: 0 0 0.8rem; font-size: 1rem; font-weight: 600; color: var(--ink-soft, #4b443c); }
+.lore-start-list { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.lore-start-item {
+  min-height: 6.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid rgba(190, 140, 60, 0.45);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fbf3e2, #f3e4c4);
+  box-shadow: inset 0 0 40px rgba(196, 140, 60, 0.1);
+  font-family: var(--font-voice);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  color: #5a3a10;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+}
+.lore-start-item:hover { border-color: rgba(190, 140, 60, 0.8); }
+.lore-start-item:focus-visible { outline: 2px solid var(--amber, #c4893a); outline-offset: 2px; }
+@media (max-width: 520px) { .lore-start-item { min-height: 0; } }
