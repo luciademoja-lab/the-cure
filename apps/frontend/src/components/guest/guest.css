@@ -225,3 +225,8 @@ html.guest-night .landing-legal a { color: rgba(243, 216, 149, 0.4); }
   .guest-star-dot,
   .guest-cursor { animation: none; }
 }
+/* Le stanze che si aprono più avanti nel Percorso brillano meno. */
+.guest-star.is-far { color: rgba(243, 216, 149, 0.4); }
+.guest-star.is-far .guest-star-dot { width: 5px; height: 5px; opacity: 0.55; }
+.guest-console textarea:focus,
+.guest-console textarea:focus-visible { outline: none; box-shadow: none; border: none; background: none; }

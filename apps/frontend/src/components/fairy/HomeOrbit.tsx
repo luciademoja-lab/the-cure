@@ -78,12 +78,12 @@ export function PageIcon({ page, size = 24 }: { page: string; size?: number }) {
 
 export type OrbitItem = { key: string; label: string };
 
-/** Le voci del cerchio: le stanze scoperte, il Diario se c'è, e sempre Lore e il Profilo. */
-export function orbitItems(visible: PageKey[] | null, t: (k: string) => string): OrbitItem[] {
+/** Le voci del cerchio: le stanze scoperte, il Diario se c'è, Lore da L'Ascolto in poi, e sempre il Profilo. */
+export function orbitItems(visible: PageKey[] | null, t: (k: string) => string, loreOpen = true): OrbitItem[] {
   const seen = visible ?? [];
   const items: OrbitItem[] = PAGES.filter((p) => p.key !== 'journal' && seen.includes(p.key)).map((p) => ({ key: p.key, label: t(p.label) }));
-  // Lore (il libro da cui è nata Elayra) c'è sempre, come il Profilo.
-  items.push({ key: 'lore', label: t('nav.lore') });
+  // Lore (il libro da cui è nata Elayra) arriva con il secondo livello del Percorso.
+  if (loreOpen) items.push({ key: 'lore', label: t('nav.lore') });
   items.push({ key: 'profile', label: t('nav.profile') });
   return items;
 }

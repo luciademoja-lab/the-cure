@@ -159,6 +159,8 @@ export async function streamChat(
     onNote?: (content: string) => void;
     /** La Daily Light scritta in chat è stata salvata. */
     onRitual?: (done: { kind: 'morning' | 'evening'; both: boolean }) => void;
+    /** Il messaggio fa pensare che la persona sia in pericolo: si mostrano i numeri di aiuto. */
+    onCrisis?: (kind: 'self' | 'danger') => void;
     /** Campi in più per il server (es. il rituale che si sta scrivendo). */
     extra?: Record<string, unknown>;
     signal?: AbortSignal;
@@ -197,6 +199,8 @@ export async function streamChat(
       if (typeof payload.content === 'string') opts.onNote?.(payload.content);
     } else if (event === 'ritual') {
       opts.onRitual?.(payload);
+    } else if (event === 'crisis') {
+      opts.onCrisis?.(payload.kind);
     } else if (event === 'error') {
       throw new ApiError(502, payload.message || msg('elayraDown'));
     }

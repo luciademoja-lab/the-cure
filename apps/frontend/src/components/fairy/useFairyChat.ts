@@ -26,6 +26,8 @@ export function useFairyChat() {
   const [bubble, setBubble] = useState<FairyBubble | null>(null);
   const [thinking, setThinking] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  /** I numeri di aiuto restano visibili finché la persona non li chiude. */
+  const [crisis, setCrisis] = useState(false);
   const keyRef = useRef(0);
   const nextKey = () => ++keyRef.current;
 
@@ -105,6 +107,7 @@ export function useFairyChat() {
         // Un messaggio in più (es. l'invito alla Forgia): arriva dopo, nella stessa nuvoletta.
         onNote: (text) => update((b) => ({ ...b, content: `${b.content}\n[[pausa]]\n${text}` })),
         onRitual: ritual?.onSaved,
+        onCrisis: () => setCrisis(true),
         extra: ritual ? { ritual: ritual.kind, day: ritual.day } : undefined,
       });
     } catch (e) {
@@ -118,5 +121,5 @@ export function useFairyChat() {
     }
   }, []);
 
-  return { bubble, setBubble, thinking, streaming, greet, send };
+  return { bubble, setBubble, thinking, streaming, greet, send, crisis, closeCrisis: () => setCrisis(false) };
 }

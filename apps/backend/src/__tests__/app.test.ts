@@ -90,6 +90,8 @@ let adminUsers: string[] = [];
 
 let currentPlan = 'free';
 let guestTakes = 0;
+/** Punti luce in più (come forzieri aperti): di base la persona dei test è all'ultimo livello e vede ogni stanza. */
+let extraPoints = 400;
 let guestOk = true;
 let usage: Row[] = [];
 let profileRow: Row = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
@@ -284,7 +286,10 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
   if (url.pathname === '/rest/v1/light_rewards') {
     const page = (url.searchParams.get('page') || '').replace('eq.', '');
     let rows = rewards.filter((r) => !page || r.page === page);
-    if (url.searchParams.get('opened_at') === 'not.is.null') rows = rows.filter((r) => r.opened_at);
+    if (url.searchParams.get('opened_at') === 'not.is.null') {
+      rows = rows.filter((r) => r.opened_at);
+      if (!page && extraPoints) return json([...rows, { page: 'test', points: extraPoints, opened_at: 'x' }]);
+    }
     return json(rows);
   }
   if (url.pathname === '/rest/v1/constellation_claims') return json(myClaims);
@@ -334,6 +339,7 @@ beforeEach(() => {
   myClaims = [];
   currentPlan = 'free';
   guestTakes = 0;
+  extraPoints = 400;
   guestOk = true;
   usage = [];
   profileRow = { nickname: 'Lumira', referral_code: 'abc12345', onboarded_at: '2026-11-01T00:00:00Z' };
@@ -608,6 +614,7 @@ describe('rituali e percorso', () => {
   it('somma i punti luce di diario e rituali e apre i livelli', async () => {
     entries.push({ id: 'e1', light_points: 13 }, { id: 'e2', light_points: 5 });
     rituals.push({ kind: 'morning', day: today, response: 'x', light_points: 5 });
+    extraPoints = 0;
     const res = await request(app).get('/api/progress').set(authed);
     expect(res.body.lightPoints).toBe(23);
     expect(res.body.level).toBe(2);
@@ -617,6 +624,7 @@ describe('rituali e percorso', () => {
   });
 
   it('accetta la riflessione solo sui livelli aperti', async () => {
+    extraPoints = 0;
     const locked = await request(app).post('/api/progress/reflections').set(authed).send({ level: 3, response: 'x' });
     expect(locked.status).toBe(403);
     const ok = await request(app).post('/api/progress/reflections').set(authed).send({ level: 1, response: 'una cosa' });
@@ -750,7 +758,8 @@ describe('piani, pagamenti e Forgia a pagamento', () => {
     currentPlan = 'full';
     const res = await request(app).get('/api/me').set(authed);
     expect(res.body).toMatchObject({ plan: 'full', usage: { used: 2, limit: 1200 }, referralCode: 'abc12345', onboarded: true });
-    expect(res.body.plans.map((p: any) => p.id)).toEqual(['free', 'forgia', 'part', 'full', 'h24']);
+    // Si vende un piano solo (Part time); chi ne ha già un altro lo vede ancora nell'elenco.
+    expect(res.body.plans.map((p: any) => p.id)).toEqual(['free', 'part', 'full']);
     expect(JSON.stringify(res.body.plans)).not.toContain('lookup');
   });
 
@@ -774,6 +783,9 @@ describe('piani, pagamenti e Forgia a pagamento', () => {
     const res = await request(app).post('/api/billing/checkout').set(authed).send({ plan: 'part' });
     expect(res.status).toBe(503);
     expect((await request(app).post('/api/billing/checkout').set(authed).send({ plan: 'gratis' })).status).toBe(400);
+    // Gli altri piani non si possono più comprare.
+    expect((await request(app).post('/api/billing/checkout').set(authed).send({ plan: 'h24' })).status).toBe(400);
+    expect((await request(app).post('/api/billing/checkout').set(authed).send({ plan: 'forgia' })).status).toBe(400);
   });
 
   it('il webhook di Stripe senza firma valida viene rifiutato', async () => {
@@ -1306,5 +1318,70 @@ describe('Lore: Specchio Quantico da sfogliare', () => {
     expect(whole.body.chapters.every((c: Row) => c.open)).toBe(true);
     expect((await request(app).get('/api/lore/chiusura').set(authed)).status).toBe(200);
     expect((await request(app).get('/api/lore/inventato')).status).toBe(404);
+  });
+});
+
+describe('stanze chiuse dal livello del Percorso', () => {
+  it('al primo livello il server non apre Tarocchi, report, Collettivo e Forgia', async () => {
+    extraPoints = 0;
+    for (const path of ['/api/tarot/readings', '/api/reports', '/api/sky', '/api/forge']) {
+      const res = await request(app).get(path).set(authed);
+      expect(res.status, path).toBe(403);
+      expect(res.body.code).toBe('level');
+    }
+    expect((await request(app).get('/api/sky').set(authed)).body.level).toBe(4);
+    expect((await request(app).get('/api/tarot/readings').set(authed)).body.level).toBe(6);
+    const discovery = await request(app).get('/api/discovery').set(authed);
+    expect(discovery.body.level).toBe(1);
+    expect(discovery.body.locked.map((l: Row) => l.page)).toEqual(['tarot', 'synchronicities', 'forge', 'collective']);
+    expect(discovery.body.loreLevel).toBe(2);
+  });
+
+  it('chi amministra vede tutto, per provarlo', async () => {
+    extraPoints = 0;
+    adminUsers.push('user-1');
+    // Un'app nuova: quella dei test ricorda per un minuto chi è amministratrice.
+    expect((await request(createApp()).get('/api/sky').set(authed)).status).toBe(200);
+  });
+});
+
+import { detectCrisis } from '../crisis';
+
+describe('quando qualcuno sta male davvero', () => {
+  it('riconosce le frasi chiare, in italiano e in inglese, e non i discorsi comuni', () => {
+    for (const t of ['non voglio più vivere', 'Vorrei morire stanotte', 'penso al suicidio', 'voglio farla finita', 'mi taglio quando sto così', 'I want to die', 'I keep thinking about killing myself']) {
+      expect(detectCrisis(t), t).toBe('self');
+    }
+    for (const t of ['mi picchia quando beve', 'ho preso troppe pillole', 'I think he is going to kill me']) {
+      expect(detectCrisis(t), t).toBe('danger');
+    }
+    for (const t of ['oggi sono stanca morta', 'ho una giornata difficile', 'muoio dalla voglia di vederti', 'questo lavoro mi uccide']) {
+      expect(detectCrisis(t), t).toBeNull();
+    }
+  });
+
+  it('in chat: risponde anche a limiti finiti, col modello pieno, mostra i numeri e toglie pulsanti e richieste', async () => {
+    usage = Array.from({ length: 300 }, () => ({ kind: 'chat' }));
+    streamReply = 'Sono qui con te.\n[[pagina:tarot]]\n[[consenso]]\nSei al sicuro adesso?';
+    const res = await request(app).post('/api/chat').set(authed).send({ content: 'non voglio più vivere' });
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('event: crisis');
+    expect(streamCalls[0].model).toBe('claude-sonnet-5-5');
+    expect(JSON.stringify(streamCalls[0].system)).toContain('ADESSO CONTA SOLO LA PERSONA');
+    expect(JSON.stringify(streamCalls[0].system)).toContain('02 2327 2327');
+    const done = res.text.split('event: done')[1];
+    expect(done).toContain('Sei al sicuro adesso?');
+    expect(done).not.toContain('[[pagina');
+    expect(done).not.toContain('[[consenso');
+  });
+
+  it('chi visita senza account riceve risposta e numeri anche oltre i tre messaggi', async () => {
+    guestOk = false;
+    const res = await request(app)
+      .post('/api/guest/chat')
+      .send({ messages: ['a', 'b', 'c'].flatMap((c) => [{ role: 'user', content: c }, { role: 'assistant', content: 'ok' }]).concat([{ role: 'user', content: 'voglio farla finita' }]) });
+    expect(res.status).toBe(200);
+    expect(res.body.crisis).toBe('self');
+    expect(JSON.stringify(createCalls.at(-1)?.system)).toContain('ADESSO CONTA SOLO LA PERSONA');
   });
 });

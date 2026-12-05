@@ -847,7 +847,7 @@ function ForgeMission() {
 function RoomPaywall({ matchId, partner }: { matchId: string; partner: string }) {
   const { t, locale } = useTranslation();
   const { account } = useAccount();
-  const [duoPlan, setDuoPlan] = useState<PlanId>('forgia');
+  const [duoPlan, setDuoPlan] = useState<PlanId>('part');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const paid = (account?.plans || []).filter((p) => p.priceCents > 0);
@@ -871,7 +871,7 @@ function RoomPaywall({ matchId, partner }: { matchId: string; partner: string })
     <section className="card forge-card room-paywall">
       <p>{t('forge.paywall.lead')}</p>
       <div className="forge-actions">
-        <button type="button" className="cta-button primary" disabled={busy} onClick={() => checkout({ plan: 'forgia' })}>
+        <button type="button" className="cta-button primary" disabled={busy} onClick={() => checkout({ plan: paid[0]?.id ?? 'part' })}>
           {t('forge.paywall.self')}
         </button>
       </div>

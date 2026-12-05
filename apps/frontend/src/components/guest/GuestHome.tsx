@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n/I18nProvider';
 import { ApiError, publicPost } from '../../lib/api';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { Firefly } from '../fairy/Firefly';
+import { CrisisCard } from '../molecules/CrisisCard';
 import '../fairy/fairy.css';
 import '../fairy/fairy-os.css';
 import './guest.css';
@@ -31,6 +32,9 @@ const STAR_LABEL: Record<StarKey, string> = {
   forge: 'nav.forge',
   lore: 'nav.lore',
 };
+
+/** Il livello del Percorso da cui si apre ogni stanza (lo stesso del server). */
+const STAR_LEVEL: Record<StarKey, number> = { diary: 1, 'daily-light': 1, path: 1, lore: 1, synchronicities: 3, collective: 4, tarot: 6, forge: 7 };
 
 function readTurns(): Turn[] {
   try {
@@ -79,6 +83,8 @@ export function GuestHome() {
   const [error, setError] = useState('');
   /** Quando si tocca una stella, Elayra la racconta (non conta tra i tre messaggi). */
   const [star, setStar] = useState<StarKey | null>(null);
+  /** Se un messaggio fa pensare a un pericolo, i numeri di aiuto restano visibili. */
+  const [crisis, setCrisis] = useState(false);
   const [typed, setTyped] = useState(0);
   const [blocked, setBlocked] = useState(() => {
     try {
@@ -98,7 +104,9 @@ export function GuestHome() {
   const used = turns.filter((x) => x.role === 'user').length;
   const lastElayra = [...turns].reverse().find((x) => x.role === 'assistant')?.content;
   const lastUser = [...turns].reverse().find((x) => x.role === 'user')?.content;
-  const spoken = star ? `${t(`guest.star.${star}`)}${star === 'lore' ? '' : `\n[[pausa]]\n${t('guest.opensInside')}`}` : lastElayra || t('guest.welcome');
+  const starLevel = star ? STAR_LEVEL[star] : 1;
+  const opens = starLevel > 1 ? t('guest.opensAt', { level: starLevel, name: t(`levelGate.name.${starLevel}`) }) : t('guest.opensInside');
+  const spoken = star ? `${t(`guest.star.${star}`)}${star === 'lore' ? '' : `\n[[pausa]]\n${opens}`}` : lastElayra || t('guest.welcome');
   const parts = useMemo(() => splitElayra(spoken).map((p) => p.text).filter(Boolean), [spoken]);
   const full = parts.join('\n\n');
   const done = typed >= full.length && !thinking;
@@ -133,7 +141,8 @@ export function GuestHome() {
     saveTurns(next);
     setThinking(true);
     try {
-      const r = await publicPost<{ content: string }>('/api/guest/chat', { messages: next });
+      const r = await publicPost<{ content: string; crisis?: string }>('/api/guest/chat', { messages: next });
+      if (r.crisis) setCrisis(true);
       const after: Turn[] = [...next, { role: 'assistant', content: r.content }];
       setTurns(after);
       saveTurns(after);
@@ -178,7 +187,7 @@ export function GuestHome() {
             <button
               key={k}
               type="button"
-              className={`guest-star ${k === 'lore' ? 'is-open' : ''} ${star === k ? 'is-on' : ''}`}
+              className={`guest-star ${k === 'lore' ? 'is-open' : ''} ${STAR_LEVEL[k] > 1 ? 'is-far' : ''} ${star === k ? 'is-on' : ''}`}
               style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${(i * 0.37) % 2.4}s` }}
               onClick={() => setStar(k)}
             >
@@ -190,6 +199,7 @@ export function GuestHome() {
       </nav>
 
       <div className="guest-voice">
+        {crisis && <CrisisCard onClose={() => setCrisis(false)} />}
         <Firefly pose={thinking ? 'think' : done ? 'listen' : 'serene'} className="guest-firefly" />
         {lastUser && !star && <p className="guest-user-line">{lastUser}</p>}
         <div className="guest-words" aria-live="polite">

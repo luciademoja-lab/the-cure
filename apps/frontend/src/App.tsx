@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { LevelGate } from './components/auth/LevelGate';
 import { Navbar } from './components/organisms/Navbar';
 import { OrbitNav } from './components/organisms/OrbitNav';
 import { LandingPage } from './pages/LandingPage';
@@ -65,22 +66,30 @@ function App() {
           <Route path="/daily-light" element={<Navigate to="/journal?light=1" replace />} />
           <Route path="/forge" element={
             <ProtectedRoute>
-              <TheForge />
+              <LevelGate page="forge">
+                <TheForge />
+              </LevelGate>
             </ProtectedRoute>
           } />
           <Route path="/tarot" element={
             <ProtectedRoute>
-              <TarotPage />
+              <LevelGate page="tarot">
+                <TarotPage />
+              </LevelGate>
             </ProtectedRoute>
           } />
           <Route path="/synchronicities" element={
             <ProtectedRoute>
-              <SynchronicitiesPage />
+              <LevelGate page="synchronicities">
+                <SynchronicitiesPage />
+              </LevelGate>
             </ProtectedRoute>
           } />
           <Route path="/collective" element={
             <ProtectedRoute>
-              <CollectivePage />
+              <LevelGate page="collective">
+                <CollectivePage />
+              </LevelGate>
             </ProtectedRoute>
           } />
           <Route path="/plans" element={
