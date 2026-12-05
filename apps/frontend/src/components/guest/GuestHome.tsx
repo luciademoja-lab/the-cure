@@ -199,6 +199,8 @@ export function GuestHome() {
       </nav>
 
       <div className="guest-voice">
+        {/* La promessa in una frase: chi arriva deve capire in 5 secondi cosa trova qui. */}
+        <h1 className="guest-promise">{t('guest.promise')}</h1>
         {crisis && <CrisisCard onClose={() => setCrisis(false)} />}
         <Firefly pose={thinking ? 'think' : done ? 'listen' : 'serene'} className="guest-firefly" />
         {lastUser && !star && <p className="guest-user-line">{lastUser}</p>}

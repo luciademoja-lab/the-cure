@@ -6,6 +6,12 @@ export const locales: Locale[] = ['en', 'it'];
 
 export const translations: Record<Locale, TranslationMap> = {
   en: {
+    "profile.reminderTitle": "Morning reminder",
+    "profile.reminder": "Send me the day's question by email every morning",
+    "profile.reminderHint": "One short email around 8:30 with a question to start the day. You can turn it off here or from the email itself.",
+    "profile.reminderOn": "Done: see you tomorrow morning.",
+    "profile.reminderOff": "Morning reminder turned off.",
+    "guest.promise": "Write how you feel. Elayra helps you find the answer within yourself.",
     "crisis.label": "Help now",
     "crisis.lead": "You deserve to talk to a person right now.",
     "crisis.emergency": "if you are in danger right now (emergency, across Europe)",
@@ -1006,6 +1012,12 @@ export const translations: Record<Locale, TranslationMap> = {
     'auth.forgotPassword.backToSignIn': 'Back to Sign In',
   },
   it: {
+    "profile.reminderTitle": "Promemoria del mattino",
+    "profile.reminder": "Mandami ogni mattina la domanda del giorno per email",
+    "profile.reminderHint": "Una email breve verso le 8:30, con una domanda per iniziare la giornata. La spegni da qui o dall'email stessa.",
+    "profile.reminderOn": "Fatto: ci sentiamo domattina.",
+    "profile.reminderOff": "Promemoria del mattino spento.",
+    "guest.promise": "Scrivi come stai. Elayra ti aiuta a trovare la risposta dentro di te.",
     "crisis.label": "Aiuto adesso",
     "crisis.lead": "Meriti di parlare con una persona, adesso.",
     "crisis.emergency": "se sei in pericolo in questo momento",
