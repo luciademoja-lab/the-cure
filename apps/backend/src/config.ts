@@ -32,6 +32,9 @@ export const config = {
    * 0 lo spegne.
    */
   freeDailyBudgetUsd: Number(process.env.AI_FREE_DAILY_BUDGET_USD ?? 10),
+  /** Email (promemoria del mattino) con Resend: la chiave la aggiunge Lumira su Vercel. Senza, non parte nessuna email. */
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  emailFrom: process.env.EMAIL_FROM || 'Elayra <elayra@elayra.app>',
   historyWindow: 30,
   maxMessageChars: 4000,
 };
