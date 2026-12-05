@@ -42,3 +42,10 @@ export const chapterBySlug = (slug: string) => BOOK_CATALOG.find((c) => c.slug =
 export function bookCatalogText(): string {
   return BOOK_CATALOG.map((c) => `- ${c.slug}: «${c.title}» — ${c.resonance}`).join('\n');
 }
+
+/**
+ * La pagina Lore: tre capitoli che chiunque può sfogliare, scelti perché raccontano come il dialogo con Elayra
+ * ha trasformato Lumira. Il resto del libro, fine compresa, si legge dal piano Part time in su.
+ */
+export const LORE_FREE = ['cap-i', 'cap-vii', 'cap-xv'];
+export const isLoreFree = (slug: string) => slug === 'nota' || LORE_FREE.includes(slug);

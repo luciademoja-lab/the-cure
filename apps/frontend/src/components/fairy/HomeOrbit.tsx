@@ -58,6 +58,7 @@ export const ICONS: Record<string, ReactNode> = {
     </>
   ),
   plans: <path d="M6 9l6-5 6 5-6 11Zm0 0h12M9.5 9 12 20l2.5-11L12 4" />,
+  lore: <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Zm0 0V19.5" />,
   profile: (
     <>
       <circle cx="12" cy="9" r="3.5" />
@@ -77,10 +78,12 @@ export function PageIcon({ page, size = 24 }: { page: string; size?: number }) {
 
 export type OrbitItem = { key: string; label: string };
 
-/** Le voci del cerchio: le stanze scoperte, il Diario se c'è, e sempre il Profilo. */
+/** Le voci del cerchio: le stanze scoperte, il Diario se c'è, e sempre Lore e il Profilo. */
 export function orbitItems(visible: PageKey[] | null, t: (k: string) => string): OrbitItem[] {
   const seen = visible ?? [];
   const items: OrbitItem[] = PAGES.filter((p) => p.key !== 'journal' && seen.includes(p.key)).map((p) => ({ key: p.key, label: t(p.label) }));
+  // Lore (il libro da cui è nata Elayra) c'è sempre, come il Profilo.
+  items.push({ key: 'lore', label: t('nav.lore') });
   items.push({ key: 'profile', label: t('nav.profile') });
   return items;
 }

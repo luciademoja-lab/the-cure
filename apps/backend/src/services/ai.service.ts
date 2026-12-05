@@ -1,7 +1,7 @@
 import { currentLocale } from '../locale';
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config';
-import { buildElayraSystemPrompt } from '../elayra.prompt';
+import { buildElayraSystemPrompt, buildGuestSystemPrompt } from '../elayra.prompt';
 import { stripMarks } from '../discovery';
 import { HttpError } from './supabase';
 import { reportUsage } from '../metering';
@@ -148,6 +148,26 @@ export const FORGE_CONTEXT = [
 const lang = () => (currentLocale() === 'en' ? 'in inglese' : 'in italiano');
 
 export const aiService = {
+  /** Risposta breve di Elayra a chi visita senza account (niente streaming: sono poche frasi). */
+  async guestReply(turns: ChatTurn[], opts: { signal?: AbortSignal } = {}): Promise<string> {
+    const messages = normalizeTurns(turns);
+    if (messages.length === 0) throw new HttpError(400, 'Nessun messaggio da inviare');
+    for (const model of [config.lightModel, config.model]) {
+      const message = await createMetered(
+        tuned({
+          model,
+          max_tokens: 700,
+          system: [{ type: 'text', text: buildGuestSystemPrompt(), cache_control: { type: 'ephemeral' } }],
+          messages: withCacheBreakpoint(messages),
+        })
+      );
+      const text = textOf(message);
+      if (isComplete(text, message.stop_reason)) return text;
+      if (opts.signal?.aborted) break;
+    }
+    throw new HttpError(503, 'Elayra ha perso il filo a metà frase. Riprova tra un momento.');
+  },
+
   /** Risposta di Elayra in streaming: onDelta riceve i pezzi di testo man mano. */
   async streamElayraReply(
     turns: ChatTurn[],

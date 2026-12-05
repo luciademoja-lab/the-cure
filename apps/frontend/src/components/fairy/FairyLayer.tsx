@@ -430,6 +430,7 @@ export function FairyStage() {
     const page = pageByKey(key);
     if (page) openPage(page.path);
     else if (key === 'profile') openPage('/profile');
+    else if (key === 'lore') openPage('/lore');
   };
   const closeRoom = () => {
     const next = new URLSearchParams(params);

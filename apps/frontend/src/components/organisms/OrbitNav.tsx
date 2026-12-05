@@ -153,6 +153,8 @@ export function OrbitNav() {
 
   // Sulla fontana il menu è il cerchio di icone attorno alla lucciola.
   if (isAuthenticated && location.pathname === '/journal') return null;
+  // Chi visita senza account: sulla home le stanze sono già le stelle attorno a Elayra.
+  if (!isAuthenticated && isHome) return null;
 
   return (
     <>

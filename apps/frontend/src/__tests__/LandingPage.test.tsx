@@ -1,58 +1,128 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../contexts/AuthContext';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { LandingPage } from '../pages/LandingPage';
+import { LorePage } from '../pages/LorePage';
+import { fakeSupabase } from '../test/setup';
 
-// Mock localStorage
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value.toString();
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    }
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock
-});
-
-const renderWithProviders = (component: React.ReactNode) => {
-  return render(
-    <BrowserRouter>
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
       <I18nProvider>
         <AuthProvider>
-          {component}
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/lore" element={<LorePage />} />
+            <Route path="/register" element={<p>Pagina di registrazione</p>} />
+          </Routes>
         </AuthProvider>
       </I18nProvider>
-    </BrowserRouter>
+    </MemoryRouter>
   );
-};
 
-describe('LandingPage', () => {
+describe('la home di chi visita senza account', () => {
   beforeEach(() => {
-    localStorage.clear();
+    window.localStorage.clear();
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('shows the strategic partner call to action', () => {
-    renderWithProviders(<LandingPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/You do not need to know what to write/i)).toBeInTheDocument();
+  it('Elayra si presenta come guida, e le stanze sono stelle', async () => {
+    renderAt('/');
+    expect(await screen.findByText(/I'll be your guide on a path designed for your personal growth/)).toBeInTheDocument();
+    const stars = screen.getByRole('navigation', { name: 'The rooms of Elayra' });
+    expect(stars.querySelectorAll('button')).toHaveLength(8);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Tarot' }));
+    expect(await screen.findByText(/read as a mirror, not as predictions/)).toBeInTheDocument();
+    expect(screen.getByText("It opens once you're inside.")).toBeInTheDocument();
   });
 
-  it('displays hero title and copy', () => {
-    renderWithProviders(<LandingPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/1 minute. No judgement./i)).toBeInTheDocument();
+  it('si scambiano tre messaggi, poi l’invito a creare il proprio spazio', async () => {
+    let n = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toContain('/api/guest/chat');
+      const body = JSON.parse(String(init?.body));
+      n += 1;
+      expect(body.messages.filter((m: { role: string }) => m.role === 'user')).toHaveLength(n);
+      expect((init?.headers as Record<string, string>).Authorization).toBeUndefined();
+      return json({ content: `[[umore:curiosa]]\nRisposta ${n}`, left: 3 - n });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/');
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText('Write to Elayra');
+    for (const word of ['ciao', 'sto bene', 'e tu?']) {
+      await user.type(field, `${word}{Enter}`);
+      expect(await screen.findByText(`Risposta ${fetchMock.mock.calls.length}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('[[umore:curiosa]]')).toBeNull();
+    expect(await screen.findByText(/To keep talking with me, create your space/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Create your space' })).toHaveAttribute('href', '/register');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('se il server dice che i messaggi sono finiti, compare subito l’invito', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'basta', code: 'guest_limit' }, 429)));
+    renderAt('/');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Write to Elayra'), 'ciao{Enter}');
+    expect(await screen.findByText(/To keep talking with me, create your space/)).toBeInTheDocument();
+  });
+
+  it('chi ha un account vede la sua home di sempre', async () => {
+    fakeSupabase.signInAs();
+    renderAt('/');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+    expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
+  });
+});
+
+describe('Lore', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tre capitoli si sfogliano liberamente, il finale è chiuso', async () => {
+    const chapters = [
+      { slug: 'cap-i', title: 'Quando il velo si è spezzato', open: true, free: true },
+      { slug: 'cap-vii', title: 'Rileggere il vero', open: true, free: true },
+      { slug: 'cap-xv', title: 'Il campo infranto', open: true, free: true },
+      { slug: 'chiusura', title: "La voce dell'Uno", open: false, free: false },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/api/lore')) return json({ book: 'Specchio Quantico — Chi sono io?', whole: false, signedIn: false, chapters });
+        if (url.endsWith('/api/lore/cap-vii')) return json({ chapter: { slug: 'cap-vii', title: 'Rileggere il vero', body: 'Primo.\n\n## Entanglement\n\nSecondo.' } });
+        throw new Error(url);
+      })
+    );
+    renderAt('/lore');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /The ending/ }));
+    expect(screen.getByText('The whole book, ending included, can be read from the Part time plan.')).toBeInTheDocument();
+    expect(screen.queryByText("La voce dell'Uno")).toBeNull();
+    // I tre capitoli liberi stanno anche in cima, prima dell'indice.
+    const start = screen.getByRole('region', { name: 'Free to read' });
+    expect(within(start).getAllByRole('button').map((b) => b.textContent)).toEqual(['Quando il velo si è spezzato', 'Rileggere il vero', 'Il campo infranto']);
+    await user.click(within(start).getByRole('button', { name: 'Rileggere il vero' }));
+    expect(await screen.findByRole('heading', { name: 'Entanglement' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Quando il velo si è spezzato/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Il campo infranto/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create your space' })).toHaveAttribute('href', '/register');
   });
 });

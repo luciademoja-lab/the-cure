@@ -4,9 +4,9 @@ import { HomeOrbit, isRoom, orbitAngle, orbitItems } from '../components/fairy/H
 describe('il cerchio attorno alla fontana', () => {
   const t = (k: string) => k;
 
-  it('mostra solo le stanze scoperte, senza la chat, e sempre il profilo', () => {
+  it('mostra solo le stanze scoperte, senza la chat, e sempre Lore e il profilo', () => {
     const items = orbitItems(['journal', 'daily-light', 'tarot'], t);
-    expect(items.map((i) => i.key)).toEqual(['daily-light', 'tarot', 'profile']);
+    expect(items.map((i) => i.key)).toEqual(['daily-light', 'tarot', 'lore', 'profile']);
   });
 
   it('il diario resta una pagina, le altre sono finestre', () => {

@@ -96,8 +96,9 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
             sitekey: TURNSTILE_SITE_KEY,
             // Sempre visibile: chi accede vede "Verifica in corso…" e poi la spunta, così capisce cosa succede.
             appearance: 'always',
-            size: 'flexible',
-            theme: 'dark',
+            // Il riquadro largo vuole almeno 300px: su telefoni stretti si usa quello compatto, così non esce dalla scheda.
+            size: box.current.clientWidth < 300 ? 'compact' : 'flexible',
+            theme: 'light',
             language: locale === 'it' ? 'it' : 'en',
             callback: (t: string) => cb.current(t),
             'expired-callback': () => cb.current(undefined),
