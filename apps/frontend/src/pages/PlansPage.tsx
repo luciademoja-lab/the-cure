@@ -114,7 +114,8 @@ export function PlansPage() {
                 <li className={plan.forgeRooms ? '' : 'off'}>{t('plans.rooms')}</li>
                 <li className={plan.forgeElayra ? '' : 'off'}>{t('plans.roomsElayra')}</li>
                 <li className={['part', 'full', 'h24'].includes(plan.id) ? '' : 'off'}>{t('plans.dictation')}</li>
-                <li className={plan.id === 'h24' ? '' : 'off'}>{t('plans.elayraVoice')}</li>
+                {/* La voce di Elayra è solo nel piano H24: se non è in vendita, la riga non si mostra. */}
+                {account.plans.some((p) => p.id === 'h24') && <li className={plan.id === 'h24' ? '' : 'off'}>{t('plans.elayraVoice')}</li>}
               </ul>
               {isCurrent ? (
                 <p className="plan-badge">{t('plans.yourPlan')}</p>
