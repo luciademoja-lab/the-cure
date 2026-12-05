@@ -415,3 +415,72 @@ footer.site-footer {
   .auth-container { padding: 1.75rem 1.25rem; border-radius: 20px; }
 }
 .auth-divider { text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+
+/* ── Una stanza ancora chiusa dal livello del Percorso ── */
+.level-gate {
+  width: min(34rem, 100%);
+  margin: 0 auto;
+  padding: 5rem 1.5rem 4rem;
+  box-sizing: border-box;
+  text-align: center;
+}
+.level-gate-mark { margin: 0 0 1rem; font-size: 2rem; color: var(--amber); }
+.level-gate h1 {
+  margin: 0 0 1rem;
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  line-height: 1.2;
+  color: var(--ink);
+}
+.level-gate p { color: var(--ink-soft); line-height: 1.6; }
+.level-gate-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem 1.4rem; margin-top: 1.8rem; }
+.level-gate-main {
+  padding: 0.7rem 1.3rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fbf3e2;
+  text-decoration: none;
+  font-weight: 600;
+}
+.level-gate-quiet { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── I numeri di aiuto: chiari, calmi, sempre leggibili sopra l'ombra ── */
+.crisis-card {
+  position: relative;
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: 1.1rem 1.25rem 1rem;
+  border-radius: 18px;
+  background: #fbf3e2;
+  color: #2b2723;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.crisis-lead { margin: 0 2rem 0.7rem 0; font-weight: 600; font-size: 1.02rem; }
+.crisis-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.55rem; }
+.crisis-card li { line-height: 1.4; font-size: 0.92rem; color: #4b443c; }
+.crisis-card li a {
+  display: inline-block;
+  margin-right: 0.35rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #7a3b14;
+  text-decoration: none;
+}
+.crisis-card li a:hover, .crisis-card li a:focus-visible { text-decoration: underline; }
+.crisis-abroad { margin: 0.8rem 0 0; font-size: 0.85rem; color: #4b443c; }
+.crisis-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.6rem;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(43, 39, 35, 0.06);
+  color: #2b2723;
+  font-size: 1.1rem;
+  cursor: pointer;
+}

@@ -34,6 +34,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
 
 export const PAID_PLANS: PlanId[] = ['forgia', 'part', 'full', 'h24'];
 
+/**
+ * Per ora si vende un piano solo: Part time. Gli altri restano nel codice (e valgono per chi li ha già o li riceve
+ * in regalo dal backoffice), ma non si mostrano e non si possono comprare. Per rimetterli in vendita basta aggiungerli qui.
+ */
+export const PLANS_ON_SALE: PlanId[] = ['free', 'part'];
+
 /** Sconto quando si paga anche l'abbonamento di un'altra persona della Forgia: 20% sul totale dei due. */
 export const DUO_COUPON_ID = 'elayra_duo_20';
 export const DUO_PERCENT_OFF = 20;

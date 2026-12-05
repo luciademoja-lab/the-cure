@@ -48,8 +48,13 @@ export const pageByPath = (path: string) => PAGES.find((p) => p.path === path);
 
 /** Un forziere ancora chiuso: la stanza appena sbloccata e i punti luce che contiene. */
 export type Reward = { page: PageKey; points: number };
-type State = { visible: PageKey[] | null; rewards: Reward[] };
-let state: State = { visible: null, rewards: [] };
+/** Il livello del Percorso raggiunto e le stanze che restano chiuse finché non si arriva al loro livello. */
+export type Levels = { level: number; locked: { page: PageKey; level: number }[]; loreLevel: number };
+type State = { visible: PageKey[] | null; rewards: Reward[]; levels: Levels | null };
+let state: State = { visible: null, rewards: [], levels: null };
+type DiscoveryResponse = { visible: PageKey[]; rewards?: Reward[]; level?: number; locked?: Levels['locked']; loreLevel?: number };
+const levelsOf = (d: DiscoveryResponse): Levels | null =>
+  typeof d.level === 'number' ? { level: d.level, locked: d.locked ?? [], loreLevel: d.loreLevel ?? 2 } : state.levels;
 const listeners = new Set<(s: State) => void>();
 const emit = (next: State) => {
   state = next;
@@ -70,8 +75,8 @@ const isAal2 = async () => {
 export async function loadDiscovery(): Promise<void> {
   if (!(await isAal2())) return;
   try {
-    const data = await apiGet<{ visible: PageKey[]; rewards?: Reward[] }>('/api/discovery');
-    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards });
+    const data = await apiGet<DiscoveryResponse>('/api/discovery');
+    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards, levels: levelsOf(data) });
   } catch {
     /* il menu resta com'è */
   }
@@ -82,15 +87,15 @@ export async function markDiscovered(key: PageKey): Promise<void> {
   if (state.visible?.includes(key)) return;
   if (!(await isAal2())) return;
   try {
-    const data = await apiPost<{ visible: PageKey[]; rewards?: Reward[] }>('/api/discovery', { page: key });
-    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards });
+    const data = await apiPost<DiscoveryResponse>('/api/discovery', { page: key });
+    emit({ visible: data.visible, rewards: data.rewards ?? state.rewards, levels: levelsOf(data) });
   } catch {
     /* riproverà alla prossima visita */
   }
 }
 
 export function resetDiscovery() {
-  emit({ visible: null, rewards: [] });
+  emit({ visible: null, rewards: [], levels: null });
 }
 
 /** Apre il forziere: i punti luce entrano nel totale. Restituisce i punti e il nuovo totale. */
@@ -127,4 +132,24 @@ export function useDiscovery(): PageKey[] | null {
     };
   }, []);
   return s.visible;
+}
+
+/** Il livello del Percorso e le stanze ancora chiuse; null finché non si sa. */
+export function useLevels(): Levels | null {
+  const [s, setS] = useState(state);
+  useEffect(() => {
+    listeners.add(setS);
+    setS(state);
+    return () => {
+      listeners.delete(setS);
+    };
+  }, []);
+  return s.levels;
+}
+
+/** Il livello da cui si apre una stanza, se oggi è ancora chiusa; null se è aperta (o se non si sa ancora). */
+export function lockedLevel(levels: Levels | null, page: PageKey | 'lore'): number | null {
+  if (!levels) return null;
+  if (page === 'lore') return levels.level >= levels.loreLevel ? null : levels.loreLevel;
+  return levels.locked.find((l) => l.page === page)?.level ?? null;
 }

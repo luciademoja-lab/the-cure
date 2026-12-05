@@ -1,3 +1,4 @@
+import { calmReply, CRISIS_CONTEXT, detectCrisis } from './crisis';
 import { createHash } from 'crypto';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
@@ -5,7 +6,7 @@ import { config } from './config';
 import { aiService, ChatTurn } from './services/ai.service';
 import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
-import { isPlanId, PLANS, PlanId, startOfMonthUtc } from './plans';
+import { isPlanId, PLANS, PlanId, startOfMonthUtc, PLANS_ON_SALE } from './plans';
 import { buildProgress, CHEST_LIGHT_POINTS, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
 import { chatLanguage, currentLocale, localeMiddleware, translateError } from './locale';
 import { meteringMiddleware, setMeteredUser, setUsageSink } from './metering';
@@ -24,6 +25,10 @@ import {
   visiblePages,
   canOpen,
   stripMarks,
+  PAGE_LEVEL,
+  levelAllows,
+  lockedByLevel,
+  LORE_LEVEL,
 } from './discovery';
 import { stampNow, stampPast } from './timeline';
 import { GUEST_MESSAGES } from './elayra.prompt';
@@ -283,6 +288,25 @@ export function createApp() {
   // ── Scoperta dell'app: il menu si accende pagina per pagina ─────────────
 
   /** La giornata di oggi nell'ora della persona: rituali, carte, punti e domande aperte del Percorso. */
+  /** Il livello del Percorso raggiunto. Chi amministra l'app vede tutte le stanze, per provarle. */
+  const levelFor = async (user: AuthedUser): Promise<number> => {
+    if (await isAdmin(user.id).catch(() => false)) return 7;
+    return (await loadProgress(user)).level;
+  };
+  /** Una stanza chiusa dal livello: il server non risponde finché la persona non ci arriva. */
+  const levelGate = (page: keyof typeof PAGE_LEVEL) => async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      const level = await levelFor((req as AuthedRequest).user);
+      if (!levelAllows(page, level)) {
+        next(Object.assign(new HttpError(403, 'Questa stanza si apre più avanti nel Percorso.'), { code: 'level', level: PAGE_LEVEL[page] }));
+        return;
+      }
+      next();
+    } catch (e) {
+      next(e);
+    }
+  };
+
   const loadToday = async (user: AuthedUser, timeZone: string): Promise<DiscoveryFacts['today']> => {
     const day = localDay(new Date(), timeZone);
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date()));
@@ -305,6 +329,7 @@ export function createApp() {
 
   const loadDiscovery = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts> => {
     const today = timeZone ? loadToday(user, timeZone).catch(() => undefined) : Promise.resolve(undefined);
+    const level = levelFor(user);
     const [profile, entries, tarot, days, rituals, bookReads, forge] = await Promise.all([
       db<{
         discovered_pages: string[] | null;
@@ -323,6 +348,7 @@ export function createApp() {
       ),
     ]);
     return {
+      level: await level,
       rituals: rituals.count ?? 0,
       discovered: cleanDiscovered(profile.data?.[0]?.discovered_pages),
       journalEntries: entries.count ?? 0,
@@ -391,7 +417,7 @@ export function createApp() {
     route(async (req, res) => {
       const facts = await loadDiscovery(req.user);
       const visible = visiblePages(facts);
-      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible) });
+      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible), level: facts.level ?? 1, locked: lockedByLevel(facts.level), loreLevel: LORE_LEVEL });
     })
   );
 
@@ -426,7 +452,7 @@ export function createApp() {
       // Sincronicità e Forgia entrano nel menu solo quando sono pronte, anche se la persona ci arriva da un link.
       const before = await loadDiscovery(req.user);
       if (!canOpen(page, before)) {
-        res.json({ pages: PAGE_KEYS, visible: visiblePages(before) });
+        res.json({ pages: PAGE_KEYS, visible: visiblePages(before), level: before.level ?? 1, locked: lockedByLevel(before.level), loreLevel: LORE_LEVEL });
         return;
       }
       const { data } = await db<{ discovered_pages: string[] | null }[]>(req.user, 'profiles?select=discovered_pages');
@@ -437,7 +463,7 @@ export function createApp() {
       }
       const facts = await loadDiscovery(req.user);
       const visible = visiblePages(facts);
-      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible) });
+      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible), level: facts.level ?? 1, locked: lockedByLevel(facts.level), loreLevel: LORE_LEVEL });
     })
   );
 
@@ -469,7 +495,10 @@ export function createApp() {
         usage: { used: account.used, limit: account.plan.monthlyMessages },
         subscription: sub?.[0] || null,
         grants: grants || [],
-        plans: Object.values(PLANS).map(({ stripeLookupKey: _k, ...p }) => p),
+        // Si mostrano solo i piani in vendita, più quello che la persona ha già (anche se non è più in vendita).
+        plans: Object.values(PLANS)
+          .filter((p) => PLANS_ON_SALE.includes(p.id) || p.id === account.plan.id)
+          .map(({ stripeLookupKey: _k, ...p }) => p),
       });
     })
   );
@@ -614,7 +643,7 @@ export function createApp() {
     requireAuth,
     route(async (req, res) => {
       const plan = req.body?.plan;
-      if (!isPlanId(plan) || plan === 'free') throw new HttpError(400, 'Piano non valido');
+      if (!isPlanId(plan) || plan === 'free' || !PLANS_ON_SALE.includes(plan)) throw new HttpError(400, 'Piano non valido');
       const sponsorMatchId = typeof req.body?.sponsorMatchId === 'string' ? req.body.sponsorMatchId : '';
       if (await activeSubscription(req.user.id)) {
         throw new HttpError(409, 'Hai già un abbonamento: puoi cambiarlo da “Gestisci abbonamento”.');
@@ -1001,9 +1030,13 @@ export function createApp() {
       if (content.length > config.maxMessageChars) throw new HttpError(413, 'Il messaggio è troppo lungo');
 
       const account = await loadAccount(req.user);
-      requireQuota(account);
-      await requireFreeBudget(account);
-      const model = account.plan.tier === 'full' ? config.model : config.lightModel;
+      // Chi scrive che sta male davvero riceve sempre una risposta, con il modello migliore, anche a limiti finiti.
+      const crisis = detectCrisis(content);
+      if (!crisis) {
+        requireQuota(account);
+        await requireFreeBudget(account);
+      }
+      const model = crisis || account.plan.tier === 'full' ? config.model : config.lightModel;
 
       // La Daily Light scritta in chat: il messaggio diventa anche l'intenzione del mattino o la chiusura della sera.
       let ritualDone: { kind: 'morning' | 'evening'; both: boolean } | null = null;
@@ -1013,7 +1046,8 @@ export function createApp() {
         try {
           await saveRitual(req.user, kind, content, day);
           const today = await ritualsOfDay(req.user, day);
-          ritualDone = { kind, both: Boolean(today.morning && today.evening) };
+          // Con entrambi i rituali arrivano le tre carte, ma solo da quando i Tarocchi sono aperti (La Fiamma).
+          ritualDone = { kind, both: Boolean(today.morning && today.evening) && levelAllows('tarot', await levelFor(req.user)) };
         } catch (e) {
           // Già fatto oggi: il messaggio resta una normale frase della conversazione.
           if (!(e instanceof HttpError && e.status === 409)) throw e;
@@ -1021,9 +1055,11 @@ export function createApp() {
       }
 
       // Dove si trova la persona nella scoperta dell'app: se manca, Elayra risponde lo stesso.
-      const discovery = await loadDiscovery(req.user, timeZoneOf(req))
-        .then(discoveryContext)
-        .catch(() => undefined);
+      const discovery = crisis
+        ? CRISIS_CONTEXT
+        : await loadDiscovery(req.user, timeZoneOf(req))
+            .then(discoveryContext)
+            .catch(() => undefined);
 
       const { data: recent } = await db<MessageRow[]>(
         req.user,
@@ -1065,12 +1101,14 @@ export function createApp() {
         res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
       };
       send('user', { id: saved?.[0]?.id });
+      // Il riquadro con i numeri di aiuto compare subito, prima ancora della risposta.
+      if (crisis) send('crisis', { kind: crisis });
       if (ritualDone) send('ritual', ritualDone);
 
       const abort = new AbortController();
 
       try {
-        const reply = await aiService.streamElayraReply([...history, { role: 'user', content: stampedNow }], {
+        const raw = await aiService.streamElayraReply([...history, { role: 'user', content: stampedNow }], {
           nickname: account.nickname,
           hasHistory: history.length > 0,
           personalNotes: account.elayraNotes,
@@ -1080,6 +1118,7 @@ export function createApp() {
           signal: abort.signal,
           model,
         });
+        const reply = crisis ? calmReply(raw) : raw;
         await recordUsage(req.user, 'chat', model);
         const { data: assistant } = await db<MessageRow[]>(req.user, 'chat_messages', {
           method: 'POST',
@@ -1098,13 +1137,13 @@ export function createApp() {
           await db(req.user, `profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: asked }).catch(() => undefined);
         }
         // La persona ha detto qualcosa sull'app: Elayra lo riassume, in forma anonima, nella bacheca di Lumira.
-        if (/\[\[\s*nota\s*\]\]/i.test(reply)) {
+        if (!crisis && /\[\[\s*nota\s*\]\]/i.test(reply)) {
           await collectFeedback(req.user, [...history, { role: 'user', content }, { role: 'assistant', content: reply }]);
         }
 
         // Ogni tanto Elayra valuta se c'è un progetto da portare nella Forgia. Un errore qui non rovina la chat.
         try {
-          const invite = await maybeProposeForge(req.user, [...history, { role: 'user', content }]);
+          const invite = crisis ? null : await maybeProposeForge(req.user, [...history, { role: 'user', content }]);
           if (invite) send('elayra', { content: invite });
         } catch (e) {
           console.error('Forge check error:', e instanceof Error ? e.message : e);
@@ -1302,7 +1341,7 @@ export function createApp() {
       if (t && visiblePages(facts).includes('daily-light')) {
         if (!t.morning && t.hour >= 5 && t.hour < 17) nudges.push({ kind: 'morning', page: 'daily-light', day });
         if (!t.evening && (t.hour >= 17 || t.hour < 4)) nudges.push({ kind: 'evening', page: 'daily-light', day });
-        if (t.morning && t.evening && !t.tarot && !optOut) nudges.push({ kind: 'tarot', page: 'tarot', day });
+        if (t.morning && t.evening && !t.tarot && !optOut && levelAllows('tarot', facts.level)) nudges.push({ kind: 'tarot', page: 'tarot', day });
       }
       if (latest.data?.[0]?.day === yesterday) nudges.push({ kind: 'diary', page: 'diary', day: yesterday });
       res.json({ nudges });
@@ -1398,6 +1437,7 @@ export function createApp() {
   app.get(
     '/api/forge',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       res.json(await forgeState(req.user));
     })
@@ -1410,6 +1450,7 @@ export function createApp() {
   app.post(
     '/api/forge/draft',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       const hint = typeof req.body?.hint === 'string' ? req.body.hint.trim().slice(0, 600) : '';
       const turns = await recentWords(req.user, 40);
@@ -1426,6 +1467,7 @@ export function createApp() {
   app.patch(
     '/api/forge/projects/:id',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       const current = await projectOf(req.user, String(req.params.id));
       const action = req.body?.action;
@@ -1467,6 +1509,7 @@ export function createApp() {
   app.post(
     '/api/forge/projects/:id/rewrite',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       const current = await projectOf(req.user, String(req.params.id));
       const turns = await recentWords(req.user, 60);
@@ -1480,6 +1523,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/search',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       const project = typeof req.body?.projectId === 'string' && UUID.test(req.body.projectId) ? req.body.projectId : null;
       const { data: found } = await db<number>(req.user, 'rpc/forge_find_matches', { method: 'POST', body: { p_project: project } });
@@ -1490,6 +1534,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/:id/respond',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       if (typeof req.body?.accept !== 'boolean') throw new HttpError(400, 'Risposta non valida');
@@ -1501,6 +1546,7 @@ export function createApp() {
   app.get(
     '/api/forge/matches/:id/messages',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       const { data } = await db<ForgeMessageRow[]>(
@@ -1521,6 +1567,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/:id/messages',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
@@ -1546,6 +1593,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/:id/elayra',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       const request = typeof req.body?.request === 'string' ? req.body.request.trim() : '';
@@ -1591,6 +1639,7 @@ export function createApp() {
   app.get(
     '/api/forge/liria',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       const account = await loadAccount(req.user);
       const eligible = Boolean(account.plan.forgeElayra);
@@ -1607,6 +1656,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/:id/liria/brief',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 2000) : '';
@@ -1636,6 +1686,7 @@ export function createApp() {
   app.post(
     '/api/forge/matches/:id/liria/confirm',
     requireAuth,
+    levelGate('forge'),
     route(async (req, res) => {
       if (!UUID.test(req.params.id)) throw new HttpError(400, 'Identificativo non valido');
       const brief = typeof req.body?.brief === 'string' ? req.body.brief.trim() : '';
@@ -1663,6 +1714,7 @@ export function createApp() {
   app.get(
     '/api/sky',
     requireAuth,
+    levelGate('collective'),
     route(async (req, res) => {
       const { data } = await db(req.user, 'rpc/sky_state', { method: 'POST', body: {} });
       res.json(data);
@@ -1672,6 +1724,7 @@ export function createApp() {
   app.post(
     '/api/sky/claim',
     requireAuth,
+    levelGate('collective'),
     route(async (req, res) => {
       const id = typeof req.body?.constellation === 'string' ? req.body.constellation : '';
       if (!/^[A-Za-z]{2,4}$/.test(id)) throw new HttpError(400, 'Costellazione non valida');
@@ -1739,7 +1792,8 @@ export function createApp() {
       res.json({
         day,
         optOut,
-        eligible: Boolean(rituals.morning && rituals.evening),
+        // Le carte arrivano solo da La Fiamma in poi: prima i rituali bastano a sé stessi.
+        eligible: Boolean(rituals.morning && rituals.evening) && levelAllows('tarot', await levelFor(req.user)),
         reading: row && row.reading ? tarotView(row) : null,
       });
     })
@@ -1925,28 +1979,31 @@ export function createApp() {
         .filter((m) => m.content);
       const mine = turns.filter((t) => t.role === 'user');
       if (!mine.length || turns[turns.length - 1].role !== 'user') throw new HttpError(400, 'Il messaggio è vuoto');
-      if (mine.length > GUEST_MESSAGES) {
+      if (mine.length > GUEST_MESSAGES && !detectCrisis(mine[mine.length - 1].content)) {
         throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
       }
       if (mine.some((t) => t.content.length > 800) || turns.some((t) => t.content.length > 4000)) {
         throw new HttpError(413, 'Il messaggio è troppo lungo');
       }
+      // Chi scrive che sta male riceve sempre una risposta, anche oltre i tre messaggi.
+      const crisis = detectCrisis(mine[mine.length - 1].content);
       const { data: ok } = await adminDb<boolean>('rpc/guest_chat_take', {
         method: 'POST',
         // Un piccolo margine per chi ricarica la pagina; e un tetto per tutti, per i costi.
         body: { p_visitor: visitorOf(req), p_per_visitor: GUEST_MESSAGES + 3, p_per_day: 1500 },
       });
-      if (ok !== true) {
+      if (ok !== true && !crisis) {
         throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
       }
-      const reply = await aiService.guestReply(turns.slice(-2 * GUEST_MESSAGES));
-      res.json({ content: reply, left: Math.max(0, GUEST_MESSAGES - mine.length) });
+      const reply = await aiService.guestReply(turns.slice(-2 * GUEST_MESSAGES), { crisis: Boolean(crisis) });
+      res.json({ content: crisis ? calmReply(reply) : reply, left: Math.max(0, GUEST_MESSAGES - mine.length), ...(crisis ? { crisis } : {}) });
     })
   );
 
   app.get(
     '/api/tarot/readings',
     requireAuth,
+    levelGate('tarot'),
     route(async (req, res) => {
       const { data } = await db<TarotRow[]>(
         req.user,
@@ -1969,6 +2026,7 @@ export function createApp() {
   app.post(
     '/api/tarot/reading',
     requireAuth,
+    levelGate('tarot'),
     route(async (req, res) => {
       const day = parseDay(req.body?.day);
       const rituals = await ritualsOfDay(req.user, day);
@@ -2073,6 +2131,7 @@ export function createApp() {
   app.get(
     '/api/reports',
     requireAuth,
+    levelGate('tarot'),
     route(async (req, res) => {
       const [account, basics] = await Promise.all([loadAccount(req.user), reportBasics(req.user)]);
       const included = account.plan.id !== 'free';
@@ -2103,6 +2162,7 @@ export function createApp() {
   app.post(
     '/api/reports/checkout',
     requireAuth,
+    levelGate('tarot'),
     route(async (req, res) => {
       const { period } = await periodFromBody(req.user, req.body);
       const access = await reportAccess(req.user, period);
@@ -2116,6 +2176,7 @@ export function createApp() {
   app.post(
     '/api/reports/generate',
     requireAuth,
+    levelGate('tarot'),
     route(async (req, res) => {
       const { period, basics } = await periodFromBody(req.user, req.body);
       const existing = basics.byKey.get(period.id);
@@ -2222,8 +2283,8 @@ export function createApp() {
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return res.end();
     if (err instanceof HttpError) {
-      const code = (err as HttpError & { code?: string }).code;
-      return res.status(err.status).json(code ? { error: err.message, code } : { error: err.message });
+      const { code, level } = err as HttpError & { code?: string; level?: number };
+      return res.status(err.status).json(code ? { error: err.message, code, ...(level ? { level } : {}) } : { error: err.message });
     }
     console.error('Unhandled error:', err instanceof Error ? err.message : err);
     // Gli errori di Stripe hanno un tipo che inizia con "Stripe": si dice che il pagamento non è partito.

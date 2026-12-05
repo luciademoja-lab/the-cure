@@ -61,10 +61,27 @@ import { discoveryContext, stripMarks, visiblePages } from '../discovery';
 
 describe('scoperta', () => {
   it('i Tarocchi si aprono da soli con la prima lettura', () => {
-    expect(visiblePages({ discovered: ['journal'], hasTarotReading: true })).toEqual(['journal', 'tarot']);
+    expect(visiblePages({ discovered: ['journal'], hasTarotReading: true, level: 6 })).toEqual(['journal', 'tarot']);
+  });
+  it('le stanze restano chiuse finché il livello non le apre, anche se già visitate', () => {
+    const all = ['journal', 'diary', 'daily-light', 'path', 'tarot', 'synchronicities', 'forge', 'collective', 'plans'] as const;
+    const facts = { discovered: [...all], hasTarotReading: true };
+    expect(visiblePages({ ...facts, level: 1 })).toEqual(['journal', 'diary', 'daily-light', 'path', 'plans']);
+    expect(visiblePages({ ...facts, level: 3 })).toContain('synchronicities');
+    expect(visiblePages({ ...facts, level: 4 })).toContain('collective');
+    expect(visiblePages({ ...facts, level: 5 })).not.toContain('tarot');
+    expect(visiblePages({ ...facts, level: 6 })).toContain('tarot');
+    expect(visiblePages({ ...facts, level: 6 })).not.toContain('forge');
+    expect(visiblePages({ ...facts, level: 7 })).toEqual([...all]);
+    const ctx = discoveryContext({ ...facts, discovered: ['journal'], journalEntries: 5, activeDays: 9, level: 1 });
+    expect(ctx).toContain('STANZE ANCORA CHIUSE DAL LIVELLO');
+    expect(ctx).toContain('Tarocchi [tarot] dal livello 6 (La Fiamma)');
+    expect(ctx).toContain('La Forgia [forge] dal livello 7 (La Forgia)');
+    expect(ctx).not.toContain('synchronicities: PRONTA');
+    expect(ctx).not.toMatch(/Si possono aprire a richiesta: [^.]*Tarocchi/);
   });
   it('la Sincronicità è pronta solo con abbastanza pagine', () => {
-    const base = { discovered: ['journal' as const], hasTarotReading: false, activeDays: 1 };
+    const base = { discovered: ['journal' as const], hasTarotReading: false, activeDays: 1, level: 3 };
     expect(discoveryContext({ ...base, journalEntries: 1 })).toContain('synchronicities: NON ancora');
     expect(discoveryContext({ ...base, journalEntries: 3 })).toContain('synchronicities: PRONTA');
   });
@@ -76,7 +93,7 @@ describe('scoperta', () => {
 import { nextGuideStep } from '../discovery';
 
 describe('primi passi della guida', () => {
-  const base = { discovered: ['journal' as const], hasTarotReading: false, activeDays: 1, journalEntries: 0 };
+  const base = { discovered: ['journal' as const], hasTarotReading: false, activeDays: 1, journalEntries: 0, level: 7 };
   it('segue l’ordine: Daily Light, poi la pagina di mezzanotte, poi i Tarocchi comparsi', () => {
     expect(nextGuideStep(base)).toContain('Daily Light');
     expect(nextGuideStep({ ...base, discovered: ['journal', 'daily-light'] })).toContain('mezzanotte');

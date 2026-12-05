@@ -8,12 +8,13 @@ import { apiGet } from '../../lib/api';
 import { TarotStar } from '../tarot/TarotStar';
 import { TarotModal } from '../tarot/TarotModal';
 import type { Account } from '../../contexts/AccountContext';
-import { markDiscovered, pageByKey, useDiscovery } from '../../lib/discovery';
+import { markDiscovered, pageByKey, useDiscovery, lockedLevel, useLevels } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
 import { TextArea } from '../atoms/TextArea';
 import { DictationButton } from '../atoms/DictationButton';
 import { appendDictated } from '../../hooks/useDictation';
+import { CrisisCard } from '../molecules/CrisisCard';
 import { Firefly } from './Firefly';
 import { FountainScene, fountainLayout } from './FountainScene';
 import { FairyPose, fairySignals } from './fairySignals';
@@ -437,7 +438,8 @@ export function FairyStage() {
     next.delete('open');
     setParams(next);
   };
-  const items = orbitItems(visible, t);
+  const levels = useLevels();
+  const items = orbitItems(visible, t, !lockedLevel(levels, 'lore'));
 
   const startRitual = (kind: 'morning' | 'evening') => {
     void markDiscovered('daily-light');
@@ -586,6 +588,7 @@ export function FairyStage() {
       {/* Quando Elayra parla, lo schermo si oscura come in ombra e le sue parole stanno al centro, sopra a tutto. */}
       {showBubble && <div className="fairy-shade" onClick={() => sleep(true)} aria-hidden="true" />}
       <div className={`fairy-stage ${showBubble ? 'is-speaking' : ''}`}>
+      {chat.crisis && <CrisisCard onClose={chat.closeCrisis} />}
       {showBubble && (
         <div
           ref={bubbleRef}

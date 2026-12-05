@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nextAction, type DiscoveryFacts } from '../discovery';
 import { chatLanguage } from '../locale';
 
-const base: DiscoveryFacts = { discovered: ['journal', 'daily-light'], journalEntries: 0, hasTarotReading: false, activeDays: 1 };
+const base: DiscoveryFacts = { discovered: ['journal', 'daily-light'], journalEntries: 0, hasTarotReading: false, activeDays: 1, level: 7 };
 const today = (t: Partial<NonNullable<DiscoveryFacts['today']>>) => ({
   ...base,
   today: { hour: 10, morning: false, evening: false, tarot: false, lightPoints: 0, nextLevelAt: 20, openQuestion: null, ...t },

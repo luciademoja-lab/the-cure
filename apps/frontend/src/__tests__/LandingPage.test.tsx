@@ -47,7 +47,9 @@ describe('la home di chi visita senza account', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Tarot' }));
     expect(await screen.findByText(/read as a mirror, not as predictions/)).toBeInTheDocument();
-    expect(screen.getByText("It opens once you're inside.")).toBeInTheDocument();
+    expect(screen.getByText('It opens at level 6 of the Path, The Flame.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Diary' }));
+    expect(await screen.findByText("It opens once you're inside.")).toBeInTheDocument();
   });
 
   it('si scambiano tre messaggi, poi l’invito a creare il proprio spazio', async () => {
@@ -73,6 +75,16 @@ describe('la home di chi visita senza account', () => {
     expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
     expect(screen.getByRole('link', { name: 'Create your space' })).toHaveAttribute('href', '/register');
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('se un messaggio fa pensare a un pericolo, compaiono i numeri di aiuto', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ content: 'Sono qui con te. Sei al sicuro adesso?', left: 2, crisis: 'self' })));
+    renderAt('/');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Write to Elayra'), 'non voglio più vivere{Enter}');
+    const card = await screen.findByRole('alert', { name: 'Help now' });
+    expect(within(card).getByRole('link', { name: '112' })).toHaveAttribute('href', 'tel:112');
+    expect(within(card).getByRole('link', { name: '02 2327 2327' })).toHaveAttribute('href', 'tel:+390223272327');
   });
 
   it('se il server dice che i messaggi sono finiti, compare subito l’invito', async () => {

@@ -2,6 +2,7 @@ import { currentLocale } from '../locale';
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config';
 import { buildElayraSystemPrompt, buildGuestSystemPrompt } from '../elayra.prompt';
+import { CRISIS_CONTEXT } from '../crisis';
 import { stripMarks } from '../discovery';
 import { HttpError } from './supabase';
 import { reportUsage } from '../metering';
@@ -149,7 +150,7 @@ const lang = () => (currentLocale() === 'en' ? 'in inglese' : 'in italiano');
 
 export const aiService = {
   /** Risposta breve di Elayra a chi visita senza account (niente streaming: sono poche frasi). */
-  async guestReply(turns: ChatTurn[], opts: { signal?: AbortSignal } = {}): Promise<string> {
+  async guestReply(turns: ChatTurn[], opts: { signal?: AbortSignal; crisis?: boolean } = {}): Promise<string> {
     const messages = normalizeTurns(turns);
     if (messages.length === 0) throw new HttpError(400, 'Nessun messaggio da inviare');
     for (const model of [config.lightModel, config.model]) {
@@ -157,7 +158,10 @@ export const aiService = {
         tuned({
           model,
           max_tokens: 700,
-          system: [{ type: 'text', text: buildGuestSystemPrompt(), cache_control: { type: 'ephemeral' } }],
+          system: [
+            { type: 'text', text: buildGuestSystemPrompt(), cache_control: { type: 'ephemeral' } },
+            ...(opts.crisis ? [{ type: 'text' as const, text: `\n\n---\n\n${CRISIS_CONTEXT}` }] : []),
+          ],
           messages: withCacheBreakpoint(messages),
         })
       );
