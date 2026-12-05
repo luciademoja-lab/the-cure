@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { TrailWatcher } from './components/TrailWatcher';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { LevelGate } from './components/auth/LevelGate';
 import { Navbar } from './components/organisms/Navbar';
@@ -44,6 +45,7 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <ScrollToTop />
+        <TrailWatcher />
         <Navbar />
         <OrbitNav />
         <Routes>

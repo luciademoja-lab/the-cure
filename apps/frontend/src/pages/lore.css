@@ -156,3 +156,83 @@
 .lore-start-item:hover { border-color: rgba(190, 140, 60, 0.8); }
 .lore-start-item:focus-visible { outline: 2px solid var(--amber, #c4893a); outline-offset: 2px; }
 @media (max-width: 520px) { .lore-start-item { min-height: 0; } }
+
+.lore-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 1.2rem; }
+.lore-links .lore-nota { margin-top: 0; }
+
+/* Elayra che spiega come leggere: la sua voce, non una finestra di sistema. */
+.lore-guide {
+  margin: 0 0 2.6rem;
+  padding: 1.4rem 1.5rem 1.3rem;
+  border-left: 2px solid rgba(196, 137, 58, 0.55);
+  border-radius: 0 18px 18px 0;
+  background: linear-gradient(100deg, rgba(251, 231, 181, 0.38), rgba(251, 231, 181, 0.08));
+}
+.lore-guide-from {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.9rem;
+  font-size: 0.9rem;
+  color: var(--amber, #c4893a);
+}
+.lore-guide-star {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f4c56a;
+  box-shadow: 0 0 10px 3px rgba(244, 197, 106, 0.55);
+}
+.lore-guide-text p {
+  margin: 0 0 0.7rem;
+  max-width: 36rem;
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-size: 1.12rem;
+  line-height: 1.55;
+  color: var(--ink, #2b2723);
+  animation: lore-guide-in 0.6s ease both;
+}
+.lore-guide-text p.lore-guide-part {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  gap: 0.4rem;
+  font-style: normal;
+}
+.lore-guide-sign {
+  font-style: normal;
+  font-size: 1.05rem;
+  line-height: 1.55;
+  text-align: center;
+  color: #c08a2e;
+}
+.lore-guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin-top: 1rem; }
+.lore-guide-go {
+  padding: 0.6rem 1.2rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--ink, #2b2723);
+  color: #fbf3e2;
+  font: inherit;
+  cursor: pointer;
+}
+.lore-guide-never {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-soft, #4b443c);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lore-guide-go:focus-visible,
+.lore-guide-never:focus-visible { outline: 2px solid var(--amber, #c4893a); outline-offset: 3px; }
+@keyframes lore-guide-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lore-guide-text p { animation: none; }
+}

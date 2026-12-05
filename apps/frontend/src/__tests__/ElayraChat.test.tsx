@@ -1,3 +1,4 @@
+import { recordStep } from '../lib/trail';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -130,6 +131,26 @@ describe('Elayra fata: la conversazione', () => {
     expect(screen.queryByRole('button', { name: 'Say goodbye' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByText("Here I am, Lucia. I'm listening.")).toBeNull(), { timeout: 4000 });
+  });
+
+  it('tornando a scriverle, i passi fatti nell\'app partono con il messaggio e poi si dimenticano', async () => {
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/chat') return sse([['user', { id: 'u1' }], ['done', { id: 'a1', content: 'Eccoti.' }]]);
+      return undefined;
+    };
+    const user = await renderChat();
+    await screen.findByText("Here I am, Lucia. I'm listening.");
+    await reply(user);
+    recordStep('page', 'Tarocchi');
+    await user.type(screen.getByLabelText('Write to Elayra'), 'eccomi{Enter}');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === '/api/chat')).toBe(true));
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/chat')!;
+    const body = JSON.parse(call[1].body);
+    expect(body.content).toBe('eccomi');
+    expect(body.trail).toEqual([expect.objectContaining({ kind: 'page', what: 'Tarocchi' })]);
+    expect(window.sessionStorage.getItem('elayra.trail')).toBeNull();
   });
 
   it('invia il messaggio e mostra la risposta di Elayra arrivata in streaming', async () => {

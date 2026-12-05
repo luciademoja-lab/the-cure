@@ -1,3 +1,4 @@
+import { parseTrail, trailContext } from './trail';
 import { calmReply, CRISIS_CONTEXT, detectCrisis } from './crisis';
 import { createHash } from 'crypto';
 import express, { NextFunction, Request, Response } from 'express';
@@ -1055,11 +1056,14 @@ export function createApp() {
       }
 
       // Dove si trova la persona nella scoperta dell'app: se manca, Elayra risponde lo stesso.
-      const discovery = crisis
+      const discoveryText = crisis
         ? CRISIS_CONTEXT
         : await loadDiscovery(req.user, timeZoneOf(req))
             .then(discoveryContext)
             .catch(() => undefined);
+      // I passi nell'app da quando ha lasciato la chat: solo nel contesto di questa risposta, mai salvati.
+      const trail = crisis ? '' : trailContext(parseTrail(req.body?.trail));
+      const discovery = trail ? [discoveryText, trail].filter(Boolean).join('\n\n') : discoveryText;
 
       const { data: recent } = await db<MessageRow[]>(
         req.user,
@@ -1995,7 +1999,10 @@ export function createApp() {
       if (ok !== true && !crisis) {
         throw Object.assign(new HttpError(429, 'Per continuare a parlare con Elayra crea il tuo spazio.'), { code: 'guest_limit' });
       }
-      const reply = await aiService.guestReply(turns.slice(-2 * GUEST_MESSAGES), { crisis: Boolean(crisis) });
+      const reply = await aiService.guestReply(turns.slice(-2 * GUEST_MESSAGES), {
+        crisis: Boolean(crisis),
+        trail: crisis ? '' : trailContext(parseTrail(req.body?.trail)),
+      });
       res.json({ content: crisis ? calmReply(reply) : reply, left: Math.max(0, GUEST_MESSAGES - mine.length), ...(crisis ? { crisis } : {}) });
     })
   );

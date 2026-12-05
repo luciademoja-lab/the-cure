@@ -7,12 +7,46 @@ export type BookChapter = { slug: string; title: string; body: string };
 export type BookRead = { slug: string; day: string; title: string };
 
 /** Un capitolo di Specchio Quantico: `## ` apre un titoletto, `✧` è uno stacco, il resto sono paragrafi. */
+/** Le tre parti di ogni capitolo, sempre in quest'ordine: il filo per leggerlo (lo spiega l'Introduzione del libro). */
+export const PART_SIGNS = [
+  { sign: 'point', key: 'book.partPoint' },
+  { sign: 'circle', key: 'book.partCircle' },
+  { sign: 'triangle', key: 'book.partTriangle' },
+] as const;
+
+/** Punto, cerchio e triangolo disegnati, così hanno la stessa misura con qualunque carattere. */
+export function PartSign({ sign }: { sign: (typeof PART_SIGNS)[number]['sign'] }) {
+  return (
+    <svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true" className="part-sign">
+      {sign === 'point' && <circle cx="10" cy="10" r="3.2" fill="currentColor" />}
+      {sign === 'circle' && <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" />}
+      {sign === 'triangle' && <path d="M10 3.2 17.2 16.4H2.8Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
 export function ChapterBody({ body }: { body: string }) {
+  const { t } = useTranslation();
   const blocks = body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  // Solo i capitoli con tre parti hanno punto, cerchio e triangolo (non il prologo, gli interludi o la chiusura).
+  const heads = blocks.filter((b) => b.startsWith('## ')).length;
+  let part = 0;
   return (
     <>
       {blocks.map((b, i) => {
-        if (b.startsWith('## ')) return <h3 key={i}>{b.slice(3)}</h3>;
+        if (b.startsWith('## ')) {
+          const mark = heads === 3 ? PART_SIGNS[part++] : null;
+          if (!mark) return <h3 key={i}>{b.slice(3)}</h3>;
+          return (
+            <h3 key={i} className="book-part">
+              <span className="book-part-sign" aria-hidden="true">
+                <PartSign sign={mark.sign} />
+              </span>
+              <span className="book-part-title">{b.slice(3)}</span>
+              <span className="book-part-kind">{t(mark.key)}</span>
+            </h3>
+          );
+        }
         if (/^✧+$/.test(b.replace(/\s/g, ''))) return <p key={i} className="book-sep" aria-hidden="true">✧</p>;
         return (
           <p key={i}>

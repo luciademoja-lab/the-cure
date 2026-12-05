@@ -150,7 +150,7 @@ const lang = () => (currentLocale() === 'en' ? 'in inglese' : 'in italiano');
 
 export const aiService = {
   /** Risposta breve di Elayra a chi visita senza account (niente streaming: sono poche frasi). */
-  async guestReply(turns: ChatTurn[], opts: { signal?: AbortSignal; crisis?: boolean } = {}): Promise<string> {
+  async guestReply(turns: ChatTurn[], opts: { signal?: AbortSignal; crisis?: boolean; trail?: string } = {}): Promise<string> {
     const messages = normalizeTurns(turns);
     if (messages.length === 0) throw new HttpError(400, 'Nessun messaggio da inviare');
     for (const model of [config.lightModel, config.model]) {
@@ -161,6 +161,7 @@ export const aiService = {
           system: [
             { type: 'text', text: buildGuestSystemPrompt(), cache_control: { type: 'ephemeral' } },
             ...(opts.crisis ? [{ type: 'text' as const, text: `\n\n---\n\n${CRISIS_CONTEXT}` }] : []),
+            ...(opts.trail ? [{ type: 'text' as const, text: `\n\n---\n\n${opts.trail}` }] : []),
           ],
           messages: withCacheBreakpoint(messages),
         })

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { takeTrail } from '../../lib/trail';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { ApiError, publicPost } from '../../lib/api';
 import { splitElayra } from '../molecules/ElayraBubbles';
@@ -141,7 +142,7 @@ export function GuestHome() {
     saveTurns(next);
     setThinking(true);
     try {
-      const r = await publicPost<{ content: string; crisis?: string }>('/api/guest/chat', { messages: next });
+      const r = await publicPost<{ content: string; crisis?: string }>('/api/guest/chat', { messages: next, trail: takeTrail() });
       if (r.crisis) setCrisis(true);
       const after: Turn[] = [...next, { role: 'assistant', content: r.content }];
       setTurns(after);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
 import { ApiError, publicGet } from '../lib/api';
 import { ChapterBody, type BookChapter } from '../components/book/BookReader';
+import { LoreGuide, loreGuideDue } from '../components/book/LoreGuide';
 import '../components/book/book.css';
 import './lore.css';
 
@@ -22,6 +23,8 @@ export function LorePage() {
   const [chapter, setChapter] = useState<BookChapter | null>(null);
   const [loading, setLoading] = useState(false);
   const [lockedAsk, setLockedAsk] = useState<string | null>(null);
+  // Il filo per leggere il libro, detto da Elayra: compare entrando, finché non si chiede di non mostrarlo più.
+  const [guide, setGuide] = useState(loreGuideDue);
 
   useEffect(() => {
     let alive = true;
@@ -134,10 +137,19 @@ export function LorePage() {
         <p className="lore-lead">{t('lore.lead')}</p>
         <p className="lore-sign">— {t('lore.signature')}</p>
         {locale === 'en' && <p className="lore-note">{t('lore.italianOnly')}</p>}
-        <button type="button" className="lore-nota" onClick={() => setReading('nota')}>
-          {t('lore.nota')}
-        </button>
+        <div className="lore-links">
+          <button type="button" className="lore-nota" onClick={() => setReading('nota')}>
+            {t('lore.nota')}
+          </button>
+          {!guide && (
+            <button type="button" className="lore-nota" onClick={() => setGuide(true)}>
+              {t('loreGuide.reopen')}
+            </button>
+          )}
+        </div>
       </header>
+
+      {guide && <LoreGuide onClose={() => setGuide(false)} />}
 
       {error && <p className="lore-status" role="alert">{error}</p>}
       {!lore && !error && <p className="lore-status">{t('lore.loading')}</p>}

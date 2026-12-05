@@ -104,8 +104,61 @@ describe('la home di chi visita senza account', () => {
 });
 
 describe('Lore', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const stubLore = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/api/lore'))
+          return json({ book: 'Specchio Quantico — Chi sono io?', whole: false, signedIn: false, chapters: [{ slug: 'cap-i', title: 'Quando il velo si è spezzato', open: true, free: true }] });
+        if (url.endsWith('/api/lore/cap-i'))
+          return json({ chapter: { slug: 'cap-i', title: 'Quando il velo si è spezzato', body: '## Il velo\n\nUno.\n\n## Lo Specchio\n\nDue.\n\n## Sullo Specchio\n\nTre.' } });
+        throw new Error(url);
+      })
+    );
+
+  it('entrando, Elayra spiega punto, cerchio e triangolo; "non mostrarlo più" vale per sempre', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+    );
+    stubLore();
+    const first = renderAt('/lore');
+    const guide = await screen.findByRole('dialog', { name: 'Elayra' });
+    expect(within(guide).getByText(/The point is the narration/)).toBeInTheDocument();
+    expect(within(guide).getByText(/The circle is the conversation/)).toBeInTheDocument();
+    expect(within(guide).getByText(/The triangle is the reflection/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(guide).getByRole('button', { name: "Don't show this again" }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Si può sempre riaprire a mano.
+    await user.click(screen.getByRole('button', { name: 'How to read the book' }));
+    expect(screen.getByRole('dialog', { name: 'Elayra' })).toBeInTheDocument();
+    first.unmount();
+    window.sessionStorage.clear();
+    renderAt('/lore');
+    await screen.findByRole('button', { name: 'How to read the book' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('"inizia a leggere" lo chiude per questa visita, e ogni parte del capitolo porta il suo segno', async () => {
+    stubLore();
+    renderAt('/lore');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Start reading' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.localStorage.getItem('elayra.loreGuide.never')).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: 'Quando il velo si è spezzato' })[0]);
+    expect(await screen.findByRole('heading', { name: /Il velo\s*the point: the narration/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Lo Specchio\s*the circle: the conversation/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Sullo Specchio\s*the triangle: the reflection/ })).toBeInTheDocument();
   });
 
   it('tre capitoli si sfogliano liberamente, il finale è chiuso', async () => {

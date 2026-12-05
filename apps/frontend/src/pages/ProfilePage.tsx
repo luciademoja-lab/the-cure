@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { setTrailEnabled, trailEnabled } from '../lib/trail';
 import { useTranslation } from '../i18n/I18nProvider';
 import { ApiError, apiPost } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -57,6 +58,9 @@ export function ProfilePage() {
   const [nickname, setNickname] = useState(account?.nickname || '');
   const [notes, setNotes] = useState(account?.elayraNotes || '');
   const [skyName, setSkyName] = useState(account?.skyName || '');
+  // Si decide su questo browser: i passi non lasciano mai il dispositivo se non per arrivare a Elayra.
+  const [trailOn, setTrailOn] = useState(trailEnabled);
+  const [trailNote, setTrailNote] = useState('');
   // Chi rende privato il profilo dopo aver reclamato una costellazione deve darle un nome.
   const [needSkyName, setNeedSkyName] = useState(false);
   const [password, setPassword] = useState('');
@@ -322,6 +326,28 @@ export function ProfilePage() {
           </button>
         </form>
         {note('name')}
+      </section>
+
+      <section className="card profile-card" aria-labelledby="profile-trail">
+        <h2 id="profile-trail">{t('profile.trailTitle')}</h2>
+        <label className="profile-check">
+          <input
+            type="checkbox"
+            checked={trailOn}
+            onChange={(e) => {
+              setTrailEnabled(e.target.checked);
+              setTrailOn(e.target.checked);
+              setTrailNote(e.target.checked ? t('profile.trailOn') : t('profile.trailOff'));
+            }}
+          />
+          <span>{t('profile.trail')}</span>
+        </label>
+        <p className="profile-muted profile-small">{t('profile.trailHint')}</p>
+        {trailNote && (
+          <p className="profile-muted profile-small" role="status">
+            {trailNote}
+          </p>
+        )}
       </section>
 
       <section className="card profile-card" aria-labelledby="profile-sky">
