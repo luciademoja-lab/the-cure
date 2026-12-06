@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
+import { useAccount } from '../contexts/AccountContext';
 import { apiGet, apiPost } from '../lib/api';
+import { TodayChat } from '../components/molecules/TodayChat';
 import './path.css';
 
 type Ingredient = { key: string; name: string; question: string; done: boolean; milestones: { text: string; at: string }[] };
@@ -28,6 +30,29 @@ export function GamingPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { account, refresh } = useAccount();
+  const [params, setParams] = useSearchParams();
+  // Dall'email della sera (?oggi=1) la chat di «Oggi» è già aperta.
+  const [talking, setTalking] = useState(params.get('oggi') === '1');
+  const closeChat = () => {
+    setTalking(false);
+    if (params.has('oggi')) {
+      params.delete('oggi');
+      setParams(params, { replace: true });
+    }
+  };
+
+  const setCheckin = async (value: boolean) => {
+    setBusy(true);
+    try {
+      await apiPost('/api/profile', { checkinReminder: value });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('chat.error.generic'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = () =>
     apiGet<Path>('/api/progress')
@@ -152,21 +177,35 @@ export function GamingPage() {
                     <button type="button" className="path2-button" disabled={busy} onClick={() => void mark(path.commitments.today!, 'done')}>
                       {t('path2.done')}
                     </button>
+                    {!talking && (
+                      <button type="button" className="path2-button is-quiet" onClick={() => setTalking(true)}>
+                        {t('today.talk')}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <p className="path2-muted" role="status">
                     {t(`path2.status.${path.commitments.today.status}`)}
                   </p>
                 )}
+                {path.commitments.today.status === 'open' && account && (
+                  <label className="today-checkin">
+                    <input type="checkbox" checked={Boolean(account.checkinReminder)} disabled={busy} onChange={(e) => void setCheckin(e.target.checked)} />
+                    <span>{t('today.checkin')}</span>
+                  </label>
+                )}
               </>
             ) : (
               <>
                 <p className="path2-muted">{t('path2.noToday')}</p>
-                <Link to="/journal" className="path2-talk">
-                  {t('path2.choose')}
-                </Link>
+                {!talking && (
+                  <button type="button" className="path2-talk" onClick={() => setTalking(true)}>
+                    {t('path2.choose')}
+                  </button>
+                )}
               </>
             )}
+            {talking && <TodayChat chosen={Boolean(path.commitments.today)} onChanged={() => void load()} onClose={closeChat} />}
             <p className="path2-rhythm">{t('path2.practice', { days: path.practiceDays })}</p>
           </section>
 

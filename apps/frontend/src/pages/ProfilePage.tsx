@@ -120,6 +120,13 @@ export function ProfilePage() {
       return value ? t('profile.reminderOn') : t('profile.reminderOff');
     });
 
+  const setCheckin = (value: boolean) =>
+    run('checkin', async () => {
+      await apiPost('/api/profile', { checkinReminder: value });
+      await refresh();
+      return value ? t('profile.checkinOn') : t('profile.checkinOff');
+    });
+
   const saveSkyName = (e: FormEvent) => {
     e.preventDefault();
     const name = skyName.trim();
@@ -370,6 +377,17 @@ export function ProfilePage() {
         </label>
         <p className="profile-muted profile-small">{t('profile.reminderHint')}</p>
         {note('reminder')}
+        <label className="profile-check">
+          <input
+            type="checkbox"
+            checked={Boolean(account.checkinReminder)}
+            disabled={busy !== null}
+            onChange={(e) => void setCheckin(e.target.checked)}
+          />
+          <span>{t('profile.checkin')}</span>
+        </label>
+        <p className="profile-muted profile-small">{t('profile.checkinHint')}</p>
+        {note('checkin')}
       </section>
 
       <section className="card profile-card" aria-labelledby="profile-sky">

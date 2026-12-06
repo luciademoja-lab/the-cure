@@ -5,7 +5,8 @@ import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { config } from './config';
 import { aiService, ChatTurn } from './services/ai.service';
-import { morningEmail, reminderTokenOk } from './reminder';
+import { checkinEmail, morningEmail, reminderTokenOk } from './reminder';
+import { KICKOFF_TURN, todayContext, type TodayMemory } from './today';
 import { sendEmail } from './services/email';
 import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
@@ -242,8 +243,9 @@ export function createApp() {
         training_consent: boolean | null;
         profile_public?: boolean;
         sky_name?: string | null;
-      morning_reminder?: boolean;
-      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent,profile_public,sky_name,morning_reminder'),
+        morning_reminder?: boolean;
+        checkin_reminder?: boolean;
+      }[]>(user, 'profiles?select=nickname,referral_code,onboarded_at,avatar_kind,avatar_path,elayra_notes,training_consent,profile_public,sky_name,morning_reminder,checkin_reminder'),
     ]);
     const planId: PlanId = isPlanId(plan.data) ? plan.data : 'free';
     const p = profile.data?.[0];
@@ -260,6 +262,7 @@ export function createApp() {
       profilePublic: p?.profile_public ?? false,
       skyName: p?.sky_name ?? null,
       morningReminder: p?.morning_reminder ?? false,
+      checkinReminder: p?.checkin_reminder ?? false,
     };
   };
 
@@ -388,6 +391,44 @@ export function createApp() {
     }
   };
 
+  /**
+   * «Oggi» nel Percorso: ciò che Elayra rilegge per proporre tre azioni (o per capire che deve prima indagare).
+   * Le frasi della persona degli ultimi due mesi, il diario, i traguardi, gli impegni, i progetti. Solo per il contesto.
+   */
+  const loadTodayMemory = async (user: AuthedUser, timeZone: string, notes?: string | null): Promise<TodayMemory> => {
+    const today = localDay(new Date(), timeZone);
+    const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    const monthAgo = localDay(new Date(Date.now() - 30 * 86_400_000), timeZone);
+    const weekAgo = localDay(new Date(Date.now() - 7 * 86_400_000), timeZone);
+    const [said, diary, milestones, commitments, projects, done] = await Promise.all([
+      db<{ content: string; created_at: string }[]>(
+        user,
+        `chat_messages?select=content,created_at&role=eq.user&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=120`
+      ),
+      db<{ day: string | null; content: string; created_at: string }[]>(user, 'journal_entries?select=day,content,created_at&order=created_at.desc&limit=8'),
+      db<{ ingredient: string; text: string }[]>(user, 'milestones?select=ingredient,text&order=created_at.asc&limit=40'),
+      db<{ day: string; text: string; status: string }[]>(user, `commitments?select=day,text,status&day=gte.${monthAgo}&order=day.desc&limit=20`),
+      db<{ topic: string; first_step: string | null; status: string }[]>(user, 'forge_projects?select=topic,first_step,status&order=updated_at.desc&limit=5').catch(
+        () => ({ data: [] as { topic: string; first_step: string | null; status: string }[] })
+      ),
+      ingredientsDone(user),
+    ]);
+    const rows = commitments.data || [];
+    const todays = rows.find((r) => r.day === today);
+    const pending = rows.find((r) => r.day < today && r.day >= weekAgo && r.status === 'open');
+    return {
+      notes,
+      said: (said.data || []).reverse().map((m) => ({ at: m.created_at, text: stripMarks(m.content) })).filter((m) => m.text.trim()),
+      diary: (diary.data || []).map((d) => ({ day: d.day || d.created_at.slice(0, 10), text: d.content })),
+      milestones: milestones.data || [],
+      commitments: rows.filter((r) => r.day !== today),
+      projects: (projects.data || []).filter((p) => p.status !== 'archived').map((p) => ({ topic: p.topic, firstStep: p.first_step })),
+      done,
+      today: todays ? { text: todays.text, status: todays.status } : null,
+      pending: pending ? { text: pending.text, day: pending.day } : null,
+    };
+  };
+
   const loadDiscovery = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts> => {
     const today = timeZone ? loadToday(user, timeZone).catch(() => undefined) : Promise.resolve(undefined);
     const access = levelFor(user);
@@ -500,6 +541,7 @@ export function createApp() {
         trainingConsent: account.trainingConsent,
         profilePublic: account.profilePublic,
         morningReminder: account.morningReminder,
+        checkinReminder: account.checkinReminder,
         skyName: account.skyName,
         isAdmin: await isAdmin(req.user.id),
         plan: account.plan.id,
@@ -562,6 +604,10 @@ export function createApp() {
       if (body.morningReminder !== undefined) {
         if (typeof body.morningReminder !== 'boolean') throw new HttpError(400, 'Valore non valido');
         patch.morning_reminder = body.morningReminder;
+      }
+      if (body.checkinReminder !== undefined) {
+        if (typeof body.checkinReminder !== 'boolean') throw new HttpError(400, 'Valore non valido');
+        patch.checkin_reminder = body.checkinReminder;
       }
       // Profilo privato con costellazioni reclamate: serve un nome da mettere sulle bandierine.
       if (patch.profile_public === false || patch.sky_name === null) {
@@ -1084,13 +1130,16 @@ export function createApp() {
     '/api/chat',
     requireAuth,
     route(async (req, res) => {
-      const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+      // «Oggi» nel Percorso: la chat si apre lì. Al primo tocco (kickoff) la persona non ha scritto niente: parla Elayra.
+      const focusToday = req.body?.focus === 'today';
+      const kickoff = focusToday && req.body?.kickoff === true;
+      const content = kickoff ? KICKOFF_TURN : typeof req.body?.content === 'string' ? req.body.content.trim() : '';
       if (!content) throw new HttpError(400, 'Il messaggio è vuoto');
       if (content.length > config.maxMessageChars) throw new HttpError(413, 'Il messaggio è troppo lungo');
 
       const account = await loadAccount(req.user);
       // Chi scrive che sta male davvero riceve sempre una risposta, con il modello migliore, anche a limiti finiti.
-      const crisis = detectCrisis(content);
+      const crisis = kickoff ? null : detectCrisis(content);
       if (!crisis) {
         requireQuota(account);
         await requireFreeBudget(account);
@@ -1121,7 +1170,13 @@ export function createApp() {
             .catch(() => undefined);
       // I passi nell'app da quando ha lasciato la chat: solo nel contesto di questa risposta, mai salvati.
       const trail = crisis ? '' : trailContext(parseTrail(req.body?.trail));
-      const discovery = trail ? [discoveryText, trail].filter(Boolean).join('\n\n') : discoveryText;
+      const todayText =
+        focusToday && !crisis
+          ? await loadTodayMemory(req.user, timeZoneOf(req), account.elayraNotes)
+              .then((m) => todayContext(m, { kickoff }))
+              .catch(() => '')
+          : '';
+      const discovery = [discoveryText, trail, todayText].filter(Boolean).join('\n\n') || undefined;
 
       const { data: recent } = await db<MessageRow[]>(
         req.user,
@@ -1145,11 +1200,14 @@ export function createApp() {
         : '';
       const stampedNow = stampNow(ritualNote ? `${ritualNote}\n${content}` : content, new Date(), timeZone, lastAt);
 
-      const { data: saved } = await db<MessageRow[]>(req.user, 'chat_messages', {
-        method: 'POST',
-        body: { role: 'user', content },
-        prefer: 'return=representation',
-      });
+      // Il primo tocco su «Sceglilo con Elayra» non è una frase della persona: non si salva.
+      const { data: saved } = kickoff
+        ? { data: null as MessageRow[] | null }
+        : await db<MessageRow[]>(req.user, 'chat_messages', {
+            method: 'POST',
+            body: { role: 'user', content },
+            prefer: 'return=representation',
+          });
 
       res.status(200);
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -1207,7 +1265,7 @@ export function createApp() {
 
         // Ogni tanto Elayra valuta se c'è un progetto da portare nella Forgia. Un errore qui non rovina la chat.
         try {
-          const invite = crisis ? null : await maybeProposeForge(req.user, [...history, { role: 'user', content }]);
+          const invite = crisis || focusToday ? null : await maybeProposeForge(req.user, [...history, { role: 'user', content }]);
           if (invite) send('elayra', { content: invite });
         } catch (e) {
           console.error('Forge check error:', e instanceof Error ? e.message : e);
@@ -1479,6 +1537,23 @@ export function createApp() {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(400, 'Traguardo non valido');
       await db(req.user, `milestones?id=eq.${req.params.id}`, { method: 'DELETE' });
       res.status(204).end();
+    })
+  );
+
+  /** L'impegno di oggi scelto toccando una delle proposte di Elayra (una sola al giorno: la nuova sostituisce la vecchia). */
+  app.post(
+    '/api/commitments',
+    requireAuth,
+    route(async (req, res) => {
+      const text = typeof req.body?.text === 'string' ? req.body.text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      if (text.length < 3) throw new HttpError(400, 'Scrivi la cosa da fare in qualche parola');
+      const day = localDay(new Date(), timeZoneOf(req));
+      await db(req.user, 'commitments?on_conflict=user_id,day', {
+        method: 'POST',
+        body: { text, day, status: 'open' },
+        prefer: 'resolution=merge-duplicates',
+      });
+      res.status(201).json(await loadPath(req.user, timeZoneOf(req)));
     })
   );
 
@@ -2109,12 +2184,46 @@ export function createApp() {
     })
   );
 
+  // Il "com'è andata?" della sera: a chi ha scelto un impegno oggi e ha chiesto di riceverlo.
+  app.post(
+    '/api/cron/checkin-reminders',
+    route(async (req, res) => {
+      const key = String(req.get('x-cron-key') || '');
+      const { data: ok } = key.length >= 32 ? await adminDb<boolean>('rpc/check_cron_key', { method: 'POST', body: { p_key: key } }) : { data: false };
+      if (ok !== true) throw new HttpError(401, 'Chiave non valida');
+      if (!config.resendApiKey) {
+        res.json({ sent: 0, skipped: 'no-email-key' });
+        return;
+      }
+      const { data: people } = await adminDb<{ user_id: string; email: string; nickname: string | null; commitment: string }[]>(
+        'rpc/checkin_reminder_recipients',
+        { method: 'POST', body: {} }
+      );
+      const proto = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0];
+      const apiUrl = `${proto}://${req.get('host')}`;
+      const done: string[] = [];
+      let failed = 0;
+      for (const p of people ?? []) {
+        try {
+          const mail = checkinEmail({ nickname: p.nickname, userId: p.user_id, apiUrl, commitment: p.commitment });
+          if (await sendEmail({ to: p.email, ...mail })) done.push(p.user_id);
+        } catch (e) {
+          failed += 1;
+          console.error('promemoria della sera non inviato', (e as Error).message);
+        }
+      }
+      if (done.length) await adminDb('rpc/mark_checkin_reminded', { method: 'POST', body: { p_ids: done } });
+      res.json({ sent: done.length, failed });
+    })
+  );
+
   // "Non riceverla più": un clic dall'email, senza dover entrare.
   const unsubscribe = route(async (req, res) => {
     const u = String(req.query.u || '');
     const t = String(req.query.t || '');
-    if (!UUID_RE.test(u) || !reminderTokenOk(u, t)) throw new HttpError(400, 'Link non valido');
-    await adminDb(`profiles?id=eq.${u}`, { method: 'PATCH', body: { morning_reminder: false } });
+    const kind = req.query.k === 'checkin' ? 'checkin' : 'morning';
+    if (!UUID_RE.test(u) || !reminderTokenOk(u, t, kind)) throw new HttpError(400, 'Link non valido');
+    await adminDb(`profiles?id=eq.${u}`, { method: 'PATCH', body: kind === 'checkin' ? { checkin_reminder: false } : { morning_reminder: false } });
     if (req.method === 'POST') {
       res.status(204).end();
       return;
@@ -2122,7 +2231,7 @@ export function createApp() {
     res
       .type('html')
       .send(
-        `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elayra</title><body style="margin:0;background:#f6efe2;font-family:Georgia,serif;color:#2b2723;"><div style="max-width:460px;margin:12vh auto;padding:24px;"><p style="font-size:20px;line-height:1.5;">Fatto: non riceverai più il promemoria del mattino.</p><p style="font-size:16px;line-height:1.6;">Se cambi idea, lo riaccendi dal tuo profilo.</p><p><a href="${config.appUrl}/profile" style="color:#5a3a10;">Vai al profilo</a></p></div></body></html>`
+        `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elayra</title><body style="margin:0;background:#f6efe2;font-family:Georgia,serif;color:#2b2723;"><div style="max-width:460px;margin:12vh auto;padding:24px;"><p style="font-size:20px;line-height:1.5;">Fatto: non riceverai più ${kind === 'checkin' ? "l'email della sera" : 'il promemoria del mattino'}.</p><p style="font-size:16px;line-height:1.6;">Se cambi idea, lo riaccendi dal tuo profilo.</p><p><a href="${config.appUrl}/profile" style="color:#5a3a10;">Vai al profilo</a></p></div></body></html>`
       );
   });
   app.get('/api/reminders/unsubscribe', unsubscribe);

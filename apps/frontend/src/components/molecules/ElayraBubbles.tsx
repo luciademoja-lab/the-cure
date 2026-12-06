@@ -18,6 +18,8 @@ export type ElayraPart = {
   milestone?: { ingredient: string; text: string };
   /** L'impegno di oggi, appena scelto. */
   commitment?: string;
+  /** Le azioni che Elayra propone per oggi, nel Percorso: diventano pulsanti. */
+  proposals?: string[];
 };
 
 /**
@@ -34,6 +36,7 @@ export function splitElayra(content: string): ElayraPart[] {
       const games: { key: string; text: string }[] = [];
       let milestone: ElayraPart['milestone'];
       let commitment: string | undefined;
+      const proposals: string[] = [];
       const text = piece
         .replace(/\[\[\s*consenso\s*\]\]/gi, () => {
           consent = true;
@@ -49,6 +52,11 @@ export function splitElayra(content: string): ElayraPart[] {
         })
         .replace(/\[\[\s*impegno\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, what: string) => {
           commitment = what.trim();
+          return '';
+        })
+        .replace(/\n?[ \t]*\[\[\s*proposta\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, what: string) => {
+          const p = what.trim();
+          if (p && proposals.length < 3 && !proposals.includes(p)) proposals.push(p);
           return '';
         })
         .replace(/\[\[\s*gioco\s*:\s*([a-z]+)\s*(?:\|\s*([^\]]*?))?\s*\]\]/gi, (_m, key: string, what?: string) => {
@@ -75,9 +83,10 @@ export function splitElayra(content: string): ElayraPart[] {
       if (games.length) part.games = games;
       if (milestone) part.milestone = milestone;
       if (commitment) part.commitment = commitment;
+      if (proposals.length) part.proposals = proposals;
       return part;
     })
-    .filter((p) => p.text || p.pages.length || p.consent || p.chapters?.length || p.games?.length || p.milestone || p.commitment);
+    .filter((p) => p.text || p.pages.length || p.consent || p.chapters?.length || p.games?.length || p.milestone || p.commitment || p.proposals?.length);
 }
 
 /** Testo leggibile, senza marcatori (per la voce e per copiare). */

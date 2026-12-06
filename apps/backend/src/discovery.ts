@@ -313,7 +313,7 @@ export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto|esoterico|libro)\s*\]\]/gi, '')
-    .replace(/\[\[\s*(?:umore|nome|capitolo|chapter|traguardo|impegno|esito|gioco)\s*:[^\]]*\]\]/gi, '')
+    .replace(/\[\[\s*(?:umore|nome|capitolo|chapter|traguardo|impegno|esito|gioco|proposta)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
