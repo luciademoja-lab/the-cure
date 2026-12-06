@@ -391,3 +391,111 @@
   font-size: 1.1rem;
   color: #fbe9bd;
 }
+
+/* «Oggi»: la chat con Elayra si apre dentro il riquadro */
+button.path2-talk {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.path2-button.is-quiet {
+  background: transparent;
+}
+.today-checkin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.92rem;
+  color: var(--text-muted, #6d6157);
+  cursor: pointer;
+}
+.today-checkin input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: #c4893a;
+}
+.today-chat {
+  position: relative;
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid rgba(196, 137, 58, 0.15);
+}
+.today-chat .path2-close {
+  top: 0.4rem;
+  right: 0;
+}
+.today-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  padding: 0.4rem 0.2rem 0.6rem;
+}
+.today-chat-log > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.today-chat-log .chat-message.user {
+  align-self: flex-end;
+}
+.today-proposals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.2rem 0 0;
+}
+.today-proposal {
+  max-width: 100%;
+  padding: 0.6rem 1rem;
+  border: 1px solid #d9a04f;
+  border-radius: 14px;
+  background: #fffaf0;
+  font: inherit;
+  font-size: 0.96rem;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink-elayra, #2a1f14);
+  cursor: pointer;
+}
+.today-proposal:hover:not(:disabled) {
+  background: #fbe7b5;
+}
+.today-proposal:focus-visible,
+.today-chat-form button:focus-visible,
+.today-chat-form textarea:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.today-proposal:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.today-chat-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin: 0.6rem 0 0;
+}
+.today-chat-form textarea {
+  flex: 1;
+  min-height: 2.8rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(196, 137, 58, 0.35);
+  border-radius: 14px;
+  background: #fffdf8;
+  font: inherit;
+  color: var(--text);
+  resize: vertical;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-chat-log {
+    scroll-behavior: auto;
+  }
+}
+html.today-chat-open .fairy-sleep-hint {
+  display: none;
+}

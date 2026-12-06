@@ -442,6 +442,15 @@ html.theme-ambra .path2-forge-list li::before {
 html.theme-ambra .path-milestone {
   background: linear-gradient(135deg, rgba(243, 216, 149, 0.11), rgba(38, 29, 19, 0.6));
 }
+html.theme-ambra .today-proposal {
+  background: #261d13;
+}
+html.theme-ambra .today-proposal:hover:not(:disabled) {
+  background: rgba(243, 216, 149, 0.2);
+}
+html.theme-ambra .today-chat-form textarea {
+  background: #261d13;
+}
 html.theme-ambra .space-header h3 {
   color: #f6e7c4;
 }

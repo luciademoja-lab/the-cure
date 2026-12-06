@@ -24,6 +24,8 @@ export interface Account {
   /** Profilo pubblico: il nome del profilo compare sulle costellazioni reclamate. */
   profilePublic?: boolean;
   morningReminder?: boolean;
+  /** L'email della sera: "com'è andata?" con l'impegno di oggi. */
+  checkinReminder?: boolean;
   /** Il nome nel cielo, usato sulle costellazioni quando il profilo è privato. */
   skyName?: string | null;
   /** Consenso ad aiutare Elayra a crescere: null finché non si sceglie. */

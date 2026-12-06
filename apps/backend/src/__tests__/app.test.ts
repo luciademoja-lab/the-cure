@@ -146,6 +146,9 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     if (url.searchParams.get('journaled') === 'eq.false') rows = rows.filter((m) => !m.journaled);
     const like = (url.searchParams.get('content') || '').match(/^like\.\*(.*)\*$/)?.[1];
     if (like) rows = rows.filter((m) => String(m.content).includes(like) && (!url.searchParams.get('role') || m.role === url.searchParams.get('role')!.slice(3)));
+    if (url.searchParams.get('role') === 'eq.user' && url.searchParams.get('select') === 'content,created_at') {
+      return json(rows.filter((m) => m.role === 'user'));
+    }
     if (url.searchParams.get('role') === 'eq.user') {
       const n = rows.filter((m) => m.role === 'user').length;
       return json([], { headers: { 'content-range': `0-0/${n}` } });
@@ -1584,5 +1587,45 @@ describe('dai feedback', () => {
     streamReply = 'Mi ha creata Lumira.\n[[libro]]';
     await request(app).post('/api/chat').set(authed).send({ content: 'chi ti ha creata?' });
     expect(profilePatches.some((p) => p.body.lore_open === true)).toBe(true);
+  });
+});
+
+describe('«Oggi» nel Percorso', () => {
+  it('al primo tocco parla Elayra: niente frase della persona salvata, e il contesto chiede l’indagine se sa poco', async () => {
+    doneIngredients = [];
+    const res = await request(app).post('/api/chat').set(authed).set('x-timezone', 'UTC').send({ focus: 'today', kickoff: true });
+    expect(res.status).toBe(200);
+    expect(messages.filter((m) => m.role === 'user')).toHaveLength(0);
+    expect(messages.some((m) => m.role === 'assistant')).toBe(true);
+    const text = streamCalls.at(-1)?.system.map((b: Row) => b.text).join('\n');
+    expect(text).toContain('RIQUADRO «OGGI»');
+    expect(text).toContain("L'INDAGINE");
+    expect(JSON.stringify(streamCalls.at(-1)?.messages)).toContain('Sceglilo con Elayra');
+  });
+
+  it('con abbastanza racconti propone tre azioni; con un impegno da verificare comincia da lì', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    commitmentRows = [{ id: uuid(), text: 'Scrivere al fornitore', day: yesterday, status: 'open' }];
+    const long = Array.from({ length: 300 }, (_, i) => `parola${i}`).join(' ');
+    await request(app).post('/api/chat').set(authed).set('x-timezone', 'UTC').send({ content: `Sto aprendo una bottega di ceramica. ${long}` });
+    await request(app).post('/api/chat').set(authed).set('x-timezone', 'UTC').send({ focus: 'today', kickoff: true });
+    const text = streamCalls.at(-1)?.system.map((b: Row) => b.text).join('\n');
+    expect(text).toContain('LE TRE PROPOSTE');
+    expect(text).toContain('[[proposta:');
+    expect(text).toContain('«Scrivere al fornitore»');
+    expect(text).toContain('bottega di ceramica');
+  });
+
+  it('una proposta toccata diventa l’impegno di oggi', async () => {
+    const res = await request(app).post('/api/commitments').set(authed).set('x-timezone', 'UTC').send({ text: 'Chiamare la <b>fornace</b> per il preventivo' });
+    expect(res.status).toBe(201);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(commitmentRows).toEqual([expect.objectContaining({ day: today, status: 'open', text: 'Chiamare la bfornace/b per il preventivo' })]);
+    expect((await request(app).post('/api/commitments').set(authed).send({ text: 'x' })).status).toBe(400);
+  });
+
+  it('[[proposta:...]] non resta nel testo pulito', async () => {
+    const { stripMarks } = await import('../discovery');
+    expect(stripMarks('Ecco.\n[[proposta:Chiamare Anna]]\nQuale?')).toBe('Ecco.\n\nQuale?');
   });
 });
