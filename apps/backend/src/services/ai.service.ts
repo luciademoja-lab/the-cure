@@ -1,7 +1,7 @@
 import { currentLocale } from '../locale';
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config';
-import { buildElayraSystemPrompt, buildGuestSystemPrompt } from '../elayra.prompt';
+import { buildCantiereSystemPrompt, buildElayraSystemPrompt, buildGuestSystemPrompt } from '../elayra.prompt';
 import { CRISIS_CONTEXT } from '../crisis';
 import { stripMarks } from '../discovery';
 import { HttpError } from './supabase';
@@ -171,6 +171,21 @@ export const aiService = {
       if (opts.signal?.aborted) break;
     }
     throw new HttpError(503, 'Elayra ha perso il filo a metà frase. Riprova tra un momento.');
+  },
+
+  /** Il cantiere: Lumira parla con Elayra del funzionamento dell'app (solo amministrazione). */
+  async cantiereReply(turns: ChatTurn[]): Promise<string> {
+    const messages = normalizeTurns(turns);
+    if (messages.length === 0) throw new HttpError(400, 'Nessun messaggio da inviare');
+    const message = await createMetered(
+      tuned({
+        model: config.model,
+        max_tokens: 1500,
+        system: [{ type: 'text', text: buildCantiereSystemPrompt(), cache_control: { type: 'ephemeral' } }],
+        messages: withCacheBreakpoint(messages),
+      })
+    );
+    return stripMarks(textOf(message));
   },
 
   /** Risposta di Elayra in streaming: onDelta riceve i pezzi di testo man mano. */

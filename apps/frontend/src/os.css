@@ -410,9 +410,9 @@ footer.site-footer {
   margin-top: 1rem;
 }
 
-/* Il menu del profilo sta sopra a tutto, anche sopra la lucina e i suoi avvisi. */
+/* Il menu del profilo sta sopra a tutto, anche sopra Elayra che parla (ombra a 1090, parole a 1100) e ai suoi avvisi. */
 .navbar.is-menu-open {
-  z-index: 1000;
+  z-index: 2000;
 }
 
 /* ── Accesso e registrazione da telefono: la scheda usa lo spazio, il controllo di Cloudflare ci sta dentro ── */
@@ -492,4 +492,27 @@ footer.site-footer {
   color: #2b2723;
   font-size: 1.1rem;
   cursor: pointer;
+}
+
+/* Ambra o crema: il cerchio diviso nei due colori, la metà in uso è piena. */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.theme-toggle-ring { fill: none; stroke: rgba(168, 116, 44, 0.55); stroke-width: 1.2; }
+.theme-toggle-amber { fill: #2a1f14; opacity: 0.35; }
+.theme-toggle-cream { fill: #f6ecd8; opacity: 0.45; }
+.theme-toggle.is-ambra .theme-toggle-amber { fill: #e2b45a; opacity: 1; }
+.theme-toggle.is-crema .theme-toggle-cream { fill: #f6ecd8; opacity: 1; stroke: rgba(168, 116, 44, 0.5); }
+.theme-toggle:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.navbar .brand-name { white-space: nowrap; }
+@media (max-width: 420px) {
+  .theme-toggle { width: 28px; height: 28px; }
 }

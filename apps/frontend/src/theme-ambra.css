@@ -1,0 +1,85 @@
+/*
+ * Ambra: la notte calda della home di chi visita, estesa a tutta l'app.
+ * Si attiva con la classe theme-ambra sull'html (scelta della persona, vedi lib/theme.ts).
+ * Prima cambiano le variabili (quasi tutte le pagine le usano), poi le poche superfici con colori scritti a mano.
+ */
+html.theme-ambra {
+  color-scheme: dark;
+  --field-top: #241b12;
+  --field-bottom: #15110c;
+  --bg: #1b150e;
+  --surface-1: rgba(243, 216, 149, 0.05);
+  --surface-2: rgba(243, 216, 149, 0.09);
+  --surface-solid: #211a12;
+  --glass: rgba(36, 27, 18, 0.62);
+  --glass-strong: rgba(36, 27, 18, 0.86);
+  --edge: rgba(243, 216, 149, 0.12);
+  --hair: rgba(243, 216, 149, 0.12);
+  --ink: #f6e7c4;
+  --ink-soft: #c9b48f;
+  --ink-faint: #8f7d62;
+  --ink-elayra: #f6e7c4;
+  --gold: #e2b45a;
+  --gold-light: #f0c66e;
+  --gold-dark: #f3d895;
+  --text: #f6e7c4;
+  --text-body: #e6d5b2;
+  --text-muted: #b9a582;
+  --line: rgba(243, 216, 149, 0.14);
+  --on-gold: #2a1d0c;
+  --shadow-soft: 0 1px 0 rgba(243, 216, 149, 0.06) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 1px 0 rgba(243, 216, 149, 0.08) inset, 0 24px 60px rgba(0, 0, 0, 0.45);
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 40%, rgba(120, 84, 34, 0.32) 0%, rgba(40, 29, 16, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, #241b12 0%, #15110c 70%);
+  background-color: #15110c;
+}
+
+/* ── Le superfici con colori scritti a mano che il generatore non copre bene ── */
+html.theme-ambra .navbar {
+  background: rgba(21, 17, 12, 0.6);
+  border-bottom-color: rgba(243, 216, 149, 0.08);
+}
+html.theme-ambra .navbar,
+html.theme-ambra .navbar a,
+html.theme-ambra .navbar button {
+  color: rgba(243, 216, 149, 0.85);
+}
+html.theme-ambra input[type='text'],
+html.theme-ambra input[type='email'],
+html.theme-ambra input[type='password'],
+html.theme-ambra input[type='number'],
+html.theme-ambra input[type='search'],
+html.theme-ambra input[type='date'],
+html.theme-ambra input:not([type]),
+html.theme-ambra select,
+html.theme-ambra textarea {
+  background: rgba(243, 216, 149, 0.06);
+  border-color: rgba(243, 216, 149, 0.18);
+  color: var(--ink);
+  box-shadow: none;
+}
+/* Principale: oro pieno, testo scuro (come i pulsanti di Elayra). */
+html.theme-ambra .cta-button.primary,
+html.theme-ambra .auth-button.primary,
+html.theme-ambra .path2-talk,
+html.theme-ambra .level-gate-main,
+html.theme-ambra .lore-cta,
+html.theme-ambra .lore-guide-go,
+html.theme-ambra .fairy-input-row .chat-send {
+  background: linear-gradient(135deg, #fbe3a6, #e2b45a);
+  color: #3f270a;
+}
+html.theme-ambra .cta-button.primary:hover,
+html.theme-ambra .auth-button.primary:hover {
+  background: linear-gradient(135deg, #fde9b6, #e9bd66);
+}
+html.theme-ambra .cta-button.secondary,
+html.theme-ambra .cta-button:not(.primary),
+html.theme-ambra .chat-page-button {
+  color: #f3d895;
+  box-shadow: inset 0 0 0 1px rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .room-backdrop {
+  background: rgba(6, 4, 2, 0.6);
+}

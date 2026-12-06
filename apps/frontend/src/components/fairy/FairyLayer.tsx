@@ -212,6 +212,7 @@ export function FairyStage() {
         home: t('fairy.helloHome', { name }),
         page: t('fairy.helloPage', { name }),
         generic: t('fairy.helloGeneric'),
+        guestBack: name ? t('fairy.guestBack', { name }) : t('fairy.guestBackNoName'),
       });
       later(() => setPhase('awake'), STRETCH_MS);
     },

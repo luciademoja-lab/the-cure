@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { takeTrail } from '../../lib/trail';
+import { GUEST_STORE } from '../../lib/guestTurns';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { ApiError, publicPost } from '../../lib/api';
 import { splitElayra } from '../molecules/ElayraBubbles';
@@ -16,7 +17,7 @@ import './guest.css';
  */
 
 export const GUEST_MESSAGES = 3;
-const STORE = 'elayra-guest-v1';
+const STORE = GUEST_STORE;
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 

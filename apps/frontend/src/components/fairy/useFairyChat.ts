@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, apiGet, apiPost, ChatMessage, streamChat } from '../../lib/api';
 import { takeTrail } from '../../lib/trail';
+import { forgetGuestTurns, readGuestTurns } from '../../lib/guestTurns';
 import { fairySignals } from './fairySignals';
 import type { Nudge } from './ChatNudges';
 
@@ -16,7 +17,7 @@ export type FairyBubble = {
   nudge?: Nudge;
 };
 
-type Greet = { kind: 'home' | 'page'; name: string; first: string; home: string; page: string; generic: string };
+type Greet = { kind: 'home' | 'page'; name: string; first: string; home: string; page: string; generic: string; guestBack: string };
 
 /**
  * La conversazione con Elayra, condivisa dalla fata in ogni pagina.
@@ -51,6 +52,16 @@ export function useFairyChat() {
     if (today.length === 0) {
       const ever = await apiGet<{ messages: ChatMessage[] }>('/api/chat/archive?limit=1').catch(() => ({ messages: [{} as ChatMessage] }));
       if (ever.messages.length === 0) {
+        // Ha già parlato con Elayra da visitatrice: quella conversazione entra nella chat e si riparte da lì.
+        const guest = readGuestTurns();
+        if (guest.some((t) => t.role === 'user')) {
+          const done = await apiPost<{ imported: boolean }>('/api/chat/guest-import', { messages: guest, greeting: g.guestBack }).catch(() => null);
+          if (done) forgetGuestTurns();
+          if (done?.imported) {
+            setBubble({ key: nextKey(), content: `[[umore:felice]]\n${g.guestBack}`, kind: 'greeting' });
+            return;
+          }
+        }
         // Il saluto resta nella conversazione: così Elayra sa di aver chiesto come chiamarla.
         void apiPost('/api/chat/greet', { content: g.first }).catch(() => undefined);
         setBubble({ key: nextKey(), content: `[[umore:felice]]\n${g.first}`, kind: 'greeting' });

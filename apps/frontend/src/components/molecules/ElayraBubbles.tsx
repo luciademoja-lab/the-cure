@@ -40,7 +40,7 @@ export function splitElayra(content: string): ElayraPart[] {
           return '';
         })
         // Segni per il feedback sull'app e per la fata (umore, saluto, nome): non si vedono.
-        .replace(/\[\[\s*(?:ascolto|nota|saluto|esoterico)\s*\]\]/gi, '')
+        .replace(/\[\[\s*(?:ascolto|nota|saluto|esoterico|libro)\s*\]\]/gi, '')
         .replace(/\[\[\s*esito\s*:[^\]]*\]\]/gi, '')
         // Il Percorso: traguardo da confermare, impegno di oggi, strumento da provare.
         .replace(/\[\[\s*traguardo\s*:\s*([a-z]+)\s*\|\s*([^\]]+?)\s*\]\]/gi, (_m, ingredient: string, what: string) => {

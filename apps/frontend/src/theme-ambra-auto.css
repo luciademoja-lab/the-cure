@@ -1,0 +1,566 @@
+/* Generato da scripts/gen-ambra.py: non modificarlo a mano. Le correzioni vanno in theme-ambra.css. */
+
+html.theme-ambra .navbar {
+  background: rgba(38, 29, 19, 0.6);
+}
+html.theme-ambra .language-dropdown:hover {
+  border-color: rgba(243, 216, 149, 0.196);
+}
+html.theme-ambra .hero-copy {
+  color: rgba(246, 231, 196, 0.82);
+}
+html.theme-ambra .hero-visual {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .symbol-pill {
+  border: 1px solid rgba(243, 216, 149, 0.137);
+}
+html.theme-ambra .feature-card {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .feature-card p {
+  color: rgba(246, 231, 196, 0.78);
+}
+html.theme-ambra .callout {
+  background: linear-gradient(135deg, rgba(38, 29, 19, 0.82), rgba(38, 29, 19, 0.81));
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .partner-pill {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .error-message {
+  color: #c9b48f;
+}
+html.theme-ambra .auth-links {
+  border-top: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .entry-editor {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .editor-prompt {
+  background: linear-gradient(135deg, rgba(38, 29, 19, 0.55), rgba(38, 29, 19, 0.55));
+}
+html.theme-ambra .mood-scale {
+  color: rgba(246, 231, 196, 0.6);
+}
+html.theme-ambra .energy-btn {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+  color: rgba(246, 231, 196, 0.7);
+}
+html.theme-ambra .body-input {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .body-input::placeholder {
+  color: rgba(246, 231, 196, 0.4);
+}
+html.theme-ambra .level-btn {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+  color: rgba(246, 231, 196, 0.7);
+}
+html.theme-ambra .level-btn.active {
+  background: linear-gradient(135deg, rgba(38, 29, 19, 0.68), rgba(38, 29, 19, 0.68));
+}
+html.theme-ambra .journal-textarea::placeholder {
+  color: #c9b48f;
+}
+html.theme-ambra .range-control {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .radio-option {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .chat-complete {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+  color: rgba(246, 231, 196, 0.85);
+}
+html.theme-ambra .elaboration-confidence {
+  color: rgba(246, 231, 196, 0.6);
+}
+html.theme-ambra .elaboration-text {
+  color: rgba(246, 231, 196, 0.9);
+}
+html.theme-ambra .entry-list-empty {
+  color: rgba(246, 231, 196, 0.5);
+}
+html.theme-ambra .entry-preview {
+  color: rgba(246, 231, 196, 0.8);
+  background: rgba(38, 29, 19, 0.7);
+}
+html.theme-ambra .journal-insights {
+  background: rgba(38, 29, 19, 0.55);
+}
+html.theme-ambra .recording-indicator {
+  color: #c9b48f;
+}
+html.theme-ambra .voice-btn.recording {
+  color: #c9b48f;
+}
+html.theme-ambra .recorder-hint {
+  color: rgba(246, 231, 196, 0.6);
+}
+html.theme-ambra .ritual-textarea::placeholder {
+  color: rgba(246, 231, 196, 0.4);
+}
+html.theme-ambra .insight-stat {
+  border: 1px solid rgba(243, 216, 149, 0.1);
+}
+html.theme-ambra .themes-label {
+  color: rgba(246, 231, 196, 0.6);
+}
+html.theme-ambra .page-error {
+  color: #c9b48f;
+}
+html.theme-ambra .gate-qr {
+  background: #261d13;
+}
+html.theme-ambra .sky-controls select {
+  background: rgba(38, 29, 19, 0.72);
+}
+html.theme-ambra .sky-lines {
+  stroke: rgba(243, 216, 149, 0.224);
+}
+html.theme-ambra .sky-stars {
+  fill: rgba(246, 231, 196, 0.45);
+}
+html.theme-ambra .sky-constellation.focused .sky-lines {
+  stroke: rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .sky-controls .forge-link {
+  background: rgba(38, 29, 19, 0.64);
+}
+html.theme-ambra .sky-figure-line {
+  stroke: rgba(243, 216, 149, 0.252);
+}
+html.theme-ambra .sky-figure-star {
+  fill: rgba(246, 231, 196, 0.35);
+}
+html.theme-ambra .orbit-dropdown {
+  background: radial-gradient(140% 120% at 0% 100%, rgba(207, 165, 74, 0.14), rgba(38, 29, 19, 0.78) 60%);
+}
+html.theme-ambra .liria-overlay {
+  background: rgba(38, 29, 19, 0.55);
+}
+html.theme-ambra .liria-modal {
+  background: #261d13;
+  color: #f6e7c4;
+}
+html.theme-ambra .liria-lead {
+  color: #c9b48f;
+}
+html.theme-ambra .liria-points li {
+  color: #f6e7c4;
+}
+html.theme-ambra .liria-never {
+  color: #c9b48f;
+}
+html.theme-ambra .liria-close {
+  color: #c9b48f;
+}
+html.theme-ambra .liria-close:hover {
+  background: #261d13;
+}
+html.theme-ambra .tarot-star-overlay::before {
+  background: rgba(38, 29, 19, 0.9);
+}
+html.theme-ambra .tarot-star-halo {
+  background: radial-gradient(circle, rgba(243, 216, 149, 0.18) 0%, rgba(236, 210, 154, 0.35) 30%, rgba(207, 165, 74, 0) 70%);
+}
+html.theme-ambra .tarot-modal-backdrop {
+  background: radial-gradient(ellipse at top, rgba(247, 199, 122, 0.28), rgba(38, 29, 19, 0.9) 65%);
+}
+html.theme-ambra .tarot-card-bg {
+  fill: #f6e7c4;
+}
+html.theme-ambra .tarot-modal-backdrop.from-star::before {
+  background: radial-gradient(circle at 50% 45%, #261d13 0%, rgba(243, 216, 149, 0.17) 18%, rgba(207, 165, 74, 0.25) 45%, rgba(38, 29, 19, 0.0) 75%);
+}
+html.theme-ambra .diary-sheet {
+  background-color: #261d13;
+}
+html.theme-ambra .password-rules li.ok {
+  color: #c9b48f;
+}
+html.theme-ambra .cta-button.admin-btn-danger {
+  border-color: rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .cantiere-log {
+  background: rgba(38, 29, 19, 0.7);
+}
+html.theme-ambra .cantiere-empty {
+  color: #c9b48f;
+}
+html.theme-ambra .cantiere-turn.is-user {
+  background: rgba(243, 216, 149, 0.12);
+}
+html.theme-ambra .cantiere-turn.is-assistant {
+  background: #261d13;
+}
+html.theme-ambra .cantiere-turn.is-thinking {
+  color: #c9b48f;
+}
+html.theme-ambra .cantiere-form textarea {
+  background: #261d13;
+}
+html.theme-ambra .admin-btn-danger {
+  color: #c9b48f !important;
+}
+html.theme-ambra input[type="text"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input[type="email"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input[type="password"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input[type="number"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input[type="search"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input[type="date"] {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra input:not([type]) {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra select {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra textarea {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra .sky-name-backdrop {
+  background: rgba(38, 29, 19, 0.6);
+}
+html.theme-ambra .crisis-abroad {
+  color: #f6e7c4;
+}
+html.theme-ambra .crisis-close {
+  color: #f6e7c4;
+}
+html.theme-ambra .theme-toggle-ring {
+  stroke: rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .theme-toggle-amber {
+  fill: #f6e7c4;
+}
+html.theme-ambra .theme-toggle.is-crema .theme-toggle-cream {
+  stroke: rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .book-reader {
+  background: linear-gradient(180deg, #261d13, rgba(243, 216, 149, 0.2));
+  color: #f6e7c4;
+}
+html.theme-ambra .book-name {
+  color: #c9b48f;
+}
+html.theme-ambra .book-close {
+  color: #c9b48f;
+}
+html.theme-ambra .book-reader h2 {
+  color: #f6e7c4;
+}
+html.theme-ambra .book-reader h3 {
+  color: #c9b48f;
+}
+html.theme-ambra .book-gift {
+  color: #c9b48f;
+}
+html.theme-ambra .book-text .book-sep {
+  color: #c9b48f;
+}
+html.theme-ambra .book-foot {
+  border-top: 1px solid rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .book-link {
+  background: rgba(243, 216, 149, 0.06);
+}
+html.theme-ambra .book-appendix {
+  background: rgba(243, 216, 149, 0.06);
+}
+html.theme-ambra .book-error {
+  color: #c9b48f;
+}
+html.theme-ambra .book-loading {
+  color: #c9b48f;
+}
+html.theme-ambra .book-part-sign {
+  color: #c9b48f;
+}
+html.theme-ambra .book-part-kind {
+  color: #c9b48f;
+}
+html.theme-ambra .home-orbit-item {
+  color: #f6e7c4;
+}
+html.theme-ambra .home-orbit-item:hover {
+  color: #f6e7c4;
+}
+html.theme-ambra .home-orbit-item:focus-visible {
+  color: #f6e7c4;
+}
+html.theme-ambra .ritual-banner-dot {
+  background: rgba(243, 216, 149, 0.2);
+}
+html.theme-ambra .day-card-toggle {
+  color: #c9b48f;
+  background: radial-gradient(circle at 35% 30%, #261d13, rgba(243, 216, 149, 0.2) 70%);
+  border: 1px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .day-card-panel {
+  background: rgba(38, 29, 19, 0.94);
+  border: 1px solid rgba(243, 216, 149, 0.14);
+  color: #f6e7c4;
+}
+html.theme-ambra .day-card-head h2 {
+  color: #f6e7c4;
+}
+html.theme-ambra .day-card-head button {
+  background: #261d13;
+  color: #c9b48f;
+}
+html.theme-ambra .day-card-part h3 {
+  color: #c9b48f;
+}
+html.theme-ambra .day-card-empty {
+  color: #c9b48f;
+}
+html.theme-ambra .day-card-read {
+  color: #c9b48f;
+}
+html.theme-ambra .day-card .tarot-text {
+  color: #f6e7c4;
+}
+html.theme-ambra .next-step {
+  color: #f6e7c4;
+  background: rgba(38, 29, 19, 0.9);
+  border: 1px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .next-step.is-ready .next-step-dot {
+  background: rgba(243, 216, 149, 0.2);
+}
+html.theme-ambra .next-step-label {
+  color: #c9b48f;
+}
+html.theme-ambra .next-step-when {
+  color: #c9b48f;
+}
+html.theme-ambra .next-step.is-ready .next-step-when {
+  color: #c9b48f;
+}
+html.theme-ambra .path-map-symbol {
+  color: #f6e7c4;
+  background: radial-gradient(circle at 35% 30%, #261d13, #f4d48a 75%);
+  border: 1.5px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .path-map-name {
+  color: #f6e7c4;
+  background: rgba(38, 29, 19, 0.88);
+}
+html.theme-ambra .path-map-node.is-answered .path-map-name::after {
+  color: #c9b48f;
+}
+html.theme-ambra .lore-contents ol {
+  border-top: 1px solid rgba(243, 216, 149, 0.112);
+}
+html.theme-ambra .lore-contents li {
+  border-bottom: 1px solid rgba(243, 216, 149, 0.112);
+}
+html.theme-ambra .lore-contents li.is-free .lore-chapter-title {
+  color: #c9b48f;
+}
+html.theme-ambra .lore-contents li.is-locked .lore-chapter-title {
+  color: rgba(246, 231, 196, 0.38);
+}
+html.theme-ambra .lore-tag {
+  color: #c9b48f;
+}
+html.theme-ambra .lore-lock {
+  color: rgba(246, 231, 196, 0.42);
+}
+html.theme-ambra .lore-back {
+  color: #c9b48f;
+}
+html.theme-ambra .lore-turn {
+  border-top: 1px solid rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .lore-turn button {
+  color: #c9b48f;
+}
+html.theme-ambra .lore-start-item {
+  background: linear-gradient(180deg, #261d13, rgba(243, 216, 149, 0.2));
+  color: #f6e7c4;
+}
+html.theme-ambra .lore-guide {
+  background: linear-gradient(100deg, rgba(243, 216, 149, 0.076), rgba(243, 216, 149, 0.06));
+}
+html.theme-ambra .lore-guide-sign {
+  color: #c9b48f;
+}
+html.theme-ambra .path-ring-center {
+  background: radial-gradient(circle, rgba(243, 216, 149, 0.11), rgba(243, 216, 149, 0.06) 70%);
+}
+html.theme-ambra .path-ring-dot {
+  border: 1.5px solid rgba(243, 216, 149, 0.35);
+  background: #261d13;
+}
+html.theme-ambra .path-ring-node:not(.is-done) .path-ring-name {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-card {
+  background: rgba(38, 29, 19, 0.75);
+}
+html.theme-ambra .path2-close {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-muted {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-milestones time {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-steps time {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-button {
+  background: rgba(243, 216, 149, 0.2);
+}
+html.theme-ambra .path2-steps li.is-missed .path2-step-text {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-forge.is-open {
+  background: linear-gradient(135deg, rgba(243, 216, 149, 0.1), rgba(38, 29, 19, 0.8));
+}
+html.theme-ambra .path2-forge-list li {
+  color: #c9b48f;
+}
+html.theme-ambra .path2-forge-list li::before {
+  border: 1.5px solid rgba(243, 216, 149, 0.35);
+}
+html.theme-ambra .path-milestone {
+  background: linear-gradient(135deg, rgba(243, 216, 149, 0.11), rgba(38, 29, 19, 0.6));
+}
+html.theme-ambra .space-header h3 {
+  color: #f6e7c4;
+}
+html.theme-ambra .participant-count {
+  color: #c9b48f;
+}
+html.theme-ambra .resonance-score {
+  color: #c9b48f;
+}
+html.theme-ambra .mood-indicator {
+  background: rgba(38, 29, 19, 0.6);
+}
+html.theme-ambra .mood-indicator h4 {
+  color: #f6e7c4;
+}
+html.theme-ambra .mood-description {
+  color: #c9b48f;
+}
+html.theme-ambra .insights-preview {
+  background: rgba(38, 29, 19, 0.6);
+}
+html.theme-ambra .insights-preview h4 {
+  color: #f6e7c4;
+}
+html.theme-ambra .insight-preview {
+  background: #261d13;
+}
+html.theme-ambra .insight-text {
+  color: #c9b48f;
+}
+html.theme-ambra .insight-tags {
+  color: #c9b48f;
+}
+html.theme-ambra .more-insights {
+  color: #c9b48f;
+}
+html.theme-ambra .mirror-header h3 {
+  color: #f6e7c4;
+}
+html.theme-ambra .resonance-label {
+  color: #c9b48f;
+}
+html.theme-ambra .entry-text {
+  color: #f6e7c4;
+}
+html.theme-ambra .mood-tag {
+  color: #c9b48f;
+}
+html.theme-ambra .date-tag {
+  color: #c9b48f;
+}
+html.theme-ambra .themes-container h4 {
+  color: #f6e7c4;
+}
+html.theme-ambra .resonance-message p {
+  color: #c9b48f;
+}
+html.theme-ambra .synchronicity-match-card {
+  background: linear-gradient(135deg, rgba(207, 165, 74, 0.1) 0%, rgba(243, 216, 149, 0.06) 100%);
+}
+html.theme-ambra .synchronicity-match-card.score-strong {
+  background: linear-gradient(135deg, rgba(207, 165, 74, 0.15) 0%, rgba(243, 216, 149, 0.06) 100%);
+}
+html.theme-ambra .synchronicity-match-card.score-moderate {
+  background: linear-gradient(135deg, rgba(207, 165, 74, 0.08) 0%, rgba(243, 216, 149, 0.06) 100%);
+}
+html.theme-ambra .synchronicity-match-card.score-subtle {
+  background: linear-gradient(135deg, rgba(207, 165, 74, 0.05) 0%, rgba(243, 216, 149, 0.06) 100%);
+}
+html.theme-ambra .no-insights {
+  color: #c9b48f;
+}
+html.theme-ambra .collective-page {
+  background: linear-gradient(135deg, #261d13 0%, #261d13 100%);
+}
+html.theme-ambra .themes-sidebar {
+  background: #261d13;
+}
+html.theme-ambra .sidebar-header {
+  border-bottom: 2px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .sidebar-header h2 {
+  color: #f6e7c4;
+}
+html.theme-ambra .sort-btn {
+  background: #261d13;
+  color: #c9b48f;
+}
+html.theme-ambra .theme-button {
+  background: #261d13;
+  border: 2px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .theme-name {
+  color: #f6e7c4;
+}
+html.theme-ambra .consent-notice p {
+  color: #c9b48f;
+}
+html.theme-ambra .space-main {
+  background: #261d13;
+}
+html.theme-ambra .space-header {
+  border-bottom: 2px solid rgba(243, 216, 149, 0.14);
+}
+html.theme-ambra .space-header h2 {
+  color: #f6e7c4;
+}
+html.theme-ambra .stat .label {
+  color: #c9b48f;
+}
+html.theme-ambra .shared-insights h3 {
+  color: #f6e7c4;
+}
+html.theme-ambra .insight-footer {
+  color: #c9b48f;
+}
+html.theme-ambra .invitation-section h3 {
+  color: #f6e7c4;
+}
+html.theme-ambra .invitation-section p {
+  color: #c9b48f;
+}
