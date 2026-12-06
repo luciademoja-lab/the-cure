@@ -336,6 +336,7 @@ footer.site-footer {
 /* ── Collettivo: bandierine dorate e nome nel cielo ───────── */
 .sky-flag {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .sky-flag-hit {
   fill: transparent;
@@ -355,8 +356,14 @@ footer.site-footer {
 .sky-flag.is-open .sky-flag-cloth {
   fill: #ffe39a;
 }
+/* Niente riquadro del browser (Safari lo disegna anche al clic): con la tastiera si accende un anello dorato. */
+.sky-flag:focus,
 .sky-flag:focus-visible {
   outline: none;
+}
+.sky-flag:focus-visible .sky-flag-hit {
+  stroke: rgba(247, 199, 122, 0.9);
+  stroke-width: 1.2;
 }
 .sky-flag-names {
   margin: 0.3rem 0 0;
