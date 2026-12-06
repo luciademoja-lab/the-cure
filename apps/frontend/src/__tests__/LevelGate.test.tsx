@@ -7,14 +7,14 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import * as discovery from '../lib/discovery';
 import { lockedLevel } from '../lib/discovery';
 
-const levels = { level: 1, locked: [{ page: 'tarot' as const, level: 6 }, { page: 'collective' as const, level: 4 }], loreLevel: 2 };
+const levels = { level: 1, locked: [{ page: 'tarot' as const, rule: 'esoteric' as const }, { page: 'collective' as const, rule: 'collective' as const }, { page: 'forge' as const, rule: 'forge' as const }], lore: false };
 
-describe('stanze chiuse dal livello del Percorso', () => {
+describe('stanze chiuse finché il Percorso non le apre', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('dice a che livello si apre la stanza e porta da Elayra', () => {
+  it('dice cosa apre la stanza e porta da Elayra', () => {
     vi.spyOn(discovery, 'useLevels').mockReturnValue(levels);
     render(
       <MemoryRouter>
@@ -25,13 +25,13 @@ describe('stanze chiuse dal livello del Percorso', () => {
         </I18nProvider>
       </MemoryRouter>
     );
-    expect(screen.getByRole('heading', { name: 'This room opens at level 6, The Flame' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Elayra opens this room for you' })).toBeInTheDocument();
     expect(screen.queryByText('Le carte')).toBeNull();
     expect(screen.getByRole('link', { name: 'Talk with Elayra' })).toHaveAttribute('href', '/journal');
   });
 
   it('una stanza aperta si vede com’è', () => {
-    vi.spyOn(discovery, 'useLevels').mockReturnValue({ ...levels, level: 6, locked: [] });
+    vi.spyOn(discovery, 'useLevels').mockReturnValue({ ...levels, locked: [] });
     render(
       <MemoryRouter>
         <I18nProvider>
@@ -44,10 +44,11 @@ describe('stanze chiuse dal livello del Percorso', () => {
     expect(screen.getByText('Le carte')).toBeInTheDocument();
   });
 
-  it('Lore si apre dal secondo livello', () => {
-    expect(lockedLevel(levels, 'lore')).toBe(2);
-    expect(lockedLevel({ ...levels, level: 2 }, 'lore')).toBeNull();
-    expect(lockedLevel(levels, 'collective')).toBe(4);
+  it('il libro e i Tarocchi con il lato esoterico, Collettivo e Forgia con gli ingredienti', () => {
+    expect(lockedLevel(levels, 'lore')).toBe('esoteric');
+    expect(lockedLevel({ ...levels, lore: true }, 'lore')).toBeNull();
+    expect(lockedLevel(levels, 'collective')).toBe('collective');
+    expect(lockedLevel(levels, 'forge')).toBe('forge');
     expect(lockedLevel(levels, 'diary')).toBeNull();
     expect(lockedLevel(null, 'tarot')).toBeNull();
   });

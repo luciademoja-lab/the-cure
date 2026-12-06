@@ -21,21 +21,20 @@ const STORE = 'elayra-guest-v1';
 type Turn = { role: 'user' | 'assistant'; content: string };
 
 /** Le stelle: le stanze dell'app. Lore è l'unica che si apre già adesso. */
-export const GUEST_STARS = ['diary', 'daily-light', 'tarot', 'path', 'synchronicities', 'collective', 'forge', 'lore'] as const;
+// Le stanze che chi arriva vede nel cielo. Tarocchi e Sincronicità non ci sono: li apre Elayra, a chi ha un lato esoterico.
+export const GUEST_STARS = ['diary', 'daily-light', 'path', 'collective', 'forge', 'lore'] as const;
 type StarKey = (typeof GUEST_STARS)[number];
 const STAR_LABEL: Record<StarKey, string> = {
   diary: 'nav.diary',
   'daily-light': 'nav.dailyLight',
-  tarot: 'nav.tarot',
   path: 'nav.path',
-  synchronicities: 'nav.synchronicities',
   collective: 'nav.collective',
   forge: 'nav.forge',
   lore: 'nav.lore',
 };
 
-/** Il livello del Percorso da cui si apre ogni stanza (lo stesso del server). */
-const STAR_LEVEL: Record<StarKey, number> = { diary: 1, 'daily-light': 1, path: 1, lore: 1, synchronicities: 3, collective: 4, tarot: 6, forge: 7 };
+/** Le stanze che si aprono più avanti nel Percorso (le stesse regole del server). */
+const STAR_LATER: Partial<Record<StarKey, 'collective' | 'forge'>> = { collective: 'collective', forge: 'forge' };
 
 function readTurns(): Turn[] {
   try {
@@ -105,8 +104,8 @@ export function GuestHome() {
   const used = turns.filter((x) => x.role === 'user').length;
   const lastElayra = [...turns].reverse().find((x) => x.role === 'assistant')?.content;
   const lastUser = [...turns].reverse().find((x) => x.role === 'user')?.content;
-  const starLevel = star ? STAR_LEVEL[star] : 1;
-  const opens = starLevel > 1 ? t('guest.opensAt', { level: starLevel, name: t(`levelGate.name.${starLevel}`) }) : t('guest.opensInside');
+  const later = star ? STAR_LATER[star] : undefined;
+  const opens = later ? t(`guest.opens.${later}`) : t('guest.opensInside');
   const spoken = star ? `${t(`guest.star.${star}`)}${star === 'lore' ? '' : `\n[[pausa]]\n${opens}`}` : lastElayra || t('guest.welcome');
   const parts = useMemo(() => splitElayra(spoken).map((p) => p.text).filter(Boolean), [spoken]);
   const full = parts.join('\n\n');
@@ -188,7 +187,7 @@ export function GuestHome() {
             <button
               key={k}
               type="button"
-              className={`guest-star ${k === 'lore' ? 'is-open' : ''} ${STAR_LEVEL[k] > 1 ? 'is-far' : ''} ${star === k ? 'is-on' : ''}`}
+              className={`guest-star ${k === 'lore' ? 'is-open' : ''} ${STAR_LATER[k] ? 'is-far' : ''} ${star === k ? 'is-on' : ''}`}
               style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${(i * 0.37) % 2.4}s` }}
               onClick={() => setStar(k)}
             >

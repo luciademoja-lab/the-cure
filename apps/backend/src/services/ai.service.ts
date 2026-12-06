@@ -130,7 +130,7 @@ function textOf(message: Anthropic.Message): string {
 export const FORGE_CONTEXT = [
   'DOVE SEI',
   'Sei dentro Elayra (elayra.app), una piattaforma di crescita personale: le persone scrivono un diario conversando con te, ' +
-    'fanno due rituali al giorno (Daily Light), avanzano in un Percorso di sette livelli con i punti luce, vedono i temi che ritornano ' +
+    'fanno due rituali al giorno (Daily Light), avanzano in un Percorso di sette ingredienti (Brian Tracy) conquistati con traguardi veri, vedono i temi che ritornano ' +
     '(Sincronicità) e un cielo di costellazioni create con gli inviti (Collettivo). La Forgia è lo spazio dove persone con progetti affini ' +
     'si incontrano: se entrambe dicono sì si apre questa stanza privata, con un archivio di documenti condiviso.',
   '',

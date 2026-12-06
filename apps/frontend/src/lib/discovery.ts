@@ -48,13 +48,15 @@ export const pageByPath = (path: string) => PAGES.find((p) => p.path === path);
 
 /** Un forziere ancora chiuso: la stanza appena sbloccata e i punti luce che contiene. */
 export type Reward = { page: PageKey; points: number };
-/** Il livello del Percorso raggiunto e le stanze che restano chiuse finché non si arriva al loro livello. */
-export type Levels = { level: number; locked: { page: PageKey; level: number }[]; loreLevel: number };
+/** Cosa apre una stanza: gli ingredienti del Percorso (Forgia, Collettivo) o il lato esoterico (Tarocchi, Sincronicità, libro). */
+export type RoomRule = 'forge' | 'collective' | 'esoteric';
+/** Gli ingredienti del Percorso conquistati, le stanze ancora chiuse e se il libro (Lore) è aperto. */
+export type Levels = { level: number; locked: { page: PageKey; rule: RoomRule }[]; lore: boolean };
 type State = { visible: PageKey[] | null; rewards: Reward[]; levels: Levels | null };
 let state: State = { visible: null, rewards: [], levels: null };
-type DiscoveryResponse = { visible: PageKey[]; rewards?: Reward[]; level?: number; locked?: Levels['locked']; loreLevel?: number };
+type DiscoveryResponse = { visible: PageKey[]; rewards?: Reward[]; level?: number; locked?: Levels['locked']; lore?: boolean };
 const levelsOf = (d: DiscoveryResponse): Levels | null =>
-  typeof d.level === 'number' ? { level: d.level, locked: d.locked ?? [], loreLevel: d.loreLevel ?? 2 } : state.levels;
+  typeof d.level === 'number' ? { level: d.level, locked: d.locked ?? [], lore: Boolean(d.lore) } : state.levels;
 const listeners = new Set<(s: State) => void>();
 const emit = (next: State) => {
   state = next;
@@ -147,9 +149,9 @@ export function useLevels(): Levels | null {
   return s.levels;
 }
 
-/** Il livello da cui si apre una stanza, se oggi è ancora chiusa; null se è aperta (o se non si sa ancora). */
-export function lockedLevel(levels: Levels | null, page: PageKey | 'lore'): number | null {
+/** Cosa apre una stanza, se oggi è ancora chiusa; null se è aperta (o se non si sa ancora). */
+export function lockedLevel(levels: Levels | null, page: PageKey | 'lore'): RoomRule | null {
   if (!levels) return null;
-  if (page === 'lore') return levels.level >= levels.loreLevel ? null : levels.loreLevel;
-  return levels.locked.find((l) => l.page === page)?.level ?? null;
+  if (page === 'lore') return levels.lore ? null : 'esoteric';
+  return levels.locked.find((l) => l.page === page)?.rule ?? null;
 }
