@@ -115,6 +115,11 @@ export function Navbar() {
                   <UserAvatar kind={me?.avatarKind ?? null} path={me?.avatarPath ?? null} name={displayName} size={30} />
                   <span className="user-email">{displayName}</span>
                 </button>
+                {me?.isAdmin && (
+                  <button type="button" className="logout-button" onClick={() => navigate('/admin')}>
+                    {t('nav.admin')}
+                  </button>
+                )}
                 <button onClick={handleLogout} className="logout-button">
                   {t('nav.logout')}
                 </button>
