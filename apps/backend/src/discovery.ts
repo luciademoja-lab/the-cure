@@ -1,4 +1,5 @@
 import { ForgeRequirement, REQUIREMENT_HINT } from './forge';
+import { COLLECTIVE_INGREDIENTS, forgeMissing, forgeOpen, ingredientName, INGREDIENT_KEYS, type IngredientKey } from './ingredients';
 /**
  * La scoperta dell'app. All'inizio nel menu c'è solo il diario: Elayra presenta le altre pagine
  * una alla volta, e ognuna entra nel menu quando la persona la visita.
@@ -8,29 +9,44 @@ export const PAGE_KEYS = ['journal', 'diary', 'daily-light', 'path', 'tarot', 's
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 /**
- * Il livello del Percorso da cui ogni stanza si apre. Le stanze non sono cancellate: finché la persona
- * non arriva al livello restano chiuse (niente menu, niente proposta di Elayra, il server non risponde).
- * All'inizio c'è l'essenziale: Elayra, il Diario, la Daily Light, il Percorso e i Piani.
+ * Chi apre le stanze. Le stanze non sono cancellate: finché non si aprono restano chiuse
+ * (niente menu, niente proposta di Elayra, il server non risponde).
+ * - L'essenziale c'è da subito: Elayra, il Diario, la Daily Light, il Percorso, i Piani.
+ * - Forgia e Collettivo si aprono con gli ingredienti del Percorso conquistati nella vita vera.
+ * - Tarocchi e Sincronicità sono per chi ha un lato esoterico: li apre Elayra quando lo riconosce.
  */
-export const PAGE_LEVEL: Record<PageKey, number> = {
-  journal: 1,
-  diary: 1,
-  'daily-light': 1,
-  path: 1,
-  plans: 1,
-  // Le Sincronicità guardano dentro le proprie pagine: arrivano con Il Cerchio.
-  synchronicities: 3,
-  // Il Collettivo (le costellazioni) quando ci si conosce già un po': Lo Specchio.
-  collective: 4,
-  // I Tarocchi danno risposte da fuori: solo quando la persona ha già imparato a cercarle dentro, La Fiamma.
-  tarot: 6,
-  // La Forgia è l'ultimo livello e ha il suo nome.
-  forge: 7,
+export type Access = { done: IngredientKey[]; esoteric: boolean; all?: boolean };
+export type RoomRule = 'free' | 'forge' | 'collective' | 'esoteric';
+export const PAGE_RULE: Record<PageKey, RoomRule> = {
+  journal: 'free',
+  diary: 'free',
+  'daily-light': 'free',
+  path: 'free',
+  plans: 'free',
+  synchronicities: 'esoteric',
+  tarot: 'esoteric',
+  collective: 'collective',
+  forge: 'forge',
 };
-/** La pagina Lore (il libro) non è nel menu della scoperta ma si apre anche lei con un livello: L'Ascolto. */
-export const LORE_LEVEL = 2;
 
-export const levelAllows = (page: PageKey, level: number | undefined) => (level ?? 1) >= PAGE_LEVEL[page];
+export const NO_ACCESS: Access = { done: [], esoteric: false };
+
+export function levelAllows(page: PageKey, access: Access | undefined): boolean {
+  const a = access ?? NO_ACCESS;
+  if (a.all) return true;
+  switch (PAGE_RULE[page]) {
+    case 'free':
+      return true;
+    case 'esoteric':
+      return a.esoteric;
+    case 'collective':
+      return a.done.length >= COLLECTIVE_INGREDIENTS;
+    case 'forge':
+      return forgeOpen(a.done);
+  }
+}
+/** Il libro di Lumira (Lore) dentro l'app: per chi ha un lato esoterico. La pagina pubblica resta aperta a tutti. */
+export const loreAllowed = (access: Access | undefined) => Boolean(access?.all || access?.esoteric);
 
 export const isPageKey = (v: unknown): v is PageKey => typeof v === 'string' && (PAGE_KEYS as readonly string[]).includes(v);
 
@@ -43,8 +59,10 @@ export const MONTH_REPORT_DAYS = 25;
 
 export type DiscoveryFacts = {
   discovered: PageKey[];
-  /** Il livello del Percorso raggiunto (1 se non si sa). */
-  level?: number;
+  /** Cosa apre le stanze: ingredienti conquistati e lato esoterico. */
+  access?: Access;
+  /** L'impegno di oggi, se c'è, e l'ultimo impegno dei giorni scorsi ancora senza esito. */
+  commitments?: { today: string | null; pending: { text: string; day: string } | null };
   journalEntries: number;
   hasTarotReading: boolean;
   activeDays: number;
@@ -68,10 +86,6 @@ export type DiscoveryFacts = {
     morning: boolean;
     evening: boolean;
     tarot: boolean;
-    lightPoints: number;
-    nextLevelAt: number | null;
-    /** Un livello già aperto la cui domanda aspetta ancora risposta. */
-    openQuestion: string | null;
   };
 };
 
@@ -100,8 +114,8 @@ export function consentToAsk(facts: Pick<DiscoveryFacts, 'trainingConsent' | 'co
  * Le due pagine che non si aprono a richiesta: la Sincronicità senza abbastanza pagine sarebbe vuota,
  * la Forgia serve solo a chi sta costruendo qualcosa. Tutte le altre la persona può chiederle quando vuole.
  */
-export function canOpen(page: PageKey, facts: Pick<DiscoveryFacts, 'journalEntries' | 'forgeReady' | 'level'>): boolean {
-  if (!levelAllows(page, facts.level)) return false;
+export function canOpen(page: PageKey, facts: Pick<DiscoveryFacts, 'journalEntries' | 'forgeReady' | 'access'>): boolean {
+  if (!levelAllows(page, facts.access)) return false;
   if (page === 'synchronicities') return facts.journalEntries >= SYNC_MIN_ENTRIES;
   if (page === 'forge') return Boolean(facts.forgeReady);
   return true;
@@ -112,18 +126,18 @@ export function canOpen(page: PageKey, facts: Pick<DiscoveryFacts, 'journalEntri
  * il Diario con la prima pagina (dopo la mezzanotte della prima chat) e i Tarocchi con la prima lettura.
  */
 export function visiblePages(
-  facts: Pick<DiscoveryFacts, 'discovered' | 'hasTarotReading'> & { journalEntries?: number; level?: number }
+  facts: Pick<DiscoveryFacts, 'discovered' | 'hasTarotReading'> & { journalEntries?: number; access?: Access }
 ): PageKey[] {
   const set = new Set<PageKey>(['journal', ...facts.discovered]);
   if (facts.hasTarotReading) set.add('tarot');
   if ((facts.journalEntries ?? 0) > 0) set.add('diary');
   // Anche una stanza già visitata resta chiusa finché il livello non la apre.
-  return PAGE_KEYS.filter((k) => set.has(k) && levelAllows(k, facts.level));
+  return PAGE_KEYS.filter((k) => set.has(k) && levelAllows(k, facts.access));
 }
 
-/** Le stanze ancora chiuse dal livello, con il livello che le apre. */
-export function lockedByLevel(level: number | undefined): { page: PageKey; level: number }[] {
-  return PAGE_KEYS.filter((k) => !levelAllows(k, level)).map((page) => ({ page, level: PAGE_LEVEL[page] }));
+/** Le stanze ancora chiuse, con cosa le apre. */
+export function lockedByLevel(access: Access | undefined): { page: PageKey; rule: RoomRule }[] {
+  return PAGE_KEYS.filter((k) => !levelAllows(k, access)).map((page) => ({ page, rule: PAGE_RULE[page] }));
 }
 
 /** Ordina e ripulisce un elenco salvato nel database. */
@@ -132,8 +146,6 @@ export function cleanDiscovered(value: unknown): PageKey[] {
   return PAGE_KEYS.filter((k) => k === 'journal' || list.includes(k));
 }
 
-/** I nomi dei livelli, per dire a che punto si apre una stanza. */
-const LEVEL_NAME: Record<number, string> = { 1: 'Il Punto', 2: "L'Ascolto", 3: 'Il Cerchio', 4: 'Lo Specchio', 5: 'La Soglia', 6: 'La Fiamma', 7: 'La Forgia' };
 
 const LABEL: Record<PageKey, string> = {
   journal: 'Elayra (questa conversazione)',
@@ -153,15 +165,42 @@ const LABEL: Record<PageKey, string> = {
  */
 export function discoveryContext(facts: DiscoveryFacts): string {
   const visible = visiblePages(facts);
-  const closed = lockedByLevel(facts.level);
-  const hidden = PAGE_KEYS.filter((k) => !visible.includes(k) && levelAllows(k, facts.level));
+  const closed = lockedByLevel(facts.access);
+  const hidden = PAGE_KEYS.filter((k) => !visible.includes(k) && levelAllows(k, facts.access));
   const lines: string[] = [];
-  lines.push(`Livello del Percorso raggiunto: ${facts.level ?? 1}.`);
+  const done = facts.access?.done ?? [];
+  const todo = INGREDIENT_KEYS.filter((k) => !done.includes(k));
+  lines.push(
+    `IL SUO PERCORSO: ingredienti conquistati ${done.length} di 7${done.length ? ` (${done.map((k) => `${ingredientName(k, 'it')} [${k}]`).join(', ')})` : ''}. Ancora da conquistare: ${todo
+      .map((k) => `${ingredientName(k, 'it')} [${k}]`)
+      .join(', ') || 'nessuno, li ha tutti'}.`
+  );
+  if (!levelAllows('forge', facts.access)) {
+    const m = forgeMissing(done);
+    lines.push(
+      `Per la Forgia le mancano: ${[...m.must.map((k) => ingredientName(k, 'it')), ...(m.more ? [`${m.more} ingrediente a scelta`] : [])].join(', ')}. Se ti chiede della Forgia, diglielo con semplicità: si apre con tre ingredienti conquistati nella vita vera, tra cui Obiettivi e Conoscenza di sé.`
+    );
+  }
+  if (facts.access?.esoteric) {
+    lines.push('LATO ESOTERICO: riconosciuto. Tarocchi, Sincronicità e il libro di Lumira (Lore) fanno parte del suo viaggio: puoi proporli quando servono, nel registro che le piace.');
+  } else {
+    lines.push(
+      'LATO ESOTERICO: non ancora emerso. Non proporre Tarocchi, Sincronicità o il libro, e non usare un linguaggio spirituale o esoterico se non lo usa lei. Se però parla da sola di segni, energia, anima, tarocchi, sincronicità, universo, intuizioni: chiedile con curiosità che tipo di esperienza le piacerebbe vivere e, se conferma questo interesse, scrivi [[esoterico]] (non si vede) e da lì puoi proporle quelle stanze.'
+    );
+  }
+  const c = facts.commitments;
+  if (c?.pending) {
+    lines.push(
+      `IMPEGNO DA VERIFICARE: il ${c.pending.day} aveva scelto «${c.pending.text}». Appena il momento lo permette (non se sta male), chiedile con leggerezza com'è andata. Quando te lo dice, scrivi [[esito:fatto]] o [[esito:non fatto]] (non si vede). Se non l'ha fatto, nessun giudizio: cerca insieme a lei cosa l'ha fermata, è lì che c'è il lavoro.`
+    );
+  }
+  if (c?.today) lines.push(`IMPEGNO DI OGGI già scelto: «${c.today}». Non proporne un altro oggi; puoi ricordarlo se serve.`);
+  else lines.push('IMPEGNO DI OGGI: non ancora scelto. Vedi IL CICLO DI OGNI GIORNO.');
   if (closed.length) {
     lines.push(
-      `STANZE ANCORA CHIUSE DAL LIVELLO (esistono, ma si aprono più avanti nel Percorso): ${closed
-        .map((c) => `${LABEL[c.page]} [${c.page}] dal livello ${c.level} (${LEVEL_NAME[c.level]})`)
-        .join(', ')}. Non proporle, non dare il loro pulsante e non descriverle come se fossero già lì. Se la persona le chiede, dille con semplicità che si aprono a quel livello del Percorso, con i punti luce del diario e della Daily Light.`
+      `STANZE ANCORA CHIUSE: ${closed
+        .map((x) => `${LABEL[x.page]} [${x.page}] (${x.rule === 'esoteric' ? 'si apre se emerge il lato esoterico' : x.rule === 'forge' ? 'si apre con tre ingredienti' : `si apre con ${COLLECTIVE_INGREDIENTS} ingredienti`})`)
+        .join(', ')}. Non proporle, non dare il loro pulsante e non descriverle come se fossero già lì.`
     );
   }
   lines.push(`Pagine che la persona ha già scoperto: ${visible.map((k) => `${LABEL[k]} [${k}]`).join(', ')}.`);
@@ -204,18 +243,18 @@ export function discoveryContext(facts: DiscoveryFacts): string {
   const ready: string[] = [];
   if (!visible.includes('daily-light')) ready.push('daily-light: è la prima da proporre, appena la persona risponde al saluto');
   if (visible.includes('daily-light') && !visible.includes('path')) ready.push('path: quando ha fatto almeno una pratica o salvato una pagina');
-  if (!visible.includes('synchronicities') && levelAllows('synchronicities', facts.level)) {
+  if (!visible.includes('synchronicities') && levelAllows('synchronicities', facts.access)) {
     ready.push(
       facts.journalEntries >= SYNC_MIN_ENTRIES
         ? 'synchronicities: PRONTA, ci sono abbastanza pagine; puoi dire che inizi a notare dei ritorni e invitarla a guardare'
         : `synchronicities: NON ancora (servono ${SYNC_MIN_ENTRIES} pagine di diario); non proporla`
     );
   }
-  if (!visible.includes('collective') && levelAllows('collective', facts.level) && facts.activeDays >= 3) ready.push('collective: quando parla delle persone che ha intorno o di condividere');
-  if (!visible.includes('forge') && levelAllows('forge', facts.level)) ready.push('forge: solo se nelle sue parole c’è un progetto da costruire; altrimenti mai');
+  if (!visible.includes('collective') && levelAllows('collective', facts.access) && facts.activeDays >= 3) ready.push('collective: quando parla delle persone che ha intorno o di condividere');
+  if (!visible.includes('forge') && levelAllows('forge', facts.access)) ready.push('forge: solo se nelle sue parole c’è un progetto da costruire; altrimenti mai');
   if (!visible.includes('diary'))
     ready.push('diary: si apre da sola dopo la mezzanotte della prima conversazione; puoi dirlo, senza pulsante, a meno che non la chieda');
-  if (!visible.includes('tarot') && levelAllows('tarot', facts.level)) ready.push('tarot: si apre da sola con la prima lettura, quando completa le due pratiche dello stesso giorno; puoi accennarlo, non serve il pulsante a meno che non la chieda');
+  if (!visible.includes('tarot') && levelAllows('tarot', facts.access)) ready.push('tarot: si apre da sola con la prima lettura, quando completa le due pratiche dello stesso giorno; puoi accennarlo, non serve il pulsante a meno che non la chieda');
   if (!visible.includes('plans')) ready.push('plans: solo se chiede dei piani o finisce le risposte del mese');
   if (ready.length) lines.push(`Quando ha senso proporle:\n- ${ready.join('\n- ')}`);
   if (hidden.length) {
@@ -239,7 +278,7 @@ export function discoveryContext(facts: DiscoveryFacts): string {
 export function nextGuideStep(facts: DiscoveryFacts, visible: PageKey[] = visiblePages(facts)): string {
   if (!visible.includes('daily-light')) return '1, presentare la Daily Light (dopo che ha risposto al saluto).';
   if (facts.journalEntries === 0) return '3, spiegare che a mezzanotte questa conversazione diventa da sola una pagina del Diario.';
-  if (facts.hasTarotReading && levelAllows('tarot', facts.level) && facts.journalEntries <= 1) return '2, se non l’hai già detto: la pagina Tarocchi è comparsa nel menu.';
+  if (facts.hasTarotReading && levelAllows('tarot', facts.access) && facts.journalEntries <= 1) return '2, se non l’hai già detto: la pagina Tarocchi è comparsa nel menu.';
   return 'nessuno, i primi passi sono fatti: continua ad ascoltare.';
 }
 
@@ -249,17 +288,18 @@ export function nextGuideStep(facts: DiscoveryFacts, visible: PageKey[] = visibl
  */
 export function nextAction(facts: DiscoveryFacts, visible: PageKey[] = visiblePages(facts)): string {
   const t = facts.today;
+  const c = facts.commitments;
   if (!visible.includes('daily-light')) return 'presentare la Daily Light e darle il pulsante [[pagina:daily-light]].';
+  if (c?.pending) return `chiederle com'è andata con l'impegno «${c.pending.text}».`;
   if (!t) return 'la Daily Light di oggi, se non l’ha ancora fatta [[pagina:daily-light]].';
   const evening = t.hour >= 17 || t.hour < 4;
-  const points = t.nextLevelAt !== null ? ` Le mancano ${Math.max(0, t.nextLevelAt - t.lightPoints)} punti luce al prossimo livello.` : '';
-  if (!t.morning && !evening) return `l'intenzione del mattino nella Daily Light [[pagina:daily-light]]: prima di mandarla, aiutala a trovare le parole (non serve una frase bella, basta una cosa da portarsi dietro oggi).${points}`;
-  const tarotOpen = levelAllows('tarot', facts.level);
-  if (!t.evening && evening) return `la chiusura della giornata nella Daily Light [[pagina:daily-light]]: uno sguardo onesto su com'è andata.${t.morning && tarotOpen ? ' Ha già fatto l’intenzione: completando anche la chiusura riceve la lettura di tre carte.' : ''}${points}`;
+  if (!c?.today && !evening) return "scegliere insieme l'impegno di oggi: una cosa piccola, concreta, che può fare entro stasera (vedi IL CICLO DI OGNI GIORNO).";
+  if (!t.morning && !evening) return "l'intenzione del mattino nella Daily Light [[pagina:daily-light]]: prima di mandarla, aiutala a trovare le parole (non serve una frase bella, basta una cosa da portarsi dietro oggi).";
+  const tarotOpen = levelAllows('tarot', facts.access);
+  if (!t.evening && evening) return `la chiusura della giornata nella Daily Light [[pagina:daily-light]]: uno sguardo onesto su com'è andata${c?.today ? `, anche con l'impegno «${c.today}»` : ''}.${t.morning && tarotOpen ? ' Ha già fatto l’intenzione: completando anche la chiusura riceve la lettura di tre carte.' : ''}`;
   if (tarotOpen && t.morning && t.evening && !t.tarot) return 'la lettura di tre carte che ha ricevuto oggi, da guardare insieme [[pagina:tarot]].';
-  if (t.openQuestion) return `la domanda del Percorso che aspetta la sua risposta ("${t.openQuestion}") [[pagina:path]].`;
-  if (!t.evening && t.morning) return `stasera la chiusura della giornata. Intanto una cosa piccola: una meditazione di tre respiri, guidata da te qui in chat, una frase alla volta.${points}`;
-  if (facts.journalEntries > 0) return 'rileggere una pagina del Diario come se fosse di un’altra persona, e dirti cosa nota [[pagina:diary]]. Oppure una meditazione breve guidata da te in chat.';
+  if (!t.evening && t.morning) return 'stasera la chiusura della giornata. Intanto una cosa piccola: una meditazione di tre respiri, guidata da te qui in chat, una frase alla volta.';
+  if (facts.journalEntries > 0) return 'guardare insieme il suo Percorso: quale dei sette ingredienti sente più fragile adesso [[pagina:path]].';
   return 'una meditazione breve guidata da te in chat: tre respiri lenti e una domanda su cosa sente adesso.';
 }
 
@@ -271,8 +311,8 @@ export const pageMark = (k: PageKey) => `[[pagina:${k}]]`;
 export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
-    .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto)\s*\]\]/gi, '')
-    .replace(/\[\[\s*(?:umore|nome|capitolo|chapter)\s*:[^\]]*\]\]/gi, '')
+    .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto|esoterico)\s*\]\]/gi, '')
+    .replace(/\[\[\s*(?:umore|nome|capitolo|chapter|traguardo|impegno|esito|gioco)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

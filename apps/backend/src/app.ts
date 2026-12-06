@@ -10,7 +10,7 @@ import { sendEmail } from './services/email';
 import { adminDb, adminStorageRemove, AuthedUser, db, dbErrorText, getUserFromToken, HttpError } from './services/supabase';
 import { activeSubscription, cancelSubscriptionNow, createCheckout, createPortal, createReportCheckout, handleWebhook, REPORT_PRICE_CENTS } from './services/billing';
 import { isPlanId, PLANS, PlanId, startOfMonthUtc, PLANS_ON_SALE } from './plans';
-import { buildProgress, CHEST_LIGHT_POINTS, LEVELS, RITUAL_LIGHT_POINTS } from './levels';
+import { RITUAL_LIGHT_POINTS } from './levels';
 import { chatLanguage, currentLocale, localeMiddleware, translateError } from './locale';
 import { meteringMiddleware, setMeteredUser, setUsageSink } from './metering';
 import { cardsForPrompt, describeCards, drawSpread } from './tarot';
@@ -28,11 +28,13 @@ import {
   visiblePages,
   canOpen,
   stripMarks,
-  PAGE_LEVEL,
+  PAGE_RULE,
   levelAllows,
   lockedByLevel,
-  LORE_LEVEL,
+  loreAllowed,
+  type Access,
 } from './discovery';
+import { buildPath, forgeMissing as forgeIngredientsMissing, INGREDIENT_KEYS, isIngredient, type IngredientKey } from './ingredients';
 import { stampNow, stampPast } from './timeline';
 import { GUEST_MESSAGES } from './elayra.prompt';
 import { BOOK_CATALOG, BOOK_TITLE, chapterBySlug, isLoreFree, LORE_FREE } from './book';
@@ -293,17 +295,27 @@ export function createApp() {
   // ── Scoperta dell'app: il menu si accende pagina per pagina ─────────────
 
   /** La giornata di oggi nell'ora della persona: rituali, carte, punti e domande aperte del Percorso. */
-  /** Il livello del Percorso raggiunto. Chi amministra l'app vede tutte le stanze, per provarle. */
-  const levelFor = async (user: AuthedUser): Promise<number> => {
-    if (await isAdmin(user.id).catch(() => false)) return 7;
-    return (await loadProgress(user)).level;
+  /** Gli ingredienti del Percorso conquistati: quelli con almeno un traguardo confermato. */
+  const ingredientsDone = async (user: AuthedUser): Promise<IngredientKey[]> => {
+    const { data } = await db<{ ingredient: string }[]>(user, 'milestones?select=ingredient').catch(() => ({ data: [] as { ingredient: string }[] }));
+    const set = new Set((data || []).map((r) => r.ingredient));
+    return INGREDIENT_KEYS.filter((k) => set.has(k));
   };
-  /** Una stanza chiusa dal livello: il server non risponde finché la persona non ci arriva. */
-  const levelGate = (page: keyof typeof PAGE_LEVEL) => async (req: Request, _res: Response, next: NextFunction) => {
+  /** Cosa apre le stanze. Chi amministra l'app le vede tutte, per provarle. */
+  const levelFor = async (user: AuthedUser): Promise<Access> => {
+    const [admin, done, profile] = await Promise.all([
+      isAdmin(user.id).catch(() => false),
+      ingredientsDone(user),
+      db<{ esoteric: boolean | null }[]>(user, 'profiles?select=esoteric').catch(() => ({ data: [] as { esoteric: boolean | null }[] })),
+    ]);
+    return { done, esoteric: Boolean(profile.data?.[0]?.esoteric), all: admin };
+  };
+  /** Una stanza ancora chiusa: il server non risponde finché la persona non ci arriva. */
+  const levelGate = (page: keyof typeof PAGE_RULE) => async (req: Request, _res: Response, next: NextFunction) => {
     try {
-      const level = await levelFor((req as AuthedRequest).user);
-      if (!levelAllows(page, level)) {
-        next(Object.assign(new HttpError(403, 'Questa stanza si apre più avanti nel Percorso.'), { code: 'level', level: PAGE_LEVEL[page] }));
+      const access = await levelFor((req as AuthedRequest).user);
+      if (!levelAllows(page, access)) {
+        next(Object.assign(new HttpError(403, 'Questa stanza si apre più avanti nel Percorso.'), { code: 'level', rule: PAGE_RULE[page] }));
         return;
       }
       next();
@@ -315,26 +327,65 @@ export function createApp() {
   const loadToday = async (user: AuthedUser, timeZone: string): Promise<DiscoveryFacts['today']> => {
     const day = localDay(new Date(), timeZone);
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(new Date()));
-    const [rituals, tarot, progress] = await Promise.all([
+    const [rituals, tarot] = await Promise.all([
       ritualsOfDay(user, day),
       db<{ id: string }[]>(user, `tarot_readings?select=id&day=eq.${day}&reading=neq.&limit=1`),
-      loadProgress(user),
     ]);
-    const open = progress.levels.find((l) => l.unlocked && l.question && !l.response && l.level > 1);
     return {
       hour: Number.isFinite(hour) ? hour : 12,
       morning: Boolean(rituals.morning),
       evening: Boolean(rituals.evening),
       tarot: Boolean(tarot.data?.length),
-      lightPoints: progress.lightPoints,
-      nextLevelAt: progress.nextLevelAt,
-      openQuestion: open?.question ?? null,
     };
+  };
+
+  /** L'impegno di oggi e l'ultimo dei giorni scorsi ancora senza esito (degli ultimi 7 giorni). */
+  const loadCommitments = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts['commitments']> => {
+    const today = localDay(new Date(), timeZone || 'Europe/Rome');
+    const weekAgo = localDay(new Date(Date.now() - 7 * 86_400_000), timeZone || 'Europe/Rome');
+    const { data } = await db<{ text: string; day: string; status: string }[]>(
+      user,
+      `commitments?select=text,day,status&day=gte.${weekAgo}&order=day.desc&limit=8`
+    );
+    const rows = data || [];
+    const todays = rows.find((r) => r.day === today);
+    const pending = rows.find((r) => r.day < today && r.status === 'open');
+    return { today: todays?.text ?? null, pending: pending ? { text: pending.text, day: pending.day } : null };
+  };
+
+  /**
+   * I segni del Percorso nelle parole di Elayra:
+   * [[impegno:testo]] l'impegno di oggi; [[esito:fatto]] / [[esito:non fatto]] com'è andato quello precedente;
+   * [[esoterico]] la persona ha un lato esoterico.
+   */
+  const actOnPathMarks = async (user: AuthedUser, reply: string, timeZone: string) => {
+    const today = localDay(new Date(), timeZone);
+    const commit = /\[\[\s*impegno\s*:\s*([^\]\n]{3,200}?)\s*\]\]/i.exec(reply)?.[1]?.replace(/[<>]/g, '').trim();
+    if (commit) {
+      await db(user, 'commitments?on_conflict=user_id,day', {
+        method: 'POST',
+        body: { text: commit, day: today, status: 'open' },
+        prefer: 'resolution=merge-duplicates',
+      });
+    }
+    const outcome = /\[\[\s*esito\s*:\s*(fatto|non\s*fatto|done|not\s*done)\s*\]\]/i.exec(reply)?.[1]?.toLowerCase();
+    if (outcome) {
+      const { data } = await db<{ id: string }[]>(user, `commitments?select=id&status=eq.open&day=lt.${today}&order=day.desc&limit=1`);
+      const id = data?.[0]?.id;
+      if (id) {
+        const done = outcome === 'fatto' || outcome === 'done';
+        await db(user, `commitments?id=eq.${id}`, { method: 'PATCH', body: { status: done ? 'done' : 'missed', checked_at: new Date().toISOString() } });
+      }
+    }
+    if (/\[\[\s*esoterico\s*\]\]/i.test(reply)) {
+      await db(user, `profiles?id=eq.${user.id}`, { method: 'PATCH', body: { esoteric: true } });
+    }
   };
 
   const loadDiscovery = async (user: AuthedUser, timeZone?: string): Promise<DiscoveryFacts> => {
     const today = timeZone ? loadToday(user, timeZone).catch(() => undefined) : Promise.resolve(undefined);
-    const level = levelFor(user);
+    const access = levelFor(user);
+    const commitments = loadCommitments(user, timeZone).catch(() => undefined);
     const [profile, entries, tarot, days, rituals, bookReads, forge] = await Promise.all([
       db<{
         discovered_pages: string[] | null;
@@ -353,7 +404,8 @@ export function createApp() {
       ),
     ]);
     return {
-      level: await level,
+      access: await access,
+      commitments: await commitments,
       rituals: rituals.count ?? 0,
       discovered: cleanDiscovered(profile.data?.[0]?.discovered_pages),
       journalEntries: entries.count ?? 0,
@@ -384,66 +436,13 @@ export function createApp() {
     };
   };
 
-  // ── Il forziere: ogni stanza nuova è un premio di punti luce ─────────────
-
-  type RewardRow = { page: string; points: number; opened_at: string | null };
-  /**
-   * Per ogni stanza visibile senza forziere ne prepara uno chiuso. La prima volta (chi c'era già prima
-   * dei forzieri) le stanze già aperte vengono segnate senza premio, così non piovono forzieri tutti insieme.
-   * Restituisce i forzieri ancora da aprire. Se la tabella non c'è ancora, non succede niente.
-   */
-  const syncRewards = async (user: AuthedUser, visible: PageKey[]): Promise<{ page: string; points: number }[]> => {
-    try {
-      const { data } = await db<RewardRow[]>(user, 'light_rewards?select=page,points,opened_at');
-      const rows = data || [];
-      const have = new Set(rows.map((r) => r.page));
-      const fresh = visible.filter((p) => p !== 'journal' && !have.has(p));
-      if (fresh.length) {
-        const firstTime = rows.length === 0;
-        const now = new Date().toISOString();
-        await adminDb('light_rewards?on_conflict=user_id,page', {
-          method: 'POST',
-          body: fresh.map((page) =>
-            firstTime ? { user_id: user.id, page, points: 0, opened_at: now } : { user_id: user.id, page, points: CHEST_LIGHT_POINTS }
-          ),
-          prefer: 'resolution=ignore-duplicates',
-        });
-        if (!firstTime) fresh.forEach((page) => rows.push({ page, points: CHEST_LIGHT_POINTS, opened_at: null }));
-      }
-      return rows.filter((r) => !r.opened_at && r.points > 0).map((r) => ({ page: r.page, points: r.points }));
-    } catch {
-      return [];
-    }
-  };
-
   app.get(
     '/api/discovery',
     requireAuth,
     route(async (req, res) => {
       const facts = await loadDiscovery(req.user);
       const visible = visiblePages(facts);
-      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible), level: facts.level ?? 1, locked: lockedByLevel(facts.level), loreLevel: LORE_LEVEL });
-    })
-  );
-
-  /** Aprire il forziere: i punti luce entrano nel totale. */
-  app.post(
-    '/api/rewards/:page/open',
-    requireAuth,
-    route(async (req, res) => {
-      const page = req.params.page;
-      if (!isPageKey(page)) throw new HttpError(400, 'Stanza non valida');
-      const { data } = await db<RewardRow[]>(req.user, `light_rewards?select=page,points,opened_at&page=eq.${page}`);
-      const row = data?.[0];
-      if (!row) throw new HttpError(404, 'Nessun forziere per questa stanza');
-      if (!row.opened_at) {
-        await adminDb(`light_rewards?user_id=eq.${req.user.id}&page=eq.${page}&opened_at=is.null`, {
-          method: 'PATCH',
-          body: { opened_at: new Date().toISOString() },
-        });
-      }
-      const progress = await loadProgress(req.user);
-      res.json({ page, points: row.points, already: !!row.opened_at, lightPoints: progress.lightPoints });
+      res.json({ pages: PAGE_KEYS, visible, rewards: [], level: facts.access?.done.length ?? 0, locked: lockedByLevel(facts.access), lore: loreAllowed(facts.access) });
     })
   );
 
@@ -457,7 +456,7 @@ export function createApp() {
       // Sincronicità e Forgia entrano nel menu solo quando sono pronte, anche se la persona ci arriva da un link.
       const before = await loadDiscovery(req.user);
       if (!canOpen(page, before)) {
-        res.json({ pages: PAGE_KEYS, visible: visiblePages(before), level: before.level ?? 1, locked: lockedByLevel(before.level), loreLevel: LORE_LEVEL });
+        res.json({ pages: PAGE_KEYS, visible: visiblePages(before), rewards: [], level: before.access?.done.length ?? 0, locked: lockedByLevel(before.access), lore: loreAllowed(before.access) });
         return;
       }
       const { data } = await db<{ discovered_pages: string[] | null }[]>(req.user, 'profiles?select=discovered_pages');
@@ -468,7 +467,7 @@ export function createApp() {
       }
       const facts = await loadDiscovery(req.user);
       const visible = visiblePages(facts);
-      res.json({ pages: PAGE_KEYS, visible, rewards: await syncRewards(req.user, visible), level: facts.level ?? 1, locked: lockedByLevel(facts.level), loreLevel: LORE_LEVEL });
+      res.json({ pages: PAGE_KEYS, visible, rewards: [], level: facts.access?.done.length ?? 0, locked: lockedByLevel(facts.access), lore: loreAllowed(facts.access) });
     })
   );
 
@@ -1089,9 +1088,9 @@ export function createApp() {
       const lastAt = past.length ? past[past.length - 1].created_at : null;
       const ritualNote = ritualDone
         ? ritualDone.kind === 'morning'
-          ? '(La persona ha scritto questo come intenzione del mattino della Daily Light, ed è stata salvata: +5 punti luce. Accoglila in poche righe, senza correggerla.' +
+          ? '(La persona ha scritto questo come intenzione del mattino della Daily Light, ed è stata salvata. Accoglila in poche righe, senza correggerla.' +
             (ritualDone.both ? ' Ha completato entrambi i rituali di oggi: dille che le sue tre carte stanno arrivando.)' : ' Ricordale con leggerezza che stasera c’è la chiusura.)')
-          : '(La persona ha scritto questo come chiusura della giornata della Daily Light, ed è stata salvata: +5 punti luce. Accoglila in poche righe, con calore.' +
+          : '(La persona ha scritto questo come chiusura della giornata della Daily Light, ed è stata salvata. Accoglila in poche righe, con calore.' +
             (ritualDone.both ? ' Ha completato entrambi i rituali di oggi: dille che le sue tre carte stanno arrivando.)' : ')')
         : '';
       const stampedNow = stampNow(ritualNote ? `${ritualNote}\n${content}` : content, new Date(), timeZone, lastAt);
@@ -1149,6 +1148,8 @@ export function createApp() {
         if (Object.keys(asked).length) {
           await db(req.user, `profiles?id=eq.${req.user.id}`, { method: 'PATCH', body: asked }).catch(() => undefined);
         }
+        // Il Percorso: impegno di oggi, esito dell'impegno precedente, lato esoterico. Un errore qui non rovina la chat.
+        if (!crisis) await actOnPathMarks(req.user, reply, timeZoneOf(req)).catch((e) => console.error('Path marks error:', e instanceof Error ? e.message : e));
         // La persona ha detto qualcosa sull'app: Elayra lo riassume, in forma anonima, nella bacheca di Lumira.
         if (!crisis && /\[\[\s*nota\s*\]\]/i.test(reply)) {
           await collectFeedback(req.user, [...history, { role: 'user', content }, { role: 'assistant', content: reply }]);
@@ -1354,56 +1355,96 @@ export function createApp() {
       if (t && visiblePages(facts).includes('daily-light')) {
         if (!t.morning && t.hour >= 5 && t.hour < 17) nudges.push({ kind: 'morning', page: 'daily-light', day });
         if (!t.evening && (t.hour >= 17 || t.hour < 4)) nudges.push({ kind: 'evening', page: 'daily-light', day });
-        if (t.morning && t.evening && !t.tarot && !optOut && levelAllows('tarot', facts.level)) nudges.push({ kind: 'tarot', page: 'tarot', day });
+        if (t.morning && t.evening && !t.tarot && !optOut && levelAllows('tarot', facts.access)) nudges.push({ kind: 'tarot', page: 'tarot', day });
       }
       if (latest.data?.[0]?.day === yesterday) nudges.push({ kind: 'diary', page: 'diary', day: yesterday });
       res.json({ nudges });
     })
   );
 
-  // ── Il Percorso: punti luce e livelli ──────────────────────────────────
+  // ── Il Percorso: i sette ingredienti, i traguardi, gli impegni ─────────
 
-  const loadProgress = async (user: AuthedUser) => {
-    const [entries, rituals, reflections, chests] = await Promise.all([
-      db<{ light_points: number }[]>(user, 'journal_entries?select=light_points&limit=5000'),
-      db<{ light_points: number }[]>(user, 'rituals?select=light_points&limit=5000'),
-      db<{ level: number; response: string }[]>(user, 'level_reflections?select=level,response'),
-      db<{ points: number }[]>(user, 'light_rewards?select=points&opened_at=not.is.null').catch(() => ({ data: [] as { points: number }[] })),
+  type MilestoneRow = { id: string; ingredient: string; text: string; created_at: string };
+  type CommitmentRow = { id: string; text: string; day: string; status: 'open' | 'done' | 'missed' };
+
+  /** Il Percorso di una persona: gli ingredienti con i suoi traguardi, gli impegni, i giorni di pratica, la strada per la Forgia. */
+  const loadPath = async (user: AuthedUser, timeZone: string) => {
+    const today = localDay(new Date(), timeZone);
+    const monthAgo = localDay(new Date(Date.now() - 30 * 86_400_000), timeZone);
+    const weekAgo = localDay(new Date(Date.now() - 6 * 86_400_000), timeZone);
+    const [milestones, commitments, days, access] = await Promise.all([
+      db<MilestoneRow[]>(user, 'milestones?select=id,ingredient,text,created_at&order=created_at.asc&limit=500'),
+      db<CommitmentRow[]>(user, `commitments?select=id,text,day,status&day=gte.${monthAgo}&order=day.desc&limit=40`),
+      db<{ day: string }[]>(user, 'rpc/my_active_days', { method: 'POST', body: {} }),
+      levelFor(user),
     ]);
-    const sum = (rows: { light_points: number }[] | null) => (rows || []).reduce((t, r) => t + (r.light_points || 0), 0);
-    const chestPoints = (chests.data || []).reduce((t, r) => t + (r.points || 0), 0);
-    const responses = new Map((reflections.data || []).map((r) => [r.level, r.response]));
-    return buildProgress(sum(entries.data) + sum(rituals.data) + chestPoints, responses);
+    const done = access.done;
+    const rows = commitments.data || [];
+    const forge = forgeIngredientsMissing(done);
+    return {
+      ingredients: buildPath(done, milestones.data || []),
+      done: done.length,
+      forge: { open: levelAllows('forge', access), must: forge.must, more: forge.more },
+      commitments: {
+        today: rows.find((r) => r.day === today) ?? null,
+        recent: rows.filter((r) => r.day !== today).slice(0, 14),
+        kept: rows.filter((r) => r.status === 'done').length,
+      },
+      practiceDays: (days.data || []).filter((d) => d.day >= weekAgo).length,
+    };
   };
 
   app.get(
     '/api/progress',
     requireAuth,
     route(async (req, res) => {
-      res.json(await loadProgress(req.user));
+      res.json(await loadPath(req.user, timeZoneOf(req)));
     })
   );
 
+  /** La persona conferma un traguardo che Elayra ha riconosciuto in chat. */
   app.post(
-    '/api/progress/reflections',
+    '/api/milestones',
     requireAuth,
     route(async (req, res) => {
-      const level = Number(req.body?.level);
-      const definition = LEVELS.find((l) => l.level === level);
-      if (!definition) throw new HttpError(400, 'Livello non valido');
-      const response = typeof req.body?.response === 'string' ? req.body.response.trim() : '';
-      if (!response) throw new HttpError(400, 'Scrivi almeno una parola');
-      if (response.length > config.maxMessageChars) throw new HttpError(413, 'Il testo è troppo lungo');
-
-      const progress = await loadProgress(req.user);
-      if (progress.lightPoints < definition.threshold) throw new HttpError(403, 'Questo livello non è ancora aperto');
-
-      await db(req.user, 'level_reflections?on_conflict=user_id,level', {
+      const ingredient = req.body?.ingredient;
+      const text = typeof req.body?.text === 'string' ? req.body.text.replace(/\s+/g, ' ').trim().slice(0, 280) : '';
+      if (!isIngredient(ingredient)) throw new HttpError(400, 'Ingrediente non valido');
+      if (text.length < 3) throw new HttpError(400, 'Racconta il traguardo in qualche parola');
+      const before = await ingredientsDone(req.user);
+      await db(req.user, 'milestones?on_conflict=user_id,ingredient,text', {
         method: 'POST',
-        body: { level, response, updated_at: new Date().toISOString() },
-        prefer: 'resolution=merge-duplicates',
+        body: { ingredient, text },
+        prefer: 'resolution=ignore-duplicates',
       });
-      res.status(201).json({ level, response });
+      res.status(201).json({ ingredient, text, newIngredient: !before.includes(ingredient), path: await loadPath(req.user, timeZoneOf(req)) });
+    })
+  );
+
+  /** Un traguardo segnato per errore si può togliere. */
+  app.delete(
+    '/api/milestones/:id',
+    requireAuth,
+    route(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, 'Traguardo non valido');
+      await db(req.user, `milestones?id=eq.${req.params.id}`, { method: 'DELETE' });
+      res.status(204).end();
+    })
+  );
+
+  /** Dal Percorso si può segnare com'è andato un impegno, senza passare dalla chat. */
+  app.post(
+    '/api/commitments/:id',
+    requireAuth,
+    route(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, 'Impegno non valido');
+      const status = req.body?.status;
+      if (status !== 'done' && status !== 'missed' && status !== 'open') throw new HttpError(400, 'Esito non valido');
+      await db(req.user, `commitments?id=eq.${req.params.id}`, {
+        method: 'PATCH',
+        body: { status, checked_at: status === 'open' ? null : new Date().toISOString() },
+      });
+      res.status(204).end();
     })
   );
 
@@ -2355,8 +2396,10 @@ export function createApp() {
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return res.end();
     if (err instanceof HttpError) {
-      const { code, level } = err as HttpError & { code?: string; level?: number };
-      return res.status(err.status).json(code ? { error: err.message, code, ...(level ? { level } : {}) } : { error: err.message });
+      const { code, level, rule } = err as HttpError & { code?: string; level?: number; rule?: string };
+      return res
+        .status(err.status)
+        .json(code ? { error: err.message, code, ...(level ? { level } : {}), ...(rule ? { rule } : {}) } : { error: err.message });
     }
     console.error('Unhandled error:', err instanceof Error ? err.message : err);
     // Gli errori di Stripe hanno un tipo che inizia con "Stripe": si dice che il pagamento non è partito.

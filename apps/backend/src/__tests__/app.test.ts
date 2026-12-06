@@ -91,7 +91,13 @@ let adminUsers: string[] = [];
 let currentPlan = 'free';
 let guestTakes = 0;
 /** Punti luce in più (come forzieri aperti): di base la persona dei test è all'ultimo livello e vede ogni stanza. */
-let extraPoints = 400;
+/** Ingredienti del Percorso conquistati (di base tutti, come chi ha fatto tutto il percorso) e lato esoterico. */
+const ALL_INGREDIENTS = ['pace', 'salute', 'relazioni', 'liberta', 'obiettivi', 'conoscenza', 'realizzazione'];
+let doneIngredients: string[] = [...ALL_INGREDIENTS];
+let esoteric = true;
+let milestoneRows: Row[] = [];
+let commitmentRows: Row[] = [];
+let commitmentPatches: { query: string; body: Row }[] = [];
 let guestOk = true;
 const CRON_KEY = 'c'.repeat(64);
 let reminderPeople: Row[] = [];
@@ -187,6 +193,35 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     const before = dayParam.startsWith('lt.') ? dayParam.slice(3) : '';
     const kind = (url.searchParams.get('kind') || '').replace('eq.', '');
     return json(rituals.filter((r) => (!day || r.day === day) && (!before || r.day < before) && (!kind || r.kind === kind)));
+  }
+  if (url.pathname === '/rest/v1/milestones') {
+    if (method === 'POST') {
+      const body = JSON.parse(init.body);
+      milestoneRows.push({ id: uuid(), ...body, created_at: new Date().toISOString() });
+      if (!doneIngredients.includes(body.ingredient)) doneIngredients.push(body.ingredient);
+      return json(null, { status: 201 });
+    }
+    if (method === 'DELETE') return json(null, { status: 204 });
+    const rows = [...doneIngredients.filter((k) => !milestoneRows.some((m) => m.ingredient === k)).map((k) => ({ id: uuid(), ingredient: k, text: `traguardo ${k}`, created_at: '2026-11-01T00:00:00Z' })), ...milestoneRows];
+    return json(rows);
+  }
+  if (url.pathname === '/rest/v1/commitments') {
+    if (method === 'POST') {
+      const body = JSON.parse(init.body);
+      commitmentRows = commitmentRows.filter((c) => c.day !== body.day).concat({ id: uuid(), ...body });
+      return json(null, { status: 201 });
+    }
+    if (method === 'PATCH') {
+      commitmentPatches.push({ query: url.search, body: JSON.parse(init.body) });
+      return json(null, { status: 204 });
+    }
+    const status = (url.searchParams.get('status') || '').replace('eq.', '');
+    const lt = (url.searchParams.get('day') || '').startsWith('lt.') ? (url.searchParams.get('day') as string).slice(3) : '';
+    return json(
+      commitmentRows
+        .filter((c) => (!status || c.status === status) && (!lt || (c.day as string) < lt))
+        .sort((a, b) => (b.day as string).localeCompare(a.day as string))
+    );
   }
   if (url.pathname === '/rest/v1/level_reflections') {
     if (method === 'POST') {
@@ -298,7 +333,6 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
     let rows = rewards.filter((r) => !page || r.page === page);
     if (url.searchParams.get('opened_at') === 'not.is.null') {
       rows = rows.filter((r) => r.opened_at);
-      if (!page && extraPoints) return json([...rows, { page: 'test', points: extraPoints, opened_at: 'x' }]);
     }
     return json(rows);
   }
@@ -308,7 +342,7 @@ const fetchMock = vi.fn(async (input: any, init: any = {}) => {
       profilePatches.push({ query: url.search, body: JSON.parse(init.body) });
       return json(null, { status: 204 });
     }
-    return json([profileRow]);
+    return json([{ esoteric, ...profileRow }]);
   }
   if (url.pathname === '/rest/v1/subscriptions' || url.pathname === '/rest/v1/plan_grants') return json([]);
   if (url.pathname === '/rest/v1/forge_messages') return json([...forgeMessages].reverse());
@@ -351,7 +385,11 @@ beforeEach(() => {
   myClaims = [];
   currentPlan = 'free';
   guestTakes = 0;
-  extraPoints = 400;
+  doneIngredients = [...ALL_INGREDIENTS];
+  esoteric = true;
+  milestoneRows = [];
+  commitmentRows = [];
+  commitmentPatches = [];
   guestOk = true;
   reminderPeople = [];
   sentEmails = [];
@@ -625,26 +663,41 @@ describe('rituali e percorso', () => {
     expect((await request(app).post('/api/rituals').set(authed).send({ kind: 'noon', day: today, response: 'x' })).status).toBe(400);
   });
 
-  it('somma i punti luce di diario e rituali e apre i livelli', async () => {
-    entries.push({ id: 'e1', light_points: 13 }, { id: 'e2', light_points: 5 });
-    rituals.push({ kind: 'morning', day: today, response: 'x', light_points: 5 });
-    extraPoints = 0;
-    const res = await request(app).get('/api/progress').set(authed);
-    expect(res.body.lightPoints).toBe(23);
-    expect(res.body.level).toBe(2);
-    expect(res.body.nextLevelAt).toBe(50);
-    expect(res.body.levels[1].question).toBeTruthy();
-    expect(res.body.levels[2]).toMatchObject({ unlocked: false, question: null });
+  it('il Percorso: sette ingredienti, traguardi confermati dalla persona, impegni e strada per la Forgia', async () => {
+    doneIngredients = [];
+    const empty = await request(app).get('/api/progress').set(authed);
+    expect(empty.body.ingredients).toHaveLength(7);
+    expect(empty.body.done).toBe(0);
+    expect(empty.body.forge).toEqual({ open: false, must: ['obiettivi', 'conoscenza'], more: 1 });
+
+    expect((await request(app).post('/api/milestones').set(authed).send({ ingredient: 'boh', text: 'qualcosa' })).status).toBe(400);
+    expect((await request(app).post('/api/milestones').set(authed).send({ ingredient: 'pace', text: 'x' })).status).toBe(400);
+    const first = await request(app).post('/api/milestones').set(authed).send({ ingredient: 'obiettivi', text: 'Ho scritto il mio obiettivo e ho fatto il primo passo' });
+    expect(first.status).toBe(201);
+    expect(first.body.newIngredient).toBe(true);
+    expect(first.body.path.done).toBe(1);
+    expect(first.body.path.ingredients.find((i: Row) => i.key === 'obiettivi')).toMatchObject({ done: true, milestones: [expect.objectContaining({ text: 'Ho scritto il mio obiettivo e ho fatto il primo passo' })] });
+
+    await request(app).post('/api/milestones').set(authed).send({ ingredient: 'conoscenza', text: 'Ho riconosciuto il mio schema e ho agito diversamente' });
+    expect((await request(app).get('/api/forge').set(authed)).status).toBe(403);
+    await request(app).post('/api/milestones').set(authed).send({ ingredient: 'salute', text: 'Cammino ogni mattina da tre settimane' });
+    const three = await request(app).get('/api/progress').set(authed);
+    expect(three.body.forge).toEqual({ open: true, must: [], more: 0 });
+    expect((await request(app).get('/api/forge').set(authed)).status).toBe(200);
   });
 
-  it('accetta la riflessione solo sui livelli aperti', async () => {
-    extraPoints = 0;
-    const locked = await request(app).post('/api/progress/reflections').set(authed).send({ level: 3, response: 'x' });
-    expect(locked.status).toBe(403);
-    const ok = await request(app).post('/api/progress/reflections').set(authed).send({ level: 1, response: 'una cosa' });
-    expect(ok.status).toBe(201);
+  it('libertà economica e salute non bastano per la Forgia: servono obiettivi e conoscenza di sé', async () => {
+    doneIngredients = ['liberta', 'salute', 'pace', 'relazioni', 'realizzazione'];
     const res = await request(app).get('/api/progress').set(authed);
-    expect(res.body.levels[0].response).toBe('una cosa');
+    expect(res.body.forge).toEqual({ open: false, must: ['obiettivi', 'conoscenza'], more: 0 });
+  });
+
+  it('dal Percorso si segna com’è andato un impegno', async () => {
+    const id = uuid();
+    expect((await request(app).post(`/api/commitments/${id}`).set(authed).send({ status: 'forse' })).status).toBe(400);
+    expect((await request(app).post('/api/commitments/xx').set(authed).send({ status: 'done' })).status).toBe(400);
+    expect((await request(app).post(`/api/commitments/${id}`).set(authed).send({ status: 'done' })).status).toBe(204);
+    expect(commitmentPatches.at(-1)).toMatchObject({ query: `?id=eq.${id}`, body: { status: 'done' } });
   });
 });
 
@@ -1122,26 +1175,6 @@ describe('scoperta dell’app', () => {
     expect((await request(app).post('/api/discovery').set(authed).send({ page: 'admin' })).status).toBe(400);
   });
 
-  it('ogni stanza nuova arriva in un forziere: aprendolo, i punti luce entrano nel totale', async () => {
-    // Chi c'era già: le stanze aperte prima dei forzieri non piovono tutte insieme.
-    profileRow = { ...profileRow, discovered_pages: ['journal', 'diary'] };
-    const first = await request(app).get('/api/discovery').set(authed);
-    expect(first.body.rewards).toEqual([]);
-    expect(rewards).toEqual([expect.objectContaining({ page: 'diary', points: 0 })]);
-
-    profileRow = { ...profileRow, discovered_pages: ['journal', 'diary', 'daily-light'] };
-    const res = await request(app).post('/api/discovery').set(authed).send({ page: 'daily-light' });
-    expect(res.body.rewards).toEqual([{ page: 'daily-light', points: 15 }]);
-
-    const before = (await request(app).get('/api/progress').set(authed)).body.lightPoints;
-    const open = await request(app).post('/api/rewards/daily-light/open').set(authed);
-    expect(open.body).toMatchObject({ page: 'daily-light', points: 15, already: false, lightPoints: before + 15 });
-    expect((await request(app).get('/api/discovery').set(authed)).body.rewards).toEqual([]);
-    // Riaprirlo non dà altri punti.
-    expect((await request(app).post('/api/rewards/daily-light/open').set(authed)).body).toMatchObject({ already: true, lightPoints: before + 15 });
-    expect((await request(app).post('/api/rewards/tarot/open').set(authed)).status).toBe(404);
-  });
-
   it('Sincronicità e Forgia non entrano nel menu finché non sono pronte', async () => {
     profileRow = { ...profileRow, discovered_pages: ['journal'] };
     adminCalls.length = 0;
@@ -1335,27 +1368,68 @@ describe('Lore: Specchio Quantico da sfogliare', () => {
   });
 });
 
-describe('stanze chiuse dal livello del Percorso', () => {
-  it('al primo livello il server non apre Tarocchi, report, Collettivo e Forgia', async () => {
-    extraPoints = 0;
+describe('stanze chiuse finché il Percorso non le apre', () => {
+  it('all’inizio il server non apre Tarocchi, report, Collettivo e Forgia', async () => {
+    doneIngredients = [];
+    esoteric = false;
     for (const path of ['/api/tarot/readings', '/api/reports', '/api/sky', '/api/forge']) {
       const res = await request(app).get(path).set(authed);
       expect(res.status, path).toBe(403);
       expect(res.body.code).toBe('level');
     }
-    expect((await request(app).get('/api/sky').set(authed)).body.level).toBe(4);
-    expect((await request(app).get('/api/tarot/readings').set(authed)).body.level).toBe(6);
+    expect((await request(app).get('/api/sky').set(authed)).body.rule).toBe('collective');
+    expect((await request(app).get('/api/tarot/readings').set(authed)).body.rule).toBe('esoteric');
     const discovery = await request(app).get('/api/discovery').set(authed);
-    expect(discovery.body.level).toBe(1);
+    expect(discovery.body.level).toBe(0);
     expect(discovery.body.locked.map((l: Row) => l.page)).toEqual(['tarot', 'synchronicities', 'forge', 'collective']);
-    expect(discovery.body.loreLevel).toBe(2);
+    expect(discovery.body.lore).toBe(false);
+  });
+
+  it('i Tarocchi e il libro si aprono con il lato esoterico, il Collettivo con due ingredienti', async () => {
+    doneIngredients = ['pace', 'relazioni'];
+    esoteric = true;
+    expect((await request(app).get('/api/sky').set(authed)).status).toBe(200);
+    expect((await request(app).get('/api/tarot/readings').set(authed)).status).toBe(200);
+    const discovery = await request(app).get('/api/discovery').set(authed);
+    expect(discovery.body.level).toBe(2);
+    expect(discovery.body.lore).toBe(true);
+    expect(discovery.body.locked.map((l: Row) => l.page)).toEqual(['forge']);
   });
 
   it('chi amministra vede tutto, per provarlo', async () => {
-    extraPoints = 0;
+    doneIngredients = [];
+    esoteric = false;
     adminUsers.push('user-1');
     // Un'app nuova: quella dei test ricorda per un minuto chi è amministratrice.
     expect((await request(createApp()).get('/api/sky').set(authed)).status).toBe(200);
+  });
+});
+
+describe('il Percorso in chat', () => {
+  it('Elayra conosce ingredienti, impegno da verificare e lato esoterico non ancora emerso', async () => {
+    doneIngredients = ['pace'];
+    esoteric = false;
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    commitmentRows = [{ id: uuid(), text: 'Chiamare mia madre', day: yesterday, status: 'open' }];
+    await request(app).post('/api/chat').set(authed).set('x-timezone', 'UTC').send({ content: 'mi sento una fallita' });
+    const text = streamCalls.at(-1)?.system.map((b: Row) => b.text).join('\n');
+    expect(text).toContain('ingredienti conquistati 1 di 7');
+    expect(text).toContain('IMPEGNO DA VERIFICARE');
+    expect(text).toContain('«Chiamare mia madre»');
+    expect(text).toContain('LATO ESOTERICO: non ancora emerso');
+    expect(text).toContain('[[gioco:porte]]');
+  });
+
+  it('[[impegno]], [[esito]] ed [[esoterico]] nelle parole di Elayra diventano impegno, esito e stanze', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const oldId = uuid();
+    commitmentRows = [{ id: oldId, text: 'Chiamare mia madre', day: yesterday, status: 'open' }];
+    streamReply = 'Brava!\n[[esito:fatto]]\nE oggi?\n[[impegno:Scrivere dieci righe del libro]]\n[[esoterico]]';
+    const res = await request(app).post('/api/chat').set(authed).set('x-timezone', 'UTC').send({ content: 'l’ho chiamata!' });
+    expect(res.status).toBe(200);
+    expect(commitmentRows.some((c) => c.text === 'Scrivere dieci righe del libro' && c.status === 'open')).toBe(true);
+    expect(commitmentPatches).toEqual([expect.objectContaining({ query: `?id=eq.${oldId}`, body: expect.objectContaining({ status: 'done' }) })]);
+    expect(profilePatches.some((p) => p.body.esoteric === true)).toBe(true);
   });
 });
 

@@ -13,6 +13,11 @@ import './pathGames.css';
 
 export type GameProps = { onDone: () => void; name: string; response: string };
 
+/** Gli strumenti che Elayra può proporre in chat ([[gioco:chiave]]), con il giochino che apre ognuno. */
+export const TOOL_LEVEL = { punto: 1, ascolto: 2, cerchio: 3, specchio: 4, porte: 5, fiamma: 6, forgia: 7 } as const;
+export type ToolKey = keyof typeof TOOL_LEVEL;
+export const isToolKey = (k: string): k is ToolKey => k in TOOL_LEVEL;
+
 const GAMES: Record<number, (p: GameProps) => JSX.Element> = {
   1: PointGame,
   2: ListeningGame,
@@ -33,12 +38,15 @@ export function PathGame({
   name,
   response,
   onClose,
+  forgeOpen = false,
 }: {
   level: number;
   levelName: string;
   name: string;
   response: string;
   onClose: () => void;
+  /** La Forgia è aperta: alla fine della forgia si può andarci. */
+  forgeOpen?: boolean;
 }) {
   const { t } = useTranslation();
   const [done, setDone] = useState(false);
@@ -92,13 +100,13 @@ export function PathGame({
           <p className="path-game-reveal-text">{revelation}</p>
           {showResponse && <blockquote className="path-game-reveal-quote">{response}</blockquote>}
           <div className="path-game-reveal-actions">
-            {level === 7 && (
+            {level === 7 && forgeOpen && (
               <Link to="/forge" className="cta-button primary" onClick={onClose}>
                 {t('games.7.toForge')}
               </Link>
             )}
             <button type="button" className="cta-button secondary" onClick={onClose}>
-              {t('games.back')}
+              {t('tool.back')}
             </button>
           </div>
         </div>

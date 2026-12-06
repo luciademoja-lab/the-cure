@@ -1,0 +1,393 @@
+/* Il Percorso: sette ingredienti in cerchio, la Forgia al centro, e il ritmo di ogni giorno. */
+.path2 {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.path2-head h1 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-voice);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 5vw, 2.5rem);
+  color: var(--ink-elayra, #2a1f14);
+}
+.path2-lead {
+  max-width: 36rem;
+  margin: 0 0 1.5rem;
+  line-height: 1.6;
+  color: var(--text-body);
+}
+
+/* Il cerchio */
+.path-ring {
+  position: relative;
+  width: min(100%, 440px);
+  aspect-ratio: 1;
+  margin: 0.5rem auto 1.8rem;
+}
+.path-ring-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.path-ring-orbit {
+  fill: none;
+  stroke: rgba(196, 137, 58, 0.22);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 7;
+}
+.path-ring-ray {
+  stroke: rgba(196, 137, 58, 0.12);
+  stroke-width: 1;
+}
+.path-ring-ray.is-lit {
+  stroke: rgba(217, 160, 79, 0.75);
+  stroke-width: 1.6;
+}
+.path-ring-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 26%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(196, 137, 58, 0.35);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 231, 181, 0.55), rgba(251, 231, 181, 0.05) 70%);
+}
+.path-ring-center.is-open {
+  border-color: rgba(217, 160, 79, 0.9);
+  box-shadow: 0 0 36px 6px rgba(247, 199, 122, 0.45);
+}
+.path-ring-count {
+  font-family: var(--font-voice);
+  font-size: clamp(2rem, 7vw, 2.8rem);
+  line-height: 1;
+  color: var(--gold-dark, #7c5520);
+}
+.path-ring-of {
+  font-size: 0.85rem;
+  color: var(--gold, #a8742c);
+}
+.path-ring-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: 7.5rem;
+  padding: 0.2rem;
+  transform: translate(-50%, -14px);
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.path-ring-dot {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid rgba(168, 116, 44, 0.55);
+  border-radius: 50%;
+  background: #fbf6ec;
+  transition: transform 0.2s ease;
+}
+.path-ring-node.is-done .path-ring-dot {
+  border-color: #d9a04f;
+  background: #f4c56a;
+  box-shadow: 0 0 14px 4px rgba(247, 199, 122, 0.6);
+}
+.path-ring-node.is-selected .path-ring-dot {
+  transform: scale(1.25);
+}
+.path-ring-name {
+  font-size: 0.82rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--text-body);
+}
+.path-ring-node:not(.is-done) .path-ring-name {
+  color: #8a7f74;
+}
+.path-ring-node:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* Le carte sotto il cerchio */
+.path2-card {
+  position: relative;
+  margin: 0 0 1.1rem;
+  padding: 1.3rem 1.4rem;
+  border: 1px solid rgba(196, 137, 58, 0.22);
+  border-radius: 18px;
+  background: rgba(255, 252, 245, 0.75);
+}
+.path2-card h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-voice);
+  font-weight: 500;
+  font-size: 1.35rem;
+  color: var(--ink-elayra, #2a1f14);
+}
+.path2-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  border: none;
+  background: none;
+  font-size: 1.4rem;
+  color: #8a7f74;
+  cursor: pointer;
+}
+.path2-question {
+  margin: 0 0 1rem;
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--gold-dark, #7c5520);
+}
+.path2-muted {
+  margin: 0 0 0.8rem;
+  line-height: 1.55;
+  color: #7a7168;
+}
+.path2-milestones {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.path2-milestones li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid rgba(196, 137, 58, 0.15);
+  line-height: 1.45;
+}
+.path2-milestones time,
+.path2-steps time {
+  flex: none;
+  font-size: 0.82rem;
+  color: #8a7f74;
+}
+.path2-talk {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  background: var(--ink-elayra, #2a1f14);
+  color: #fbf3e2;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.path2-talk:focus-visible,
+.path2-button:focus-visible,
+.path2-step-ask button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+.path2-commitment {
+  margin: 0 0 0.8rem;
+  font-family: var(--font-voice);
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: var(--ink-elayra, #2a1f14);
+}
+.path2-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+.path2-button {
+  padding: 0.5rem 1.1rem;
+  border: 1px solid #d9a04f;
+  border-radius: 999px;
+  background: #fbe7b5;
+  font: inherit;
+  color: var(--gold-dark, #7c5520);
+  cursor: pointer;
+}
+.path2-rhythm {
+  margin: 1rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(196, 137, 58, 0.15);
+  font-size: 0.9rem;
+  color: var(--gold, #a8742c);
+}
+.path2-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path2-steps li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr auto;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(196, 137, 58, 0.12);
+}
+.path2-step-mark {
+  color: #d9a04f;
+}
+.path2-steps li.is-missed .path2-step-text {
+  color: #8a7f74;
+}
+.path2-step-ask {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.path2-step-ask button {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(196, 137, 58, 0.4);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-body);
+  cursor: pointer;
+}
+.path2-forge p {
+  margin: 0 0 0.7rem;
+  line-height: 1.55;
+}
+.path2-forge.is-open {
+  border-color: rgba(217, 160, 79, 0.7);
+  background: linear-gradient(135deg, rgba(251, 231, 181, 0.5), rgba(255, 252, 245, 0.8));
+}
+.path2-forge-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path2-forge-list li {
+  position: relative;
+  padding: 0.3rem 0 0.3rem 1.6rem;
+  color: #7a7168;
+}
+.path2-forge-list li::before {
+  content: '';
+  position: absolute;
+  left: 0.2rem;
+  top: 0.65rem;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(168, 116, 44, 0.55);
+  border-radius: 50%;
+}
+.path2-forge-list li.is-done {
+  color: var(--text-body);
+}
+.path2-forge-list li.is-done::before {
+  border-color: #d9a04f;
+  background: #f4c56a;
+}
+
+/* Nella chat: il traguardo da segnare e l'impegno di oggi */
+.path-milestone {
+  margin: 0.6rem 0 0;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid rgba(217, 160, 79, 0.55);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(251, 231, 181, 0.55), rgba(255, 252, 245, 0.6));
+}
+.path-milestone-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  color: var(--gold-dark, #7c5520);
+}
+.path-milestone-star {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f4c56a;
+  box-shadow: 0 0 10px 3px rgba(247, 199, 122, 0.6);
+}
+.path-milestone-text {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-voice);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.path-milestone-done {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--gold-dark, #7c5520);
+}
+.path-commitment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.85rem;
+  border-left: 2px solid #d9a04f;
+}
+.path-commitment-label {
+  font-size: 0.8rem;
+  color: var(--gold, #a8742c);
+}
+.path-commitment-text {
+  font-family: var(--font-voice);
+  font-size: 1.05rem;
+}
+
+@media (max-width: 520px) {
+  .path-ring-node {
+    width: 5.6rem;
+  }
+  .path-ring-name {
+    font-size: 0.74rem;
+  }
+}
+
+/* Dentro la nuvoletta di Elayra (fondo scuro, voce dorata): carte leggere, testo più piccolo della sua voce. */
+.fairy-bubble .path-milestone {
+  border-color: rgba(243, 216, 149, 0.45);
+  background: rgba(243, 216, 149, 0.08);
+}
+.fairy-bubble .fairy-bubble-part .path-milestone p,
+.fairy-bubble .fairy-bubble-part p.path-commitment,
+.fairy-bubble-part .path-commitment span {
+  font-style: normal;
+  text-shadow: none;
+}
+.fairy-bubble .fairy-bubble-part .path-milestone p.path-milestone-kind,
+.fairy-bubble .fairy-bubble-part .path-milestone p.path-milestone-done {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: rgba(243, 216, 149, 0.75);
+}
+.fairy-bubble .fairy-bubble-part .path-milestone p.path-milestone-text {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-voice);
+  font-size: 1.15rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #fbe9bd;
+}
+.fairy-bubble .path-commitment {
+  border-left-color: rgba(243, 216, 149, 0.6);
+}
+.fairy-bubble .path-commitment-label {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: rgba(243, 216, 149, 0.7);
+}
+.fairy-bubble .fairy-bubble-part p.path-commitment {
+  font-size: 1rem;
+}
+.fairy-bubble .path-commitment-text {
+  font-size: 1.1rem;
+  color: #fbe9bd;
+}

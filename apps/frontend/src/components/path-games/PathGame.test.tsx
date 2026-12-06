@@ -27,8 +27,13 @@ describe('giochini del Percorso', () => {
     expect(screen.getByText('La mia impazienza')).toBeInTheDocument();
   });
 
-  it('La Forgia: alla fine c’è il link alla Forgia', () => {
-    wrap(<PathGame level={7} levelName="The Forge" name="Lumira" response="" onClose={() => {}} />);
+  it('La Forgia: alla fine c’è il link alla Forgia, solo se è aperta', () => {
+    const { unmount } = wrap(<PathGame level={7} levelName="The Forge" name="Lumira" response="" onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('link', { name: 'Go to the Forge' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to Elayra' })).toBeInTheDocument();
+    unmount();
+    wrap(<PathGame level={7} levelName="The Forge" name="Lumira" response="" forgeOpen onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByRole('link', { name: 'Go to the Forge' })).toHaveAttribute('href', '/forge');
   });

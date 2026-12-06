@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { nextAction, type DiscoveryFacts } from '../discovery';
 import { chatLanguage } from '../locale';
 
-const base: DiscoveryFacts = { discovered: ['journal', 'daily-light'], journalEntries: 0, hasTarotReading: false, activeDays: 1, level: 7 };
+const base: DiscoveryFacts = { discovered: ['journal', 'daily-light'], journalEntries: 0, hasTarotReading: false, activeDays: 1, access: { done: [], esoteric: true }, commitments: { today: 'Una cosa', pending: null } };
 const today = (t: Partial<NonNullable<DiscoveryFacts['today']>>) => ({
   ...base,
-  today: { hour: 10, morning: false, evening: false, tarot: false, lightPoints: 0, nextLevelAt: 20, openQuestion: null, ...t },
+  today: { hour: 10, morning: false, evening: false, tarot: false, ...t },
 });
 
 describe('il prossimo passo', () => {
@@ -18,11 +18,10 @@ describe('il prossimo passo', () => {
     expect(nextAction(today({ hour: 21, morning: true }))).toMatch(/chiusura della giornata.*lettura di tre carte/s);
   });
 
-  it('fatte entrambe, le carte di oggi; poi la domanda del Percorso', () => {
+  it('fatte entrambe, le carte di oggi (solo con il lato esoterico); poi il Percorso', () => {
     expect(nextAction(today({ hour: 21, morning: true, evening: true }))).toContain('[[pagina:tarot]]');
-    expect(nextAction(today({ hour: 21, morning: true, evening: true, tarot: true, openQuestion: 'Chi ascolti?' }))).toContain(
-      '[[pagina:path]]'
-    );
+    expect(nextAction({ ...today({ hour: 21, morning: true, evening: true }), access: { done: [], esoteric: false } })).not.toContain('tarot');
+    expect(nextAction({ ...today({ hour: 21, morning: true, evening: true, tarot: true }), journalEntries: 2 })).toContain('[[pagina:path]]');
   });
 
   it('non lascia mai il vuoto: c’è sempre una cosa piccola', () => {
@@ -30,8 +29,9 @@ describe('il prossimo passo', () => {
     expect(action).toMatch(/meditazione/);
   });
 
-  it('dice quanti punti mancano al prossimo livello', () => {
-    expect(nextAction(today({ hour: 9, lightPoints: 12, nextLevelAt: 20 }))).toContain('8 punti luce');
+  it('prima di tutto l’impegno di ieri; poi, se manca, quello di oggi', () => {
+    expect(nextAction({ ...today({ hour: 9 }), commitments: { today: null, pending: { text: 'Chiamare mia madre', day: '2026-12-05' } } })).toContain('«Chiamare mia madre»');
+    expect(nextAction({ ...today({ hour: 9 }), commitments: { today: null, pending: null } })).toMatch(/impegno di oggi/);
   });
 });
 

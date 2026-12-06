@@ -11,6 +11,8 @@ import type { Account } from '../../contexts/AccountContext';
 import { markDiscovered, pageByKey, useDiscovery, lockedLevel, useLevels } from '../../lib/discovery';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { ConsentAsk } from '../molecules/ConsentAsk';
+import { PathInChat } from '../molecules/PathInChat';
+import { PathGame, TOOL_LEVEL, type ToolKey } from '../path-games/PathGame';
 import { TextArea } from '../atoms/TextArea';
 import { DictationButton } from '../atoms/DictationButton';
 import { appendDictated } from '../../hooks/useDictation';
@@ -173,6 +175,9 @@ export function FairyStage() {
   const [ritual, setRitual] = useState<'morning' | 'evening' | null>(null);
   const [tarotStage, setTarotStage] = useState<'idle' | 'star' | 'reading'>('idle');
   const [reading, setReading] = useState<string | null>(null);
+  // Uno strumento proposto da Elayra in chat: il giochino si apre sopra la conversazione.
+  const [tool, setTool] = useState<{ key: ToolKey; text: string } | null>(null);
+  const roomLevels = useLevels();
   const [hintHidden, setHintHidden] = useState(readHintHidden);
   const chat = useFairyChat();
   const nudges = useNudges(pathname);
@@ -610,7 +615,7 @@ export function FairyStage() {
           />
           {bubble.userLine && <p className="fairy-bubble-user">{bubble.userLine}</p>}
           {shownParts.map((p, i) =>
-            p.shown || (p.complete && (p.pages.length || p.consent || p.chapters?.length)) ? (
+            p.shown || (p.complete && (p.pages.length || p.consent || p.chapters?.length || p.games?.length || p.milestone || p.commitment)) ? (
               <div key={i} className="fairy-bubble-part">
                 {p.shown && (
                   <p>
@@ -619,6 +624,7 @@ export function FairyStage() {
                   </p>
                 )}
                 {p.complete && p.consent && <ConsentAsk />}
+                {p.complete && <PathInChat part={p} onGame={(key, text) => setTool({ key: key as ToolKey, text })} />}
                 {p.complete && p.chapters && p.chapters.length > 0 && (
                   <div className="chat-page-buttons">
                     {p.chapters.map((slug) => (
@@ -754,6 +760,16 @@ export function FairyStage() {
       <TreasureChest />
       {tarotStage === 'star' && <TarotStar onDone={() => setTarotStage('reading')} />}
       {reading && <BookReader slug={reading} day={localDayString()} open onClose={() => setReading(null)} />}
+      {tool && TOOL_LEVEL[tool.key] && (
+        <PathGame
+          level={TOOL_LEVEL[tool.key]}
+          levelName={t(`tool.${tool.key}`)}
+          name={name}
+          response={tool.text}
+          forgeOpen={!lockedLevel(roomLevels, 'forge')}
+          onClose={() => setTool(null)}
+        />
+      )}
       {/* La lettura parte insieme alla stella: quando la luce è al massimo, le carte sono già arrivate. */}
       {tarotStage !== 'idle' && (
         <TarotModal day={localDayString()} fromStar waiting={tarotStage === 'star'} onClose={() => setTarotStage('idle')} />

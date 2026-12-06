@@ -44,11 +44,14 @@ describe('la home di chi visita senza account', () => {
     expect(await screen.findByText(/I'll be your guide on a path designed for your personal growth/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Write how you feel. Elayra helps you find the answer within yourself.' })).toBeInTheDocument();
     const stars = screen.getByRole('navigation', { name: 'The rooms of Elayra' });
-    expect(stars.querySelectorAll('button')).toHaveLength(8);
+    // Tarocchi e Sincronicità non sono nel cielo di chi arriva: li apre Elayra, a chi ha un lato esoterico.
+    expect(stars.querySelectorAll('button')).toHaveLength(6);
+    expect(within(stars).queryByRole('button', { name: 'Tarot' })).toBeNull();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Tarot' }));
-    expect(await screen.findByText(/read as a mirror, not as predictions/)).toBeInTheDocument();
-    expect(screen.getByText('It opens at level 6 of the Path, The Flame.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'The Forge' }));
+    expect(await screen.findByText(/It opens with three ingredients of your Path/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Diary' }));
+    expect(await screen.findByText("It opens once you're inside.")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Diary' }));
     expect(await screen.findByText("It opens once you're inside.")).toBeInTheDocument();
   });

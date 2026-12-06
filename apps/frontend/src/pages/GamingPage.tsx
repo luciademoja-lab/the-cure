@@ -1,207 +1,230 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
 import { apiGet, apiPost } from '../lib/api';
-import { SacredSymbol, symbolForLevel } from '../components/atoms/SacredSymbol';
-import { PathGame } from '../components/path-games/PathGame';
-import { useAccount } from '../contexts/AccountContext';
-import { useAuth } from '../contexts/AuthContext';
-import { PathMap } from '../components/path-games/PathMap';
-import { useFairyPoint } from '../lib/fairyFocus';
+import './path.css';
 
-/** I livelli già visti aperti: quelli nuovi si accendono con un'animazione la prima volta. */
-const seenKey = (uid: string) => `elayra:path-open:${uid}`;
-const readSeen = (uid?: string): number[] => {
-  try {
-    return uid ? JSON.parse(localStorage.getItem(seenKey(uid)) || '[]') : [];
-  } catch {
-    return [];
-  }
+type Ingredient = { key: string; name: string; question: string; done: boolean; milestones: { text: string; at: string }[] };
+type Commitment = { id: string; text: string; day: string; status: 'open' | 'done' | 'missed' };
+type Path = {
+  ingredients: Ingredient[];
+  done: number;
+  forge: { open: boolean; must: string[]; more: number };
+  commitments: { today: Commitment | null; recent: Commitment[]; kept: number };
+  practiceDays: number;
 };
 
-type Level = {
-  level: number;
-  symbol: string;
-  name: string;
-  threshold: number;
-  unlocked: boolean;
-  question: string | null;
-  response: string;
-};
+/** Dove sta ogni ingrediente sul cerchio (gradi, da mezzogiorno in senso orario). */
+const angleOf = (i: number, n: number) => (i * 360) / n - 90;
 
-type Progress = {
-  lightPoints: number;
-  level: number;
-  levelName: string;
-  nextLevelAt: number | null;
-  levels: Level[];
-};
-
-/** Il Percorso: i punti luce aprono i livelli, ogni livello consegna una domanda. */
+/**
+ * Il Percorso: i sette ingredienti di una vita piena (Brian Tracy). Si conquistano con traguardi veri,
+ * riconosciuti da Elayra in chat e confermati dalla persona. Al centro la Forgia, che si accende quando ci sono le basi.
+ * Sotto, il ritmo di ogni giorno: l'impegno di oggi e i passi delle ultime settimane.
+ */
 export function GamingPage() {
-  const { t } = useTranslation();
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
-  const [savingLevel, setSavingLevel] = useState<number | null>(null);
-  const [savedLevel, setSavedLevel] = useState<number | null>(null);
+  const { t, locale } = useTranslation();
+  const [path, setPath] = useState<Path | null>(null);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<number | null>(null);
-  const [game, setGame] = useState<number | null>(null);
-  const { account } = useAccount();
-  const { user } = useAuth();
-  // I livelli aperti la volta scorsa, letti una volta sola all'apertura della pagina.
-  const [seenBefore] = useState(() => readSeen(user?.id));
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!progress || !user?.id) return;
-    try {
-      localStorage.setItem(seenKey(user.id), JSON.stringify(progress.levels.filter((l) => l.unlocked).map((l) => l.level)));
-    } catch {
-      /* niente */
-    }
-  }, [progress, user?.id]);
+  const load = () =>
+    apiGet<Path>('/api/progress')
+      .then(setPath)
+      .catch((e) => setError(e instanceof Error ? e.message : t('chat.error.generic')));
 
-  // Si ricarica anche quando si torna su questa scheda: i punti arrivano da diario e rituali.
+  // Si ricarica anche quando si torna su questa scheda: i traguardi arrivano dalla chat.
   useEffect(() => {
-    let active = true;
-    const load = () =>
-      apiGet<Progress>('/api/progress')
-        .then((data) => {
-          if (!active) return;
-          setProgress(data);
-          // Non sovrascrive ciò che si sta scrivendo.
-          setDrafts((prev) => ({ ...Object.fromEntries(data.levels.map((l) => [l.level, l.response])), ...prev }));
-        })
-        .catch((e) => {
-          if (active) setError(e instanceof Error ? e.message : t('chat.error.generic'));
-        });
     void load();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    return () => {
-      active = false;
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async (level: number) => {
-    const response = (drafts[level] || '').trim();
-    if (!response) return;
-    setSavingLevel(level);
-    setSavedLevel(null);
-    setError('');
+  const mark = async (c: Commitment, status: Commitment['status']) => {
+    setBusy(true);
     try {
-      await apiPost('/api/progress/reflections', { level, response });
-      setSavedLevel(level);
-      setProgress((prev) => (prev ? { ...prev, levels: prev.levels.map((l) => (l.level === level ? { ...l, response } : l)) } : prev));
-      // Dopo la risposta si apre il giochino del livello.
-      setGame(level);
+      await apiPost(`/api/commitments/${c.id}`, { status });
+      await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : t('chat.error.generic'));
     } finally {
-      setSavingLevel(null);
+      setBusy(false);
     }
   };
 
-  const current = progress?.levels.find((l) => l.level === progress.level);
-  const span = progress && progress.nextLevelAt !== null && current ? progress.nextLevelAt - current.threshold : 0;
-  const percent =
-    progress && current && span > 0 ? Math.min(100, Math.round(((progress.lightPoints - current.threshold) / span) * 100)) : 100;
-
-  const lastLit = progress ? Math.max(1, ...progress.levels.filter((l) => l.unlocked).map((l) => l.level)) : null;
-  const open = progress?.levels.find((l) => l.level === selected && l.unlocked) || null;
-  // La lucina si posa sull'ultima tappa raggiunta: "sei qui adesso".
-  useFairyPoint(
-    progress && lastLit && !open
-      ? { key: 'path', selector: `[data-path-node="${lastLit}"]`, text: t('path.youAreHere') }
-      : null
-  );
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale === 'en' ? 'en-GB' : 'it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  const open = path?.ingredients.find((i) => i.key === selected) || null;
+  const n = path?.ingredients.length || 7;
 
   return (
-    <main className="page-shell path-page">
-      <h1 className="visually-hidden">{t('gaming.title')}</h1>
+    <main className="page-shell path2">
+      <header className="path2-head">
+        <h1>{t('path2.title')}</h1>
+        <p className="path2-lead">{t('path2.lead')}</p>
+      </header>
 
       {error && (
         <p className="page-error" role="alert">
           {error}
         </p>
       )}
+      {!path && !error && <p className="path2-lead">{t('path.loading')}</p>}
 
-      {!progress && !error && <p className="path-intro">{t('path.loading')}</p>}
-
-      {progress && (
+      {path && (
         <>
-          <p className="path-chip" aria-label={t('path.summaryLabel')}>
-            <span className="path-chip-points">✦ {progress.lightPoints}</span> {t('path.lightPoints')}
-            {progress.nextLevelAt !== null && (
-              <span className="path-chip-next"> · {t('path.next', { points: progress.nextLevelAt - progress.lightPoints })}</span>
-            )}
-          </p>
-          <PathMap
-            levels={progress.levels.map((l) => ({ level: l.level, name: l.name, unlocked: l.unlocked, answered: Boolean(l.response) }))}
-            selected={selected}
-            onSelect={(level) => setSelected((v) => (v === level ? null : level))}
-          />
+          <section className="path-ring" aria-label={t('path2.ringLabel', { done: path.done })}>
+            <svg viewBox="0 0 400 400" aria-hidden="true" className="path-ring-lines">
+              <circle cx="200" cy="200" r="150" className="path-ring-orbit" />
+              {path.ingredients.map((ing, i) => {
+                const a = (angleOf(i, n) * Math.PI) / 180;
+                return (
+                  <line
+                    key={ing.key}
+                    x1="200"
+                    y1="200"
+                    x2={200 + 150 * Math.cos(a)}
+                    y2={200 + 150 * Math.sin(a)}
+                    className={`path-ring-ray ${ing.done ? 'is-lit' : ''}`}
+                  />
+                );
+              })}
+            </svg>
+            <div className={`path-ring-center ${path.forge.open ? 'is-open' : ''}`}>
+              <span className="path-ring-count">{path.done}</span>
+              <span className="path-ring-of">{t('path2.of7')}</span>
+            </div>
+            {path.ingredients.map((ing, i) => {
+              const a = (angleOf(i, n) * Math.PI) / 180;
+              return (
+                <button
+                  key={ing.key}
+                  type="button"
+                  className={`path-ring-node ${ing.done ? 'is-done' : ''} ${selected === ing.key ? 'is-selected' : ''}`}
+                  style={{ left: `${50 + 37.5 * Math.cos(a)}%`, top: `${50 + 37.5 * Math.sin(a)}%` }}
+                  onClick={() => setSelected((v) => (v === ing.key ? null : ing.key))}
+                  aria-pressed={selected === ing.key}
+                  aria-label={`${ing.name}${ing.done ? `, ${t('path2.won')}` : ''}`}
+                >
+                  <span className="path-ring-dot" aria-hidden="true" />
+                  <span className="path-ring-name">{ing.name}</span>
+                </button>
+              );
+            })}
+          </section>
 
           {open && (
-            <section className="path-stage" aria-label={`${open.level}. ${open.name}`}>
-              <button type="button" className="path-stage-close" onClick={() => setSelected(null)} aria-label={t('fairy.close')}>
+            <section className="path2-card path2-ingredient" aria-labelledby="path2-ingredient">
+              <button type="button" className="path2-close" onClick={() => setSelected(null)} aria-label={t('fairy.close')}>
                 ×
               </button>
-              <h2>
-                <SacredSymbol kind={symbolForLevel(open.level)} size={24} /> {open.level}. {open.name}
-              </h2>
-              <p className="path-stage-hint">{t(`path.hint.${open.level}`)}</p>
-              {open.question && (
-                <>
-                  <blockquote className="path-question">{open.question}</blockquote>
-                  <textarea
-                    className="journal-textarea"
-                    rows={3}
-                    maxLength={4000}
-                    aria-label={open.question}
-                    placeholder={t('path.placeholder')}
-                    value={drafts[open.level] || ''}
-                    onChange={(e) => setDrafts((prev) => ({ ...prev, [open.level]: e.target.value }))}
-                  />
-                  <div className="path-actions">
-                    <button
-                      type="button"
-                      className="cta-button secondary"
-                      onClick={() => save(open.level)}
-                      disabled={savingLevel === open.level || !(drafts[open.level] || '').trim()}
-                    >
-                      {t('path.save')}
-                    </button>
-                    {savedLevel === open.level && (
-                      <span className="path-saved" role="status">
-                        {t('path.saved')}
-                      </span>
-                    )}
-                    {open.response && (
-                      <button type="button" className="path-play" onClick={() => setGame(open.level)}>
-                        {t('games.play')}
-                      </button>
-                    )}
-                  </div>
-                </>
+              <h2 id="path2-ingredient">{open.name}</h2>
+              <p className="path2-question">{open.question}</p>
+              {open.milestones.length > 0 ? (
+                <ul className="path2-milestones">
+                  {open.milestones.map((m) => (
+                    <li key={m.at + m.text}>
+                      <span>{m.text}</span>
+                      <time dateTime={m.at}>{day(m.at.slice(0, 10))}</time>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="path2-muted">{t('path2.notYet')}</p>
               )}
+              <Link to="/journal" className="path2-talk">
+                {t('path2.talk')}
+              </Link>
             </section>
           )}
+
+          <section className="path2-card" aria-labelledby="path2-today">
+            <h2 id="path2-today">{t('path2.today')}</h2>
+            {path.commitments.today ? (
+              <>
+                <p className="path2-commitment">{path.commitments.today.text}</p>
+                {path.commitments.today.status === 'open' ? (
+                  <div className="path2-actions">
+                    <button type="button" className="path2-button" disabled={busy} onClick={() => void mark(path.commitments.today!, 'done')}>
+                      {t('path2.done')}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="path2-muted" role="status">
+                    {t(`path2.status.${path.commitments.today.status}`)}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="path2-muted">{t('path2.noToday')}</p>
+                <Link to="/journal" className="path2-talk">
+                  {t('path2.choose')}
+                </Link>
+              </>
+            )}
+            <p className="path2-rhythm">{t('path2.practice', { days: path.practiceDays })}</p>
+          </section>
+
+          {path.commitments.recent.length > 0 && (
+            <section className="path2-card" aria-labelledby="path2-steps">
+              <h2 id="path2-steps">{t('path2.steps')}</h2>
+              <p className="path2-muted">{t('path2.kept', { n: path.commitments.kept })}</p>
+              <ol className="path2-steps">
+                {path.commitments.recent.map((c) => (
+                  <li key={c.id} className={`is-${c.status}`}>
+                    <span className="path2-step-mark" aria-label={t(`path2.status.${c.status}`)}>
+                      {c.status === 'done' ? '●' : c.status === 'missed' ? '○' : '◌'}
+                    </span>
+                    <span className="path2-step-text">{c.text}</span>
+                    <time dateTime={c.day}>{day(c.day)}</time>
+                    {c.status === 'open' && (
+                      <span className="path2-step-ask">
+                        <button type="button" disabled={busy} onClick={() => void mark(c, 'done')}>
+                          {t('path2.didIt')}
+                        </button>
+                        <button type="button" disabled={busy} onClick={() => void mark(c, 'missed')}>
+                          {t('path2.didnt')}
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          <section className={`path2-card path2-forge ${path.forge.open ? 'is-open' : ''}`} aria-labelledby="path2-forge">
+            <h2 id="path2-forge">{t('path2.forge')}</h2>
+            {path.forge.open ? (
+              <>
+                <p>{t('path2.forgeOpen')}</p>
+                <Link to="/forge" className="path2-talk">
+                  {t('path2.toForge')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <p>{t('path2.forgeRule')}</p>
+                <ul className="path2-forge-list">
+                  {['obiettivi', 'conoscenza'].map((k) => {
+                    const ing = path.ingredients.find((i) => i.key === k);
+                    return (
+                      <li key={k} className={ing?.done ? 'is-done' : ''}>
+                        {ing?.name}
+                      </li>
+                    );
+                  })}
+                  <li className={path.forge.more === 0 && path.done >= 3 ? 'is-done' : ''}>{t('path2.anyOther')}</li>
+                </ul>
+              </>
+            )}
+          </section>
         </>
-      )}
-      {game !== null && progress && (
-        <PathGame
-          level={game}
-          levelName={progress.levels.find((l) => l.level === game)?.name || ''}
-          name={account?.nickname || ''}
-          response={progress.levels.find((l) => l.level === game)?.response || drafts[game] || ''}
-          onClose={() => setGame(null)}
-        />
       )}
     </main>
   );
