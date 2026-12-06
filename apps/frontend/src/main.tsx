@@ -7,6 +7,12 @@ import './styles.css';
 import './styles-journal.css';
 import './theme.css';
 import './os.css';
+import './theme-ambra-auto.css';
+import './theme-ambra.css';
+import { applyTheme, readTheme } from './lib/theme';
+
+// Il colore scelto si applica prima del primo disegno, così non c'è un lampo dell'altro colore.
+applyTheme(readTheme());
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

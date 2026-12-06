@@ -306,9 +306,11 @@ export function createApp() {
     const [admin, done, profile] = await Promise.all([
       isAdmin(user.id).catch(() => false),
       ingredientsDone(user),
-      db<{ esoteric: boolean | null }[]>(user, 'profiles?select=esoteric').catch(() => ({ data: [] as { esoteric: boolean | null }[] })),
+      db<{ esoteric: boolean | null; lore_open: boolean | null }[]>(user, 'profiles?select=esoteric,lore_open').catch(() => ({
+        data: [] as { esoteric: boolean | null; lore_open: boolean | null }[],
+      })),
     ]);
-    return { done, esoteric: Boolean(profile.data?.[0]?.esoteric), all: admin };
+    return { done, esoteric: Boolean(profile.data?.[0]?.esoteric), lore: Boolean(profile.data?.[0]?.lore_open), all: admin };
   };
   /** Una stanza ancora chiusa: il server non risponde finché la persona non ci arriva. */
   const levelGate = (page: keyof typeof PAGE_RULE) => async (req: Request, _res: Response, next: NextFunction) => {
@@ -379,6 +381,10 @@ export function createApp() {
     }
     if (/\[\[\s*esoterico\s*\]\]/i.test(reply)) {
       await db(user, `profiles?id=eq.${user.id}`, { method: 'PATCH', body: { esoteric: true } });
+    }
+    // Ha mostrato interesse per come è nata l'app: il libro di Lumira entra nel suo menu.
+    if (/\[\[\s*libro\s*\]\]/i.test(reply)) {
+      await db(user, `profiles?id=eq.${user.id}`, { method: 'PATCH', body: { lore_open: true } });
     }
   };
 
@@ -793,6 +799,24 @@ export function createApp() {
 
   const FEEDBACK_STATUSES = ['nuovo', 'in_lavoro', 'fatto', 'archiviato'];
 
+  /** Il cantiere: Lumira parla con Elayra del funzionamento dell'app. La conversazione vive solo sul suo dispositivo. */
+  app.post(
+    '/api/admin/cantiere',
+    requireAuth,
+    requireAdmin,
+    route(async (req, res) => {
+      const raw: unknown[] = Array.isArray(req.body?.messages) ? req.body.messages.slice(-40) : [];
+      const turns = raw
+        .map((m) => m as { role?: unknown; content?: unknown })
+        .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .map((m) => ({ role: m.role as 'user' | 'assistant', content: String(m.content).slice(0, config.maxMessageChars) }));
+      if (!turns.length || turns[turns.length - 1].role !== 'user') throw new HttpError(400, 'Scrivi qualcosa a Elayra');
+      const content = await aiService.cantiereReply(turns);
+      await recordUsage(req.user, 'chat', config.model).catch(() => undefined);
+      res.json({ content });
+    })
+  );
+
   app.get(
     '/api/admin/feedback',
     requireAuth,
@@ -1027,6 +1051,32 @@ export function createApp() {
       if ((count ?? 0) > 0) return res.json({ saved: false });
       await db(req.user, 'chat_messages', { method: 'POST', body: { role: 'assistant', content: text } });
       res.json({ saved: true });
+    })
+  );
+
+  /**
+   * La conversazione fatta da visitatrice, prima di avere l'account (al massimo qualche messaggio):
+   * entra nella chat solo se la chat è ancora vuota, così Elayra se la ricorda. Poi il saluto del ritorno.
+   */
+  app.post(
+    '/api/chat/guest-import',
+    requireAuth,
+    route(async (req, res) => {
+      const raw: unknown[] = Array.isArray(req.body?.messages) ? req.body.messages.slice(-2 * (GUEST_MESSAGES + 3)) : [];
+      const turns = raw
+        .map((m) => m as { role?: unknown; content?: unknown })
+        .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .map((m) => ({ role: m.role as 'user' | 'assistant', content: stripMarks(String(m.content)).slice(0, config.maxMessageChars) }))
+        .filter((m) => m.content.trim());
+      const greeting = typeof req.body?.greeting === 'string' ? req.body.greeting.trim().slice(0, 300) : '';
+      if (!turns.some((m) => m.role === 'user')) return res.json({ imported: false });
+      const { count } = await db(req.user, 'chat_messages?select=id&limit=1', { prefer: 'count=exact' });
+      if ((count ?? 0) > 0) return res.json({ imported: false });
+      // Uno alla volta, perché restino nell'ordine in cui sono stati scritti.
+      for (const m of [...turns, ...(greeting ? [{ role: 'assistant' as const, content: greeting }] : [])]) {
+        await db(req.user, 'chat_messages', { method: 'POST', body: m });
+      }
+      res.json({ imported: true });
     })
   );
 

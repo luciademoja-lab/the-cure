@@ -1,23 +1,23 @@
 /* La home di chi visita: lo schermo in ombra, le stanze come stelle, Elayra al centro con le parole d'oro. */
 
-html.guest-night body { background: #15110c; }
-html.guest-night .navbar {
+html.guest-night:not(.theme-crema) body { background: #15110c; }
+html.guest-night:not(.theme-crema) .navbar {
   background: rgba(21, 17, 12, 0.55);
   border-bottom-color: rgba(243, 216, 149, 0.08);
   box-shadow: none;
 }
-html.guest-night .navbar,
-html.guest-night .navbar a,
-html.guest-night .navbar button { color: rgba(243, 216, 149, 0.82); }
-html.guest-night .landing-cta .cta-button {
+html.guest-night:not(.theme-crema) .navbar,
+html.guest-night:not(.theme-crema) .navbar a,
+html.guest-night:not(.theme-crema) .navbar button { color: rgba(243, 216, 149, 0.82); }
+html.guest-night:not(.theme-crema) .landing-cta .cta-button {
   background: rgba(243, 216, 149, 0.1);
   color: #f3d895;
   border: 1px solid rgba(243, 216, 149, 0.35);
   box-shadow: none;
 }
-html.guest-night .brand-name { color: rgba(243, 216, 149, 0.82); }
-html.guest-night .landing-legal,
-html.guest-night .landing-legal a { color: rgba(243, 216, 149, 0.4); }
+html.guest-night:not(.theme-crema) .brand-name { color: rgba(243, 216, 149, 0.82); }
+html.guest-night:not(.theme-crema) .landing-legal,
+html.guest-night:not(.theme-crema) .landing-legal a { color: rgba(243, 216, 149, 0.4); }
 
 .guest-night-scene {
   position: fixed;
@@ -242,3 +242,29 @@ html.guest-night .landing-legal a { color: rgba(243, 216, 149, 0.4); }
   color: #fbe7b5;
   text-wrap: balance;
 }
+
+/* ── Crema: la stessa home in luce chiara, per chi sceglie il tema crema ── */
+html.theme-crema .guest-night-scene {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 52%, rgba(247, 199, 122, 0.3) 0%, rgba(247, 199, 122, 0) 70%),
+    linear-gradient(180deg, #f3efe8, #e6ddd0);
+  color: #5a3a10;
+}
+html.theme-crema .guest-night-scene::before { opacity: 0; }
+html.theme-crema .guest-constellation line { stroke: rgba(168, 116, 44, 0.22); }
+html.theme-crema .guest-star { color: rgba(124, 85, 32, 0.75); }
+html.theme-crema .guest-star.is-open,
+html.theme-crema .guest-star.is-on { color: #7c5520; }
+html.theme-crema .guest-star.is-far { color: rgba(124, 85, 32, 0.45); }
+html.theme-crema .guest-star-dot { box-shadow: 0 0 10px 3px rgba(217, 160, 79, 0.45); }
+html.theme-crema .guest-promise { color: #5a3a10; }
+html.theme-crema .guest-words p { color: #3d2a12; text-shadow: none; }
+html.theme-crema .guest-user-line { color: rgba(90, 58, 16, 0.6); border-left-color: rgba(168, 116, 44, 0.4); }
+html.theme-crema .guest-console textarea { color: #2b2723; caret-color: #c4893a; }
+html.theme-crema .guest-cursor { background: #c4893a; }
+html.theme-crema .guest-send { color: #a8742c; }
+html.theme-crema .guest-send:disabled { color: rgba(168, 116, 44, 0.3); }
+html.theme-crema .guest-error { color: #9c3b31; }
+html.theme-crema .guest-limit p { color: #5a3a10; }
+html.theme-crema .guest-quiet-link { color: #7c5520; }
+html.theme-crema .guest-words .typing-indicator span { background: #c4893a; }

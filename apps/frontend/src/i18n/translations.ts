@@ -1072,6 +1072,11 @@ export const translations: Record<Locale, TranslationMap> = {
     "tool.porte": "The doors",
     "tool.fiamma": "The flame",
     "tool.forgia": "The forge",
+    "fairy.guestBack": "Here you are, {{name}}. I remember what we talked about before you came in: we can pick up from there.",
+    "fairy.guestBackNoName": "Here you are. I remember what we talked about before you came in: we can pick up from there. What would you like me to call you?",
+    "theme.switch": "Switch to {{theme}}",
+    "theme.ambra": "amber",
+    "theme.crema": "cream",
   },
   it: {
     "profile.reminderTitle": "Promemoria del mattino",
@@ -2134,5 +2139,10 @@ export const translations: Record<Locale, TranslationMap> = {
     "tool.porte": "Le porte",
     "tool.fiamma": "La fiamma",
     "tool.forgia": "La forgia",
+    "fairy.guestBack": "Eccoti, {{name}}. Mi ricordo di cosa abbiamo parlato prima che entrassi: possiamo ripartire da lì.",
+    "fairy.guestBackNoName": "Eccoti. Mi ricordo di cosa abbiamo parlato prima che entrassi: possiamo ripartire da lì. Come vuoi che ti chiami?",
+    "theme.switch": "Passa a {{theme}}",
+    "theme.ambra": "ambra",
+    "theme.crema": "crema",
   },
 };

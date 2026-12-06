@@ -1,3 +1,4 @@
+import { ThemeToggle } from '../atoms/ThemeToggle';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NavLink } from '../atoms/NavLink';
 import { SacredSymbol } from '../atoms/SacredSymbol';
@@ -135,6 +136,7 @@ export function Navbar() {
               </div>
             )}
           </div>
+          <ThemeToggle />
           <LanguageSelector />
           {/* Telefono: tutto nella tendina che si apre dall'icona utente. */}
           <div className="navbar-account-menu">

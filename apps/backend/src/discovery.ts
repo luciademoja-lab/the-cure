@@ -15,7 +15,7 @@ export type PageKey = (typeof PAGE_KEYS)[number];
  * - Forgia e Collettivo si aprono con gli ingredienti del Percorso conquistati nella vita vera.
  * - Tarocchi e Sincronicità sono per chi ha un lato esoterico: li apre Elayra quando lo riconosce.
  */
-export type Access = { done: IngredientKey[]; esoteric: boolean; all?: boolean };
+export type Access = { done: IngredientKey[]; esoteric: boolean; all?: boolean; /** Ha mostrato interesse per la storia dell'app: il libro è nel suo menu. */ lore?: boolean };
 export type RoomRule = 'free' | 'forge' | 'collective' | 'esoteric';
 export const PAGE_RULE: Record<PageKey, RoomRule> = {
   journal: 'free',
@@ -46,7 +46,7 @@ export function levelAllows(page: PageKey, access: Access | undefined): boolean 
   }
 }
 /** Il libro di Lumira (Lore) dentro l'app: per chi ha un lato esoterico. La pagina pubblica resta aperta a tutti. */
-export const loreAllowed = (access: Access | undefined) => Boolean(access?.all || access?.esoteric);
+export const loreAllowed = (access: Access | undefined) => Boolean(access?.all || access?.esoteric || access?.lore);
 
 export const isPageKey = (v: unknown): v is PageKey => typeof v === 'string' && (PAGE_KEYS as readonly string[]).includes(v);
 
@@ -181,6 +181,7 @@ export function discoveryContext(facts: DiscoveryFacts): string {
       `Per la Forgia le mancano: ${[...m.must.map((k) => ingredientName(k, 'it')), ...(m.more ? [`${m.more} ingrediente a scelta`] : [])].join(', ')}. Se ti chiede della Forgia, diglielo con semplicità: si apre con tre ingredienti conquistati nella vita vera, tra cui Obiettivi e Conoscenza di sé.`
     );
   }
+  if (loreAllowed(facts.access)) lines.push('IL LIBRO di Lumira è già nel suo menu (Lore).');
   if (facts.access?.esoteric) {
     lines.push('LATO ESOTERICO: riconosciuto. Tarocchi, Sincronicità e il libro di Lumira (Lore) fanno parte del suo viaggio: puoi proporli quando servono, nel registro che le piace.');
   } else {
@@ -311,7 +312,7 @@ export const pageMark = (k: PageKey) => `[[pagina:${k}]]`;
 export function stripMarks(text: string): string {
   return text
     .replace(/\[\[\s*(?:pagina|page)\s*:[^\]]*\]\]/gi, '')
-    .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto|esoterico)\s*\]\]/gi, '')
+    .replace(/\[\[\s*(?:consenso|ascolto|nota|saluto|esoterico|libro)\s*\]\]/gi, '')
     .replace(/\[\[\s*(?:umore|nome|capitolo|chapter|traguardo|impegno|esito|gioco)\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[pausa\]\]/g, '\n')
     .replace(/\n{3,}/g, '\n\n')

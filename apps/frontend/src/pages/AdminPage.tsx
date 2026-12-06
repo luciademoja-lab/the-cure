@@ -1,3 +1,4 @@
+import { CantiereView } from '../components/admin/CantiereView';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { apiGet, apiPatch } from '../lib/api';
@@ -503,7 +504,7 @@ function BoardView() {
 
 export function AdminPage() {
   const { account } = useAccount();
-  const [tab, setTab] = useState<'stats' | 'board' | 'blacklist'>('stats');
+  const [tab, setTab] = useState<'stats' | 'board' | 'blacklist' | 'cantiere'>('stats');
   if (account && !account.isAdmin) return <Navigate to="/journal" replace />;
   if (!account) return null;
   return (
@@ -520,9 +521,12 @@ export function AdminPage() {
           <button type="button" role="tab" aria-selected={tab === 'blacklist'} className={tab === 'blacklist' ? 'is-on' : ''} onClick={() => setTab('blacklist')}>
             Blacklist
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'cantiere'} className={tab === 'cantiere' ? 'is-on' : ''} onClick={() => setTab('cantiere')}>
+            Cantiere
+          </button>
         </div>
       </header>
-      {tab === 'stats' ? <StatsView /> : tab === 'board' ? <BoardView /> : <BlacklistView />}
+      {tab === 'stats' ? <StatsView /> : tab === 'board' ? <BoardView /> : tab === 'cantiere' ? <CantiereView /> : <BlacklistView />}
     </main>
   );
 }

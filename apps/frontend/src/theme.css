@@ -3539,3 +3539,16 @@ html.is-home body {
 .forge-project .forge-match { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.9rem; }
 .forge-new { text-align: center; }
 .forge-new textarea { width: 100%; margin: 0.5rem 0; }
+
+/* Il cantiere del backoffice: Lumira e Elayra parlano dell'app. */
+.cantiere { max-width: 760px; }
+.cantiere-lead { margin: 0 0 1rem; line-height: 1.55; color: var(--text-body); }
+.cantiere-log { display: flex; flex-direction: column; gap: 0.7rem; max-height: 60vh; overflow-y: auto; padding: 1rem; border: 1px solid rgba(196, 137, 58, 0.22); border-radius: 18px; background: rgba(255, 252, 245, 0.7); }
+.cantiere-empty { margin: 0; color: #8a7f74; font-style: italic; }
+.cantiere-turn { margin: 0; padding: 0.7rem 0.9rem; border-radius: 14px; line-height: 1.55; white-space: pre-wrap; max-width: 88%; }
+.cantiere-turn.is-user { align-self: flex-end; background: rgba(251, 231, 181, 0.6); }
+.cantiere-turn.is-assistant { align-self: flex-start; background: #fff; font-family: var(--font-voice); font-size: 1.05rem; }
+.cantiere-turn.is-thinking { color: #8a7f74; }
+.cantiere-form { margin-top: 0.9rem; }
+.cantiere-form textarea { width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; border: 1px solid rgba(196, 137, 58, 0.35); border-radius: 14px; font: inherit; background: #fffdf8; }
+.cantiere-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
