@@ -71,3 +71,14 @@ describe('«Oggi» con Elayra', () => {
     expect(api.stream.mock.calls[1][0]).toBe('A un libro di ricette');
   });
 });
+
+describe('le scene in chat', () => {
+  it('[[scena:...]] e [[fine scena]] diventano etichette, non testo', () => {
+    const [start] = splitElayra('Va bene, cominciamo.\n[[scena:Chiedere un aumento al capo]]\nAllora, cosa volevi dirmi?');
+    expect(start.text).toBe('Va bene, cominciamo.\n\nAllora, cosa volevi dirmi?');
+    expect(start.scene).toEqual({ start: 'Chiedere un aumento al capo' });
+    const [end] = splitElayra('[[fine scena]]\nHai aperto benissimo.');
+    expect(end.scene).toEqual({ end: true });
+    expect(end.text).toBe('Hai aperto benissimo.');
+  });
+});

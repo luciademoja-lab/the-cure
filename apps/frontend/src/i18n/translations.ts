@@ -1087,6 +1087,9 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinHint": "Only on days when you chose a commitment and haven't said how it went yet. Around 8:30 pm.",
     "profile.checkinOn": "Done: I'll ask you tonight how it went.",
     "profile.checkinOff": "Evening email turned off.",
+    "scene.label": "Scene:",
+    "scene.hint": "Elayra plays the other person. Write \"stop\" whenever you want to end it.",
+    "scene.end": "End of the scene: Elayra is herself again.",
   },
   it: {
     "profile.reminderTitle": "Promemoria del mattino",
@@ -2164,5 +2167,8 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinHint": "Arriva solo nei giorni in cui hai scelto un impegno e non hai ancora detto com'è andata. Verso le 20:30.",
     "profile.checkinOn": "Fatto: stasera ti chiedo com'è andata.",
     "profile.checkinOff": "Email della sera spenta.",
+    "scene.label": "In scena:",
+    "scene.hint": "Elayra fa l'altra persona. Scrivi \"stop\" quando vuoi fermarti.",
+    "scene.end": "Fine della scena: ora Elayra torna se stessa.",
   },
 };
