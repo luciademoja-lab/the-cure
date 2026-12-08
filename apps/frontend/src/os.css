@@ -516,3 +516,25 @@ footer.site-footer {
 @media (max-width: 420px) {
   .theme-toggle { width: 28px; height: 28px; }
 }
+
+/* Il saluto speciale al login (un solo indirizzo) */
+.auth-note-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(20, 15, 10, 0.55);
+}
+.auth-note {
+  max-width: 22rem;
+  padding: 2rem 1.75rem;
+  text-align: center;
+}
+.auth-note p {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 1.5rem;
+  line-height: 1.3;
+}

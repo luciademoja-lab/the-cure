@@ -169,4 +169,21 @@ describe('LoginPage', () => {
     // Form should be valid - no error messages
     expect(screen.queryByText(/required/i)).not.toBeInTheDocument();
   });
+
+  it('solo all’indirizzo scelto mostra il saluto speciale quando il login fallisce', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />);
+    await user.type(screen.getByLabelText(/Email/), 'nota@yopmail.com');
+    await user.type(screen.getByLabelText(/Password/), 'qualcosa123');
+    await user.click(screen.getByRole('button', { name: /Sign In|Accedi/ }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Congratulations, nice try.');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/Email/));
+    await user.type(screen.getByLabelText(/Email/), 'altro@yopmail.com');
+    await user.click(screen.getByRole('button', { name: /Sign In|Accedi/ }));
+    await screen.findByText(/Invalid|incorrect|wrong|non corrett/i);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

@@ -1088,6 +1088,8 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinOn": "Done: I'll ask you tonight how it went.",
     "profile.checkinOff": "Evening email turned off.",
     "auth.errors.email_disposable": "Temporary email addresses aren't accepted: please use your everyday address. We only write to you about important things.",
+    "auth.login.niceTry": "Congratulations, nice try.",
+    "auth.login.niceTryClose": "Close",
   },
   it: {
     "profile.reminderTitle": "Promemoria del mattino",
@@ -2166,5 +2168,7 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinOn": "Fatto: stasera ti chiedo com'è andata.",
     "profile.checkinOff": "Email della sera spenta.",
     "auth.errors.email_disposable": "Le caselle email temporanee non sono accettate: usa il tuo indirizzo di tutti i giorni. Ti scriviamo solo per le cose importanti.",
+    "auth.login.niceTry": "Complimenti, ottimo tentativo.",
+    "auth.login.niceTryClose": "Chiudi",
   },
 };

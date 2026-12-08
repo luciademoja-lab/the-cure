@@ -6,6 +6,7 @@ import { GoogleButton } from '../components/auth/GoogleButton';
 import { AuthFlowError } from '../types/auth';
 import { Turnstile, TurnstileHandle, TURNSTILE_SITE_KEY } from '../components/auth/Turnstile';
 import { useCooldown } from '../lib/useCooldown';
+import { publicCheck } from '../lib/supabase';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -23,6 +24,7 @@ export function LoginPage() {
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('sospeso') ? t('auth.errors.banned') : ''
   );
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [nota, setNota] = useState(false);
   const [resent, setResent] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [captcha, setCaptcha] = useState<string | undefined>();
   const turnstile = useRef<TurnstileHandle>(null);
@@ -71,6 +73,8 @@ export function LoginPage() {
       setUnconfirmed(code === 'email_not_confirmed');
       setSubmitError(t(`auth.errors.${code}`));
       turnstile.current?.reset();
+      // Un solo indirizzo, scelto da Lumira, riceve un saluto speciale quando prova a entrare.
+      if ((await publicCheck<string>('login_note', { p_email: formData.email })) === 'tentativo') setNota(true);
     }
   };
 
@@ -85,6 +89,16 @@ export function LoginPage() {
 
   return (
     <div className="auth-page">
+      {nota && (
+        <div className="auth-note-backdrop" onClick={() => setNota(false)}>
+          <div className="auth-note card" role="dialog" aria-modal="true" aria-labelledby="auth-note-text" onClick={(e) => e.stopPropagation()}>
+            <p id="auth-note-text">{t('auth.login.niceTry')}</p>
+            <button type="button" className="btn-primary" autoFocus onClick={() => setNota(false)}>
+              {t('auth.login.niceTryClose')}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="auth-container">
         <div className="auth-header">
           <h1>{t('auth.login.title')}</h1>

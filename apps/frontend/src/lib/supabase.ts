@@ -11,3 +11,13 @@ if (!isSupabaseConfigured) {
 
 // Con valori segnaposto il client si crea comunque, ma ogni chiamata fallisce in modo esplicito.
 export const supabase = createClient(url || 'https://not-configured.supabase.co', key || 'not-configured');
+
+/** Una funzione del database che risponde senza login (controlli prima dell'accesso). Se qualcosa va storto, null. */
+export async function publicCheck<T>(fn: string, args: Record<string, unknown>): Promise<T | null> {
+  try {
+    const { data, error } = await supabase.rpc(fn, args);
+    return error ? null : (data as T);
+  } catch {
+    return null;
+  }
+}
