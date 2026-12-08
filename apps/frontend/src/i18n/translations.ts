@@ -1087,6 +1087,7 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinHint": "Only on days when you chose a commitment and haven't said how it went yet. Around 8:30 pm.",
     "profile.checkinOn": "Done: I'll ask you tonight how it went.",
     "profile.checkinOff": "Evening email turned off.",
+    "auth.errors.email_disposable": "Temporary email addresses aren't accepted: please use your everyday address. We only write to you about important things.",
   },
   it: {
     "profile.reminderTitle": "Promemoria del mattino",
@@ -2164,5 +2165,6 @@ export const translations: Record<Locale, TranslationMap> = {
     "profile.checkinHint": "Arriva solo nei giorni in cui hai scelto un impegno e non hai ancora detto com'è andata. Verso le 20:30.",
     "profile.checkinOn": "Fatto: stasera ti chiedo com'è andata.",
     "profile.checkinOff": "Email della sera spenta.",
+    "auth.errors.email_disposable": "Le caselle email temporanee non sono accettate: usa il tuo indirizzo di tutti i giorni. Ti scriviamo solo per le cose importanti.",
   },
 };

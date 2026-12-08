@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { RegisterPage } from '../pages/RegisterPage';
+import { AuthFlowError } from '../types/auth';
 
 const register = vi.fn();
 const remembered: string[] = [];
@@ -85,5 +86,16 @@ describe('RegisterPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
     expect(screen.getByText('Use your email address without the "+" part.')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it('con una casella temporanea spiega che serve l’indirizzo di tutti i giorni', async () => {
+    register.mockRejectedValue(new AuthFlowError('email_disposable'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText(/Email/), 'prova@yopmail.com');
+    await user.type(screen.getByLabelText(/^Password/), 'Password-lunga1');
+    await user.type(screen.getByLabelText(/Confirm Password/), 'Password-lunga1');
+    await user.click(screen.getByRole('button', { name: 'Create Account' }));
+    expect(await screen.findByText(/Temporary email addresses aren't accepted/)).toBeInTheDocument();
   });
 });

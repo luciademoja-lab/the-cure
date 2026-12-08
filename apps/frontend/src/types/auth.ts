@@ -56,6 +56,7 @@ export interface AuthContextType extends AuthState {
 /** Errore di accesso o iscrizione con un codice da tradurre (auth.errors.<code>). */
 export type AuthErrorCode =
   | 'invalid_credentials'
+  | 'email_disposable'
   | 'banned'
   | 'email_not_confirmed'
   | 'user_already_exists'

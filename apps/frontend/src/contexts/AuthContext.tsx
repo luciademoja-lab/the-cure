@@ -109,6 +109,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (data.age !== undefined && data.age < MIN_AGE) {
         throw new Error(`You must be at least ${MIN_AGE} years old to register`);
       }
+      // Niente caselle temporanee (yopmail e simili). Se il controllo non risponde si va avanti: il database blocca comunque.
+      const { data: disposable } = await supabase.rpc('email_is_disposable', { p_email: data.email }).then(
+        (r) => r,
+        () => ({ data: false })
+      );
+      if (disposable === true) throw new AuthFlowError('email_disposable');
       const { data: result, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
