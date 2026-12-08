@@ -111,6 +111,17 @@ export function PathInChat({ part, onGame }: { part: ElayraPart; onGame: (key: s
   const games = (part.games || []).filter((g) => isToolKey(g.key));
   return (
     <>
+      {part.scene?.end && (
+        <p className="chat-scene is-end" role="status">
+          {t('scene.end')}
+        </p>
+      )}
+      {part.scene?.start && (
+        <p className="chat-scene" role="status">
+          <span className="chat-scene-label">{t('scene.label')}</span> {part.scene.start}
+          <span className="chat-scene-hint">{t('scene.hint')}</span>
+        </p>
+      )}
       {part.milestone && <MilestoneAsk ingredient={part.milestone.ingredient} text={part.milestone.text} />}
       {part.commitment && (
         <p className="path-commitment">
