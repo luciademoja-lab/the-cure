@@ -1090,6 +1090,9 @@ export const translations: Record<Locale, TranslationMap> = {
     "auth.errors.email_disposable": "Temporary email addresses aren't accepted: please use your everyday address. We only write to you about important things.",
     "auth.login.niceTry": "Congratulations, nice try.",
     "auth.login.niceTryClose": "Close",
+    "scene.label": "Scene:",
+    "scene.hint": "Elayra plays the other person. Write \"stop\" whenever you want to end it.",
+    "scene.end": "End of the scene: Elayra is herself again.",
   },
   it: {
     "profile.reminderTitle": "Promemoria del mattino",
@@ -2170,5 +2173,8 @@ export const translations: Record<Locale, TranslationMap> = {
     "auth.errors.email_disposable": "Le caselle email temporanee non sono accettate: usa il tuo indirizzo di tutti i giorni. Ti scriviamo solo per le cose importanti.",
     "auth.login.niceTry": "Complimenti, ottimo tentativo.",
     "auth.login.niceTryClose": "Chiudi",
+    "scene.label": "In scena:",
+    "scene.hint": "Elayra fa l'altra persona. Scrivi \"stop\" quando vuoi fermarti.",
+    "scene.end": "Fine della scena: ora Elayra torna se stessa.",
   },
 };

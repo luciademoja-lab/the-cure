@@ -499,3 +499,33 @@ button.path2-talk {
 html.today-chat-open .fairy-sleep-hint {
   display: none;
 }
+
+/* Le scene: una conversazione difficile provata con Elayra */
+.chat-scene {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.85rem;
+  border: 1px dashed #d9a04f;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+.chat-scene-label {
+  color: var(--gold, #a8742c);
+  font-weight: 600;
+}
+.chat-scene-hint {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.chat-scene.is-end {
+  border-style: solid;
+  font-size: 0.85rem;
+  color: var(--gold, #a8742c);
+}
+.fairy-bubble .chat-scene {
+  border-color: rgba(243, 216, 149, 0.6);
+}

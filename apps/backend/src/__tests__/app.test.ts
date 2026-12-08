@@ -1629,3 +1629,14 @@ describe('«Oggi» nel Percorso', () => {
     expect(stripMarks('Ecco.\n[[proposta:Chiamare Anna]]\nQuale?')).toBe('Ecco.\n\nQuale?');
   });
 });
+
+describe('le scene', () => {
+  it('il prompt spiega le scene e i segni spariscono dal testo pulito', async () => {
+    const { buildElayraSystemPrompt } = await import('../elayra.prompt');
+    const p = buildElayraSystemPrompt({ locale: 'it' });
+    expect(p).toContain('LE SCENE');
+    expect(p).toContain('[[fine scena]]');
+    const { stripMarks } = await import('../discovery');
+    expect(stripMarks('Ok.\n[[scena:Il capo]]\nDimmi.\n[[fine scena]]')).not.toContain('[[');
+  });
+});

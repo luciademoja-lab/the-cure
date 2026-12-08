@@ -20,6 +20,8 @@ export type ElayraPart = {
   commitment?: string;
   /** Le azioni che Elayra propone per oggi, nel Percorso: diventano pulsanti. */
   proposals?: string[];
+  /** Una conversazione difficile da provare: Elayra entra nella parte (con il titolo della scena) o ne esce. */
+  scene?: { start?: string; end?: boolean };
 };
 
 /**
@@ -37,6 +39,7 @@ export function splitElayra(content: string): ElayraPart[] {
       let milestone: ElayraPart['milestone'];
       let commitment: string | undefined;
       const proposals: string[] = [];
+      const scene: NonNullable<ElayraPart['scene']> = {};
       const text = piece
         .replace(/\[\[\s*consenso\s*\]\]/gi, () => {
           consent = true;
@@ -57,6 +60,14 @@ export function splitElayra(content: string): ElayraPart[] {
         .replace(/\n?[ \t]*\[\[\s*proposta\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, what: string) => {
           const p = what.trim();
           if (p && proposals.length < 3 && !proposals.includes(p)) proposals.push(p);
+          return '';
+        })
+        .replace(/\[\[\s*scena\s*:\s*([^\]]+?)\s*\]\]/gi, (_m, title: string) => {
+          scene.start = title.trim();
+          return '';
+        })
+        .replace(/\[\[\s*fine\s+scena\s*\]\]/gi, () => {
+          scene.end = true;
           return '';
         })
         .replace(/\[\[\s*gioco\s*:\s*([a-z]+)\s*(?:\|\s*([^\]]*?))?\s*\]\]/gi, (_m, key: string, what?: string) => {
@@ -84,9 +95,10 @@ export function splitElayra(content: string): ElayraPart[] {
       if (milestone) part.milestone = milestone;
       if (commitment) part.commitment = commitment;
       if (proposals.length) part.proposals = proposals;
+      if (scene.start || scene.end) part.scene = scene;
       return part;
     })
-    .filter((p) => p.text || p.pages.length || p.consent || p.chapters?.length || p.games?.length || p.milestone || p.commitment || p.proposals?.length);
+    .filter((p) => p.text || p.pages.length || p.consent || p.chapters?.length || p.games?.length || p.milestone || p.commitment || p.proposals?.length || p.scene);
 }
 
 /** Testo leggibile, senza marcatori (per la voce e per copiare). */
