@@ -30,6 +30,12 @@ export const fakeSupabase = {
 
 vi.mock('/src/lib/supabase.ts', () => ({
   isSupabaseConfigured: true,
+  // Nei test: è "temporanea" solo @yopmail.com, e il saluto speciale vale solo per nota@yopmail.com.
+  publicCheck: async (fn: string, args: { p_email?: string }) => {
+    if (fn === 'email_is_disposable') return /@yopmail\.com$/i.test(args.p_email || '');
+    if (fn === 'login_note') return args.p_email === 'nota@yopmail.com' ? 'tentativo' : null;
+    return null;
+  },
   supabase: {
     auth: {
       getSession: async () => ({ data: { session: state.session }, error: null }),
