@@ -94,6 +94,15 @@ export function GuestHome() {
       return false;
     }
   });
+  /** Chi scrive da ospite conferma prima di avere almeno 18 anni (regola di Elayra). */
+  const [adult, setAdult] = useState(() => {
+    try {
+      return window.localStorage.getItem(`${STORE}-adult`) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [cleared, setCleared] = useState(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
 
   // Lo schermo intero va in ombra, barra in alto compresa.
@@ -133,7 +142,7 @@ export function GuestHome() {
 
   const send = async () => {
     const content = text.trim();
-    if (!content || thinking || used >= GUEST_MESSAGES || blocked) return;
+    if (!content || thinking || used >= GUEST_MESSAGES || blocked || !adult) return;
     const next: Turn[] = [...turns, { role: 'user', content }];
     setStar(null);
     setText('');
@@ -170,6 +179,38 @@ export function GuestHome() {
     }
   };
 
+  const confirmAdult = (on: boolean) => {
+    setAdult(on);
+    try {
+      if (on) window.localStorage.setItem(`${STORE}-adult`, '1');
+      else window.localStorage.removeItem(`${STORE}-adult`);
+    } catch {
+      /* navigazione privata: vale solo per questa pagina */
+    }
+  };
+
+  /** Cancella la conversazione da questo browser. Il server non la salva; il conteggio dei messaggi resta. */
+  const clearChat = () => {
+    if (used >= GUEST_MESSAGES) {
+      setBlocked(true);
+      try {
+        window.localStorage.setItem(`${STORE}-closed`, '1');
+      } catch {
+        /* niente */
+      }
+    }
+    setTurns([]);
+    saveTurns([]);
+    try {
+      window.localStorage.removeItem(STORE);
+    } catch {
+      /* niente */
+    }
+    setStar(null);
+    setCrisis(false);
+    setCleared(true);
+  };
+
   const left = GUEST_MESSAGES - used;
   let shown = typed;
   return (
@@ -202,6 +243,8 @@ export function GuestHome() {
       <div className="guest-voice">
         {/* La promessa in una frase: chi arriva deve capire in 5 secondi cosa trova qui. */}
         <h1 className="guest-promise">{t('guest.promise')}</h1>
+        {/* Prima di scrivere si deve capire che risponde un'IA, non una persona né una terapeuta. */}
+        <p className="guest-ai-notice">{t('guest.aiNotice')}</p>
         {crisis && <CrisisCard onClose={() => setCrisis(false)} />}
         <Firefly pose={thinking ? 'think' : done ? 'listen' : 'serene'} className="guest-firefly" />
         {lastUser && !star && <p className="guest-user-line">{lastUser}</p>}
@@ -239,6 +282,13 @@ export function GuestHome() {
             </div>
           </div>
         ) : (
+          <>
+          {!adult && (
+            <label className="guest-adult">
+              <input type="checkbox" checked={adult} onChange={(e) => confirmAdult(e.target.checked)} />
+              <span>{t('guest.adult')}</span>
+            </label>
+          )}
           <form
             className={`guest-console ${done ? '' : 'is-waiting'}`}
             onSubmit={(e) => {
@@ -263,19 +313,31 @@ export function GuestHome() {
                 }
               }}
               maxLength={800}
-              disabled={thinking}
+              disabled={thinking || !adult}
             />
-            <button type="submit" className="guest-send" disabled={!text.trim() || thinking} aria-label={t('guest.send')}>
+            <button type="submit" className="guest-send" disabled={!text.trim() || thinking || !adult} aria-label={t('guest.send')}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5M6 11l6-6 6 6" />
               </svg>
             </button>
           </form>
+          </>
         )}
         {error && <p className="guest-error" role="alert">{error}</p>}
         {!limitReached && used > 0 && (
           <p className="guest-left">{left === 1 ? t('guest.leftOne') : t('guest.left', { n: left })}</p>
         )}
+        <p className="guest-privacy">
+          {cleared ? t('guest.cleared') : t('guest.privacy')}{' '}
+          {turns.length > 0 && (
+            <button type="button" className="guest-quiet-link guest-clear" onClick={clearChat}>
+              {t('guest.clear')}
+            </button>
+          )}{' '}
+          <Link to="/privacy" className="guest-quiet-link">
+            {t('guest.privacyLink')}
+          </Link>
+        </p>
       </div>
     </div>
   );
