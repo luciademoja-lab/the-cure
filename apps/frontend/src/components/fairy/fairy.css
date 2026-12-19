@@ -426,3 +426,7 @@ body.fairy-open { overflow: hidden; }
   .home-medal svg { width: 18px; height: 18px; }
   .home-medal-label { font-size: 0.6rem; padding: 0.08rem 0.4rem; }
 }
+
+/* E16 · Prossimo passo e cose in sospeso, in cima al tuo giorno */
+.day-card-now { border-bottom: 1px solid rgba(0, 0, 0, 0.08); padding-bottom: 0.6rem; margin-bottom: 0.6rem; }
+.day-card-pending { margin: 0.2rem 0 0; padding-left: 1.1rem; }

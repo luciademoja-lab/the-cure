@@ -4,6 +4,21 @@ import { useTranslation } from '../../i18n/I18nProvider';
 import { TarotSpread, TarotText } from '../tarot/TarotSpread';
 import type { TarotReading } from '../tarot/tarotTypes';
 import { BookReader, type BookRead, loadBookReads } from '../book/BookReader';
+import { isSnoozed, type Nudge } from './ChatNudges';
+
+type OpenStep = { id: string; text: string; day: string; status: 'open' | 'done' | 'missed' };
+type Progress = { commitments: { today: OpenStep | null; recent: OpenStep[] } };
+
+/**
+ * E16 · In cima al tuo giorno: il prossimo passo e le cose rimaste in sospeso.
+ * Un momento che la persona ha rimandato («Più tardi») non torna qui finché non torna il suo tempo.
+ */
+export function todayNow(progress: Progress | null, nudges: Nudge[], now = Date.now()) {
+  const today = progress?.commitments?.today?.status === 'open' ? progress.commitments.today : null;
+  const pending = (progress?.commitments?.recent || []).filter((c) => c.status === 'open' && c.id !== today?.id);
+  const next = nudges.find((n) => !isSnoozed(n, now)) ?? null;
+  return { today, pending, next };
+}
 
 export type PastDay = { day: string; morning: string | null; evening: string | null; tarot: TarotReading | null };
 
@@ -37,6 +52,17 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
   }, [open, refreshKey]);
 
   useEffect(() => setReadOpen(false), [index]);
+
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [nudges, setNudges] = useState<Nudge[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    apiGet<Progress>('/api/progress').then(setProgress).catch(() => setProgress(null));
+    apiGet<{ nudges: Nudge[] }>('/api/nudges')
+      .then((r) => setNudges(r.nudges || []))
+      .catch(() => setNudges([]));
+  }, [open, refreshKey]);
+  const now = todayNow(progress, nudges);
 
   const older = async () => {
     if (!days) return;
@@ -77,6 +103,22 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
 
       {open && (
         <div className="day-card-panel" role="region" aria-label={t('dayCard.title')}>
+          {(now.today || now.next || now.pending.length > 0) && (
+            <section className="day-card-part day-card-now" aria-label={t('dayCard.now')}>
+              <h3>{t('dayCard.next')}</h3>
+              <p>{now.today ? now.today.text : now.next ? t(`nudge.${now.next.kind}`) : t('dayCard.nothingNext')}</p>
+              {now.pending.length > 0 && (
+                <>
+                  <h3>{t('dayCard.pending')}</h3>
+                  <ul className="day-card-pending">
+                    {now.pending.map((c) => (
+                      <li key={c.id}>{c.text}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
           {loading && !days && <p className="day-card-empty">{t('common.loading')}</p>}
           {days && days.length === 0 && <p className="day-card-empty">{t('dayCard.empty')}</p>}
           {current && (
