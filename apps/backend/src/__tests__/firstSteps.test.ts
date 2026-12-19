@@ -29,7 +29,8 @@ describe('E08 tema scelto dalla persona', () => {
   });
   it('la Daily Light non è più la proposta del primo saluto', () => {
     const start = guide.indexOf('1. Quando la persona risponde al saluto');
-    const firstStep = guide.slice(start, guide.indexOf('\n2. ', start));
+    // Il primo passo vero e proprio finisce dove inizia la prima azione (1b).
+    const firstStep = guide.slice(start, guide.indexOf('\n1b. ', start));
     expect(firstStep.length).toBeGreaterThan(200);
     expect(firstStep).not.toContain('[[pagina:daily-light]]');
   });
@@ -45,5 +46,23 @@ describe('E09 la prima azione completa', () => {
     expect(guide).toMatch(/può cambiarla come vuole/);
     expect(guide).toMatch(/dirla per conto suo quando vuole, o non usarla affatto/);
     expect(guide).toMatch(/Tu non mandi messaggi a nessuno e non ti offri di farlo/);
+  });
+});
+
+describe('E10 primo passo e fine sessione coerenti', () => {
+  const guide = ELAYRA_WHY_AND_GUIDE;
+  const step = guide.slice(guide.indexOf('1c. IL PRIMO PASSO E LA FINE'), guide.indexOf('\n2. ', guide.indexOf('1c.')));
+  it('un solo prossimo passo applicabile oppure fermarsi', () => {
+    expect(step).toMatch(/UN solo prossimo passo/);
+    expect(step).toMatch(/oppure ci fermiamo qui/);
+  });
+  it('la Daily Light solo se calza e disponibile, con il pulsante che la apre; mai forzata', () => {
+    expect(step).toContain('[[pagina:daily-light]]');
+    expect(step).toMatch(/non è obbligatoria/);
+  });
+  it('niente sblocchi inventati e il contesto non si perde', () => {
+    expect(step).toMatch(/Non dire mai che si è aperta o sbloccata una stanza se il contesto non lo dice/);
+    expect(step).toMatch(/resta qui/);
+    expect(step).toContain('[[saluto]]');
   });
 });
