@@ -11,7 +11,11 @@ import { useCooldown } from '../lib/useCooldown';
  * Ci si iscrive con Google oppure con email e password.
  * Nome, età, consenso e codice di invito si chiedono dopo, al primo accesso, uguale per tutti.
  */
-export function RegisterPage() {
+/**
+ * embedded: la stessa pagina dentro la scena dell'ospite (E04). Stessi controlli e stesso flusso;
+ * il link all'altra pagina diventa un cambio di riquadro, senza uscire.
+ */
+export function RegisterPage({ embedded = false, onSwitch }: { embedded?: boolean; onSwitch?: () => void } = {}) {
   const { t } = useTranslation();
   const { register, resendConfirmation, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -78,7 +82,7 @@ export function RegisterPage() {
 
   if (sent) {
     return (
-      <div className="auth-page">
+      <div className={`auth-page${embedded ? ' is-embedded' : ''}`}>
         <div className="auth-container">
           <div className="auth-header">
             <h1>{t('auth.register.title')}</h1>
@@ -101,9 +105,15 @@ export function RegisterPage() {
           {resent === 'error' && <div className="error-message submit-error">{t('auth.errors.rate_limit')}</div>}
           <div className="auth-links">
             <p>
-              <Link to="/login" className="auth-link">
-                {t('auth.register.signin')}
-              </Link>
+              {embedded && onSwitch ? (
+                <button type="button" className="auth-link auth-switch" onClick={onSwitch}>
+                  {t('auth.register.signin')}
+                </button>
+                ) : (
+                <Link to="/login" className="auth-link">
+                  {t('auth.register.signin')}
+                </Link>
+                )}
             </p>
           </div>
         </div>
@@ -112,7 +122,7 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="auth-page">
+    <div className={`auth-page${embedded ? ' is-embedded' : ''}`}>
       <div className="auth-container">
         <div className="auth-header">
           <h1>{t('auth.register.title')}</h1>
@@ -154,9 +164,15 @@ export function RegisterPage() {
         <div className="auth-links">
           <p>
             {t('auth.register.haveAccount')}{' '}
-            <Link to="/login" className="auth-link">
-              {t('auth.register.signin')}
-            </Link>
+            {embedded && onSwitch ? (
+              <button type="button" className="auth-link auth-switch" onClick={onSwitch}>
+                {t('auth.register.signin')}
+              </button>
+              ) : (
+              <Link to="/login" className="auth-link">
+                {t('auth.register.signin')}
+              </Link>
+              )}
           </p>
         </div>
       </div>

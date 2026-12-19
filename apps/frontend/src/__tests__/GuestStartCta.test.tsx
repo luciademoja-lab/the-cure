@@ -58,7 +58,7 @@ describe('E02 «Inizia» porta alla chat da ospite', () => {
     renderHome();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Get started' }));
-    expect(screen.getByRole('link', { name: 'Create your space' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Create your space' })).toHaveFocus();
     expect(screen.queryByText('Pagina di registrazione')).toBeNull();
   });
 });

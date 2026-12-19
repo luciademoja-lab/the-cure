@@ -78,7 +78,7 @@ describe('la home di chi visita senza account', () => {
     expect(screen.queryByText('[[umore:curiosa]]')).toBeNull();
     expect(await screen.findByText(/To keep talking with me, create your space/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Create your space' })).toHaveAttribute('href', '/register');
+    expect(screen.getByRole('tab', { name: 'Create your space' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 

@@ -8,7 +8,11 @@ import { Turnstile, TurnstileHandle, TURNSTILE_SITE_KEY } from '../components/au
 import { useCooldown } from '../lib/useCooldown';
 import { publicCheck } from '../lib/supabase';
 
-export function LoginPage() {
+/**
+ * embedded: la stessa pagina dentro la scena dell'ospite (E04). Stessi controlli e stesso flusso;
+ * il link all'altra pagina diventa un cambio di riquadro, senza uscire.
+ */
+export function LoginPage({ embedded = false, onSwitch }: { embedded?: boolean; onSwitch?: () => void } = {}) {
   const { t } = useTranslation();
   const { login, resendConfirmation, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -88,7 +92,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
+    <div className={`auth-page${embedded ? ' is-embedded' : ''}`}>
       {nota && (
         <div className="auth-note-backdrop" onClick={() => setNota(false)}>
           <div className="auth-note card" role="dialog" aria-modal="true" aria-labelledby="auth-note-text" onClick={(e) => e.stopPropagation()}>
@@ -181,9 +185,15 @@ export function LoginPage() {
           </Link>
           <p>
             {t('auth.login.noAccount')}{' '}
-            <Link to="/register" className="auth-link">
-              {t('auth.login.signup')}
-            </Link>
+            {embedded && onSwitch ? (
+              <button type="button" className="auth-link auth-switch" onClick={onSwitch}>
+                {t('auth.login.signup')}
+              </button>
+              ) : (
+              <Link to="/register" className="auth-link">
+                {t('auth.login.signup')}
+              </Link>
+              )}
           </p>
         </div>
       </div>

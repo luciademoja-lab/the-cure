@@ -7,6 +7,7 @@ import { ApiError, publicPost } from '../../lib/api';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { Firefly } from '../fairy/Firefly';
 import { CrisisCard } from '../molecules/CrisisCard';
+import { GuestAuthBox } from './GuestAuthBox';
 import '../fairy/fairy.css';
 import '../fairy/fairy-os.css';
 import './guest.css';
@@ -107,7 +108,7 @@ export function GuestHome() {
   const [cleared, setCleared] = useState(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const adultBox = useRef<HTMLInputElement | null>(null);
-  const registerLink = useRef<HTMLAnchorElement | null>(null);
+  const registerLink = useRef<HTMLButtonElement | null>(null);
 
   // Lo schermo intero va in ombra, barra in alto compresa.
   useEffect(() => {
@@ -301,14 +302,7 @@ export function GuestHome() {
         {limitReached ? (
           <div className="guest-limit" role="status">
             <p>{t('guest.limit')}</p>
-            <div className="guest-limit-actions">
-              <Link to="/register" className="guest-gold-button" ref={registerLink}>
-                {t('guest.register')}
-              </Link>
-              <Link to="/login" className="guest-quiet-link">
-                {t('guest.login')}
-              </Link>
-            </div>
+            <GuestAuthBox ref={registerLink} />
           </div>
         ) : (
           <>

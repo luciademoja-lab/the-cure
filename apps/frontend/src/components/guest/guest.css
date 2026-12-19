@@ -274,3 +274,10 @@ html.theme-crema .guest-error { color: #9c3b31; }
 html.theme-crema .guest-limit p { color: #5a3a10; }
 html.theme-crema .guest-quiet-link { color: #7c5520; }
 html.theme-crema .guest-words .typing-indicator span { background: #c4893a; }
+
+/* E04 · Accesso nella stessa scena, sotto la chat. */
+.guest-auth { width: 100%; max-width: 26rem; margin: 1rem auto 0; }
+.guest-auth-tabs { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+.guest-auth-form .auth-page.is-embedded { min-height: 0; padding: 0.75rem 0 0; background: none; }
+.guest-auth-form .auth-page.is-embedded .auth-container { margin: 0 auto; width: 100%; }
+.guest-auth-form .auth-page.is-embedded .auth-header h1 { font-size: 1.25rem; }
