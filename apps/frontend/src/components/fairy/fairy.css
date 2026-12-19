@@ -436,3 +436,10 @@ body.fairy-open { overflow: hidden; }
 .nudge-comment label { flex-basis: 100%; }
 .nudge-comment input { flex: 1; min-width: 10rem; }
 .nudge-comment-thanks { margin-top: 0.5rem; font-size: 0.9rem; }
+
+/* E17 · Pannello dei promemoria nel «Tuo giorno» */
+.nudge-panel ul { list-style: none; margin: 0; padding: 0; }
+.nudge-panel li { margin-bottom: 0.6rem; }
+.nudge-panel li p { margin: 0 0 0.3rem; }
+.nudge-panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.nudge-panel-empty { margin: 0; opacity: 0.7; }

@@ -23,7 +23,7 @@ import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { BubbleHistory, useBubbleHistory } from './BubbleHistory';
 import { useFairyFocusState } from '../../lib/fairyFocus';
-import { turnOff, type Nudge, useNudges } from './ChatNudges';
+import { NudgeComment, turnOff, type Nudge, useNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
@@ -98,36 +98,6 @@ const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matc
 /** E13 · Cambiando pagina la fata torna a dormire, ma non mentre sta ancora rispondendo. */
 export function sleepsOnMove(moved: boolean, answering: boolean): boolean {
   return moved && !answering;
-}
-
-/** E17 · Dopo una scelta su un promemoria: si può lasciare due parole, oppure niente. */
-function NudgeComment({ choice, onClose }: { choice: { kind: Nudge['kind']; choice: 'done' | 'later' | 'off' }; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState('');
-  const [sent, setSent] = useState(false);
-  const send = async () => {
-    const comment = text.trim();
-    if (comment) await apiPost('/api/nudges/feedback', { ...choice, comment }).catch(() => undefined);
-    setSent(true);
-    window.setTimeout(onClose, 1500);
-  };
-  if (sent) return <p className="nudge-comment-thanks" role="status">{t('nudge.thanks')}</p>;
-  return (
-    <form
-      className="nudge-comment"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send();
-      }}
-    >
-      <label htmlFor="nudge-comment-text">{t(`nudge.chosen.${choice.choice}`)} {t('nudge.commentLabel')}</label>
-      <input id="nudge-comment-text" value={text} maxLength={600} onChange={(e) => setText(e.target.value)} />
-      <button type="submit">{t('nudge.commentSend')}</button>
-      <button type="button" className="is-quiet" onClick={onClose}>
-        {t('nudge.commentSkip')}
-      </button>
-    </form>
-  );
 }
 
 export function FairyLayer() {

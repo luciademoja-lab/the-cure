@@ -4,7 +4,7 @@ import { useTranslation } from '../../i18n/I18nProvider';
 import { TarotSpread, TarotText } from '../tarot/TarotSpread';
 import type { TarotReading } from '../tarot/tarotTypes';
 import { BookReader, type BookRead, loadBookReads } from '../book/BookReader';
-import { isSnoozed, type Nudge } from './ChatNudges';
+import { isSnoozed, NudgePanel, type Nudge } from './ChatNudges';
 
 type OpenStep = { id: string; text: string; day: string; status: 'open' | 'done' | 'missed' };
 type Progress = { commitments: { today: OpenStep | null; recent: OpenStep[] } };
@@ -106,7 +106,7 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
           {(now.today || now.next || now.pending.length > 0) && (
             <section className="day-card-part day-card-now" aria-label={t('dayCard.now')}>
               <h3>{t('dayCard.next')}</h3>
-              <p>{now.today ? now.today.text : now.next ? t(`nudge.${now.next.kind}`) : t('dayCard.nothingNext')}</p>
+              <p>{now.today ? now.today.text : now.next ? t('dayCard.nextReminder') : t('dayCard.nothingNext')}</p>
               {now.pending.length > 0 && (
                 <>
                   <h3>{t('dayCard.pending')}</h3>
@@ -119,6 +119,11 @@ export function DayCard({ refreshKey }: { refreshKey?: unknown }) {
               )}
             </section>
           )}
+          <section className="day-card-part" aria-label={t('nudgePanel.title')}>
+            <h3>{t('nudgePanel.title')}</h3>
+            {/* Il primo promemoria è già il «prossimo passo» qui sopra, con le sue stesse scelte qui sotto. */}
+            <NudgePanel nudges={nudges} />
+          </section>
           {loading && !days && <p className="day-card-empty">{t('common.loading')}</p>}
           {days && days.length === 0 && <p className="day-card-empty">{t('dayCard.empty')}</p>}
           {current && (
