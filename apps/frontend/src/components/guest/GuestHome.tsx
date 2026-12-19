@@ -124,7 +124,10 @@ export function GuestHome() {
   const parts = useMemo(() => splitElayra(spoken).map((p) => p.text).filter(Boolean), [spoken]);
   const full = parts.join('\n\n');
   const done = typed >= full.length && !thinking;
-  const limitReached = (used >= GUEST_MESSAGES || blocked) && !thinking && !star;
+  /** I messaggi da ospite sono finiti (contati qui o confermati dal server): non si può più inviare. */
+  const atLimit = used >= GUEST_MESSAGES || blocked;
+  // L'invito a entrare arriva solo quando l'ultima risposta è stata scritta per intero: si legge fino in fondo.
+  const limitReached = atLimit && done && !star;
 
   // Le parole compaiono una lettera alla volta, con una pausa tra un pensiero e l'altro.
   useEffect(() => setTyped(0), [full]);
@@ -159,7 +162,7 @@ export function GuestHome() {
 
   const send = async () => {
     const content = text.trim();
-    if (!content || thinking || used >= GUEST_MESSAGES || blocked || !adult) return;
+    if (!content || thinking || atLimit || !adult) return;
     const next: Turn[] = [...turns, { role: 'user', content }];
     setStar(null);
     setText('');
@@ -168,8 +171,17 @@ export function GuestHome() {
     saveTurns(next);
     setThinking(true);
     try {
-      const r = await publicPost<{ content: string; crisis?: string }>('/api/guest/chat', { messages: next, trail: takeTrail() });
+      const r = await publicPost<{ content: string; crisis?: string; left?: number }>('/api/guest/chat', { messages: next, trail: takeTrail() });
       if (r.crisis) setCrisis(true);
+      if (r.left === 0) {
+        // Il server conferma che era l'ultimo: lo si ricorda anche dopo un refresh.
+        setBlocked(true);
+        try {
+          window.localStorage.setItem(`${STORE}-closed`, '1');
+        } catch {
+          /* niente */
+        }
+      }
       const after: Turn[] = [...next, { role: 'assistant', content: r.content }];
       setTurns(after);
       saveTurns(after);
@@ -330,9 +342,9 @@ export function GuestHome() {
                 }
               }}
               maxLength={800}
-              disabled={thinking || !adult}
+              disabled={thinking || !adult || atLimit}
             />
-            <button type="submit" className="guest-send" disabled={!text.trim() || thinking || !adult} aria-label={t('guest.send')}>
+            <button type="submit" className="guest-send" disabled={!text.trim() || thinking || !adult || atLimit} aria-label={t('guest.send')}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5M6 11l6-6 6 6" />
               </svg>
@@ -341,7 +353,7 @@ export function GuestHome() {
           </>
         )}
         {error && <p className="guest-error" role="alert">{error}</p>}
-        {!limitReached && used > 0 && (
+        {!atLimit && used > 0 && (
           <p className="guest-left">{left === 1 ? t('guest.leftOne') : t('guest.left', { n: left })}</p>
         )}
         <p className="guest-privacy">
