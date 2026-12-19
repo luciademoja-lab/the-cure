@@ -443,3 +443,18 @@ body.fairy-open { overflow: hidden; }
 .nudge-panel li p { margin: 0 0 0.3rem; }
 .nudge-panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .nudge-panel-empty { margin: 0; opacity: 0.7; }
+/* Collaudo visivo 390 px: con «Il tuo giorno» aperto, il richiamo del rito in alto a destra copriva il pannello. */
+.day-card.is-open { z-index: 160; }
+/* I pulsanti del pannello Promemoria avevano lo stile grigio di sistema. */
+.nudge-panel-actions button {
+  background: rgba(243, 216, 149, 0.08);
+  color: inherit;
+  border: 1px solid rgba(243, 216, 149, 0.35);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.nudge-panel-actions button:focus-visible { outline: 2px solid #fbe7b5; outline-offset: 2px; }
+html.theme-crema .nudge-panel-actions button { border-color: rgba(90, 58, 16, 0.35); background: rgba(90, 58, 16, 0.06); }

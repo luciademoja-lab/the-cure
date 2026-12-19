@@ -148,6 +148,12 @@ export function GuestHome() {
     if (done && !limitReached) field.current?.focus({ preventScroll: true });
   }, [done, limitReached]);
 
+  // Con il riquadro di accesso aperto, il pulsante fisso «Inizia ora» non serve più e coprirebbe il modulo.
+  useEffect(() => {
+    document.documentElement.classList.toggle('guest-auth-open', limitReached);
+    return () => document.documentElement.classList.remove('guest-auth-open');
+  }, [limitReached]);
+
   // «Inizia»: si va dove si può davvero cominciare. La chat se c'è; prima la conferma dei 18 anni se manca;
   // la registrazione solo quando i messaggi da ospite sono finiti.
   useEffect(() => {
