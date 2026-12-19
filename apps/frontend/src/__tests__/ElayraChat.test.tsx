@@ -362,7 +362,8 @@ describe('Diario', () => {
     fakeSupabase.signInAs();
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
+      // Una risposta nuova per ogni richiesta: il Diario legge anche la chat di oggi (E11).
+      vi.fn().mockImplementation(async () =>
         json({
           entries: [
             { id: 'b', day: '2026-11-22', userWords: ['ho litigato con mia sorella'], content: 'È emerso il bisogno di essere capita.', mood: 5, energy: 'low', lightPointsEarned: 5, timestamp: '2026-11-22T20:00:00Z' },

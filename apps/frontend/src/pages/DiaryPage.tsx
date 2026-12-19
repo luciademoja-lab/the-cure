@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useJournalEntries } from '../hooks/useJournalEntries';
 import { useTranslation } from '../i18n/I18nProvider';
 import { playPageTurn } from '../lib/pageTurnSound';
+import { apiGet, type ChatMessage } from '../lib/api';
 import { JournalEntry } from '../types/journal';
 
 /** Quanto dura il gesto di girare pagina: lento, come con un quaderno vero. */
@@ -18,6 +19,32 @@ type Turn = { dir: 'next' | 'prev'; from: number; to: number };
  * Sul telefono le due pagine diventano una sola.
  */
 /** Le appendici del giorno: i capitoli di Specchio Quantico letti quel giorno. */
+/**
+ * E11 · L'anteprima di oggi: dice che la conversazione di oggi c'è e che diventerà una pagina,
+ * senza anticiparne il contenuto e senza farla sembrare già salvata.
+ */
+function TodayDraft() {
+  const { t } = useTranslation();
+  const [said, setSaid] = useState<number | null>(null);
+  useEffect(() => {
+    let on = true;
+    apiGet<{ messages: ChatMessage[] }>('/api/chat/history')
+      .then((r) => on && setSaid((r.messages ?? []).filter((m) => m.role === 'user').length))
+      .catch(() => on && setSaid(null));
+    return () => {
+      on = false;
+    };
+  }, []);
+  if (!said) return null;
+  return (
+    <aside className="diary-today-draft" aria-label={t('diary.draft.label')}>
+      <p className="diary-today-draft-title">{t('diary.draft.title')}</p>
+      <p>{said === 1 ? t('diary.draft.countOne') : t('diary.draft.count', { n: said })}</p>
+      <p className="diary-today-draft-note">{t('diary.draft.note')}</p>
+    </aside>
+  );
+}
+
 function Appendices({ reads, onOpen }: { reads: BookRead[]; onOpen: (r: BookRead) => void }) {
   const { t } = useTranslation();
   if (!reads.length) return null;
@@ -193,6 +220,7 @@ export function DiaryPage() {
         </p>
       )}
       {!isLoading && !error && pages.length === 0 && <p className="diary-empty">{t('diary.empty')}</p>}
+      {!isLoading && !error && <TodayDraft />}
 
       {spread && (
         <div
