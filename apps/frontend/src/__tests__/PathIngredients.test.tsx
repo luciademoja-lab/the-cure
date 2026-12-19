@@ -7,6 +7,9 @@ import { I18nProvider } from '../i18n/I18nProvider';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../lib/api', () => ({ apiGet: api.get, apiPost: api.post }));
+// Il Percorso legge l'email della persona per la conferma del promemoria della sera (E18).
+const authUser = vi.hoisted(() => ({ id: 'test-user', email: 'prova@example.test' }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: authUser }) }));
 
 import { splitElayra } from '../components/molecules/ElayraBubbles';
 import { MilestoneAsk } from '../components/molecules/PathInChat';

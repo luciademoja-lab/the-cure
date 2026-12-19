@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
 import { useAccount } from '../contexts/AccountContext';
 import { apiGet, apiPost } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
+import { localTime, ReminderConfirm, REMINDER_UTC } from './ProfilePage';
 import { TodayChat } from '../components/molecules/TodayChat';
 import './path.css';
 
@@ -42,6 +44,8 @@ export function GamingPage() {
     }
   };
 
+  const [confirmCheckin, setConfirmCheckin] = useState(false);
+  const { user } = useAuth();
   const setCheckin = async (value: boolean) => {
     setBusy(true);
     try {
@@ -193,10 +197,29 @@ export function GamingPage() {
                   </p>
                 )}
                 {path.commitments.today.status === 'open' && account && (
-                  <label className="today-checkin">
-                    <input type="checkbox" checked={Boolean(account.checkinReminder)} disabled={busy} onChange={(e) => void setCheckin(e.target.checked)} />
-                    <span>{t('today.checkin')}</span>
-                  </label>
+                  <>
+                    <label className="today-checkin">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(account.checkinReminder) || confirmCheckin}
+                        disabled={busy}
+                        onChange={(e) => (e.target.checked ? setConfirmCheckin(true) : void setCheckin(false))}
+                      />
+                      <span>{t('today.checkin')}</span>
+                    </label>
+                    {/* E18 · Anche da qui: niente email prima di un sì esplicito. */}
+                    {confirmCheckin && (
+                      <ReminderConfirm
+                        email={user?.email || ''}
+                        time={localTime(REMINDER_UTC.checkin)}
+                        onYes={() => {
+                          setConfirmCheckin(false);
+                          void setCheckin(true);
+                        }}
+                        onNo={() => setConfirmCheckin(false)}
+                      />
+                    )}
+                  </>
                 )}
               </>
             ) : (

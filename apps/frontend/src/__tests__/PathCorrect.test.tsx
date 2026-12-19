@@ -7,8 +7,15 @@ import { I18nProvider } from '../i18n/I18nProvider';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../lib/api', () => ({ apiGet: api.get, apiPost: api.post }));
+// Il Percorso legge l'email della persona per la conferma del promemoria della sera (E18).
+const authUser = vi.hoisted(() => ({ id: 'test-user', email: 'prova@example.test' }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: authUser }) }));
 
 import { GamingPage } from '../pages/GamingPage';
+vi.mock('../contexts/AccountContext', async (orig) => ({
+  ...(await orig<typeof import('../contexts/AccountContext')>()),
+  useAccount: () => ({ account: { checkinReminder: false }, refresh: async () => undefined }),
+}));
 
 const KEYS = ['pace', 'salute', 'relazioni', 'liberta', 'obiettivi', 'conoscenza', 'realizzazione'];
 const path = (todayStatus: string) => ({
@@ -57,5 +64,17 @@ describe('E15 il Percorso si riprende e si corregge', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Correct: Passo fittizio di ieri' }));
     expect(api.post).toHaveBeenCalledWith('/api/commitments/22222222-2222-4222-8222-222222222222', { status: 'open' });
+  });
+
+  it('E18 dal Percorso: l’email della sera parte solo dopo il sì', async () => {
+    api.get.mockResolvedValue(path('open'));
+    api.post.mockResolvedValue(undefined);
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('Ask me tonight by email how it went'));
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByText(/I'll write to prova@example.test/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, turn it on' }));
+    expect(api.post).toHaveBeenCalledWith('/api/profile', { checkinReminder: true });
   });
 });
