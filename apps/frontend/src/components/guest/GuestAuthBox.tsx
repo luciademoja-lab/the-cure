@@ -2,6 +2,7 @@ import { forwardRef, useState } from 'react';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { LoginPage } from '../../pages/LoginPage';
 import { RegisterPage } from '../../pages/RegisterPage';
+import { Firefly } from '../fairy/Firefly';
 
 /**
  * E04 · Il riquadro «Accedi / Crea account» sotto la chat da ospite, nella stessa scena.
@@ -13,6 +14,11 @@ export const GuestAuthBox = forwardRef<HTMLButtonElement>(function GuestAuthBox(
   const [mode, setMode] = useState<'register' | 'login'>('register');
   return (
     <section className="guest-auth" aria-label={t('guest.authLabel')}>
+      {/* E05 · La lucina scende fin qui e lo dice: decorazione, il modulo funziona anche senza. */}
+      <div className="guest-auth-guide">
+        <Firefly pose="listen" className="guest-auth-firefly" />
+        <p className="guest-auth-whisper">{t('guest.whoAreYou')}</p>
+      </div>
       <div className="guest-auth-tabs" role="tablist">
         <button
           ref={firstRef}

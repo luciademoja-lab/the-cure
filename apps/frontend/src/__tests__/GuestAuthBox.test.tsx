@@ -49,4 +49,26 @@ describe('E04 accesso nella stessa scena', () => {
     // Nessun campo di accesso dentro la chat: il campo della chat non c'è più.
     expect(screen.queryByLabelText('Write to Elayra')).toBeNull();
   });
+
+  it('E05 la lucina dice la frase; il modulo resta usabile senza animazioni', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <I18nProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+            </Routes>
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('To keep talking with me, tell me who you are.')).toBeInTheDocument();
+    const box = screen.getByRole('region', { name: 'Log in or create your account' });
+    // La lucina è solo decorazione: nascosta ai lettori di schermo, i campi restano raggiungibili.
+    expect(box.querySelector('.guest-auth-firefly')).toHaveAttribute('aria-hidden', 'true');
+    const tab = screen.getByRole('tab', { name: 'Create your space' });
+    tab.focus();
+    expect(tab).toHaveFocus();
+    expect(document.querySelector('.guest-voice .guest-firefly.is-leaving')).not.toBeNull();
+  });
 });

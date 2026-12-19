@@ -276,7 +276,10 @@ export function GuestHome() {
         {/* Prima di scrivere si deve capire che risponde un'IA, non una persona né una terapeuta. */}
         <p className="guest-ai-notice">{t('guest.aiNotice')}</p>
         {crisis && <CrisisCard onClose={() => setCrisis(false)} />}
-        <Firefly pose={thinking ? 'think' : done ? 'listen' : 'serene'} className="guest-firefly" />
+        <Firefly
+          pose={thinking ? 'think' : done ? 'listen' : 'serene'}
+          className={`guest-firefly${limitReached ? ' is-leaving' : ''}`}
+        />
         {lastUser && !star && <p className="guest-user-line">{lastUser}</p>}
         <div className="guest-words" aria-live="polite">
           {thinking ? (

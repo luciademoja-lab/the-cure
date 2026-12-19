@@ -281,3 +281,18 @@ html.theme-crema .guest-words .typing-indicator span { background: #c4893a; }
 .guest-auth-form .auth-page.is-embedded { min-height: 0; padding: 0.75rem 0 0; background: none; }
 .guest-auth-form .auth-page.is-embedded .auth-container { margin: 0 auto; width: 100%; }
 .guest-auth-form .auth-page.is-embedded .auth-header h1 { font-size: 1.25rem; }
+
+/* E05 · Il riquadro entra senza salto; la lucina lascia la voce e scende verso il modulo. */
+.guest-auth { animation: guest-auth-in 700ms ease-out both; }
+.guest-auth-guide { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.9rem; }
+.guest-auth .guest-auth-firefly { position: relative; inset: auto; transform: none; width: 34px; height: 34px; animation: guest-firefly-arrive 900ms ease-out both; }
+.guest-auth-whisper { margin: 0; color: rgba(243, 216, 149, 0.9); font-style: italic; }
+html.theme-crema .guest-auth-whisper { color: #5a3a10; }
+.guest-voice .guest-firefly.is-leaving { animation: guest-firefly-leave 600ms ease-in forwards; }
+@keyframes guest-auth-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes guest-firefly-arrive { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+@keyframes guest-firefly-leave { to { opacity: 0; transform: translateY(40px); } }
+@media (prefers-reduced-motion: reduce) {
+  .guest-auth, .guest-auth .guest-auth-firefly { animation: none; }
+  .guest-voice .guest-firefly.is-leaving { animation: none; opacity: 0; }
+}
