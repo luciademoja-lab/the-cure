@@ -17,6 +17,11 @@ const defaultValue: I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue>(defaultValue);
 
+/** Un testo in una lingua precisa, anche diversa da quella dell'interfaccia. */
+export function translateIn(locale: Locale, key: string, params?: Record<string, string | number>) {
+  return interpolate(translations[locale][key] ?? translations[defaultLocale][key] ?? key, params);
+}
+
 function interpolate(value: string, params?: Record<string, string | number>) {
   if (!params) return value;
   return Object.entries(params).reduce((result, [key, paramValue]) => {

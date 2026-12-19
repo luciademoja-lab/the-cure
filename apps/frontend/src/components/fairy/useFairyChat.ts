@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, apiGet, apiPost, ChatMessage, streamChat } from '../../lib/api';
 import { takeTrail } from '../../lib/trail';
-import { forgetGuestTurns, readGuestTurns } from '../../lib/guestTurns';
+import { forgetGuestTurns, guestBackGreeting, readGuestTurns } from '../../lib/guestTurns';
 import { fairySignals } from './fairySignals';
 import type { Nudge } from './ChatNudges';
 
@@ -55,10 +55,12 @@ export function useFairyChat() {
         // Ha già parlato con Elayra da visitatrice: quella conversazione entra nella chat e si riparte da lì.
         const guest = readGuestTurns();
         if (guest.some((t) => t.role === 'user')) {
-          const done = await apiPost<{ imported: boolean }>('/api/chat/guest-import', { messages: guest, greeting: g.guestBack }).catch(() => null);
+          // Il saluto parla la lingua della conversazione da ospite, anche se l'app è in un'altra lingua.
+          const greeting = guestBackGreeting(guest, g.name, g.guestBack);
+          const done = await apiPost<{ imported: boolean }>('/api/chat/guest-import', { messages: guest, greeting }).catch(() => null);
           if (done) forgetGuestTurns();
           if (done?.imported) {
-            setBubble({ key: nextKey(), content: `[[umore:felice]]\n${g.guestBack}`, kind: 'greeting' });
+            setBubble({ key: nextKey(), content: `[[umore:felice]]\n${greeting}`, kind: 'greeting' });
             return;
           }
         }
