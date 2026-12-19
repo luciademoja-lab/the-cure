@@ -17,6 +17,8 @@ import './guest.css';
  */
 
 export const GUEST_MESSAGES = 3;
+/** Il pulsante «Inizia» della home chiede questo evento: porta alla chat da ospite invece che alla registrazione. */
+export const GUEST_FOCUS_EVENT = 'elayra:guest-focus';
 const STORE = GUEST_STORE;
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -104,6 +106,8 @@ export function GuestHome() {
   });
   const [cleared, setCleared] = useState(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const adultBox = useRef<HTMLInputElement | null>(null);
+  const registerLink = useRef<HTMLAnchorElement | null>(null);
 
   // Lo schermo intero va in ombra, barra in alto compresa.
   useEffect(() => {
@@ -139,6 +143,19 @@ export function GuestHome() {
   useEffect(() => {
     if (done && !limitReached) field.current?.focus({ preventScroll: true });
   }, [done, limitReached]);
+
+  // «Inizia»: si va dove si può davvero cominciare. La chat se c'è; prima la conferma dei 18 anni se manca;
+  // la registrazione solo quando i messaggi da ospite sono finiti.
+  useEffect(() => {
+    const go = () => {
+      setStar(null);
+      const target = limitReached ? registerLink.current : !adult ? adultBox.current : field.current;
+      target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      target?.focus({ preventScroll: true });
+    };
+    window.addEventListener(GUEST_FOCUS_EVENT, go);
+    return () => window.removeEventListener(GUEST_FOCUS_EVENT, go);
+  }, [limitReached, adult]);
 
   const send = async () => {
     const content = text.trim();
@@ -273,7 +290,7 @@ export function GuestHome() {
           <div className="guest-limit" role="status">
             <p>{t('guest.limit')}</p>
             <div className="guest-limit-actions">
-              <Link to="/register" className="guest-gold-button">
+              <Link to="/register" className="guest-gold-button" ref={registerLink}>
                 {t('guest.register')}
               </Link>
               <Link to="/login" className="guest-quiet-link">
@@ -285,7 +302,7 @@ export function GuestHome() {
           <>
           {!adult && (
             <label className="guest-adult">
-              <input type="checkbox" checked={adult} onChange={(e) => confirmAdult(e.target.checked)} />
+              <input ref={adultBox} type="checkbox" checked={adult} onChange={(e) => confirmAdult(e.target.checked)} />
               <span>{t('guest.adult')}</span>
             </label>
           )}
