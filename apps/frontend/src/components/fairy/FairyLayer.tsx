@@ -95,6 +95,11 @@ const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matc
  * Toccandola si sveglia sopra la pagina, che si sfoca nella sua luce; la conversazione
  * scorre in una nuvoletta, si scrive dal box in basso, e quando ci si saluta torna a dormire.
  */
+/** E13 · Cambiando pagina la fata torna a dormire, ma non mentre sta ancora rispondendo. */
+export function sleepsOnMove(moved: boolean, answering: boolean): boolean {
+  return moved && !answering;
+}
+
 export function FairyLayer() {
   const { isAuthenticated, user } = useAuth();
   const gate = useFairyGate();
@@ -243,10 +248,14 @@ export function FairyStage() {
   // Sulla fontana si sveglia da sola, un paio di secondi dopo l'arrivo.
   // Cambiando pagina mentre è sveglia, torna a dormire nel suo angolo.
   const lastPath = useRef(pathname);
+  // E13 · Se Elayra sta ancora rispondendo, cambiare pagina non chiude la chat: la risposta
+  // finisce sotto gli occhi della persona invece di perdersi a metà.
+  const busy = useRef(false);
+  busy.current = chat.thinking || chat.streaming;
   useEffect(() => {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
-    if (moved) sleep(false);
+    if (sleepsOnMove(moved, busy.current)) sleep(false);
     if (home && !room) {
       const id = window.setTimeout(() => wake('home'), WAKE_DELAY_MS);
       return () => window.clearTimeout(id);
