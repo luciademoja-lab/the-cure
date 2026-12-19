@@ -430,3 +430,9 @@ body.fairy-open { overflow: hidden; }
 /* E16 · Prossimo passo e cose in sospeso, in cima al tuo giorno */
 .day-card-now { border-bottom: 1px solid rgba(0, 0, 0, 0.08); padding-bottom: 0.6rem; margin-bottom: 0.6rem; }
 .day-card-pending { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+
+/* E17 · Commento facoltativo dopo una scelta su un promemoria */
+.nudge-comment { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
+.nudge-comment label { flex-basis: 100%; }
+.nudge-comment input { flex: 1; min-width: 10rem; }
+.nudge-comment-thanks { margin-top: 0.5rem; font-size: 0.9rem; }

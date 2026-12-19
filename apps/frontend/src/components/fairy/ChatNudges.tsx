@@ -18,6 +18,23 @@ export function isSnoozed(n: Nudge, now = Date.now()): boolean {
   }
 }
 
+/** E17 · «Non mi serve più»: quel tipo di promemoria non torna più, in questo browser. */
+const OFF = (kind: Nudge['kind']) => `elayra.nudge.off.${kind}`;
+export function isOff(kind: Nudge['kind']): boolean {
+  try {
+    return window.localStorage.getItem(OFF(kind)) === '1';
+  } catch {
+    return false;
+  }
+}
+export function turnOff(kind: Nudge['kind']) {
+  try {
+    window.localStorage.setItem(OFF(kind), '1');
+  } catch {
+    /* senza storage vale solo per ora */
+  }
+}
+
 export function snoozeNudge(n: Nudge) {
   try {
     window.localStorage.setItem(KEY(n), String(Date.now()));
@@ -35,7 +52,7 @@ export function useNudges(refreshKey?: unknown) {
 
   const load = useCallback(() => {
     apiGet<{ nudges: Nudge[] }>('/api/nudges')
-      .then((r) => setNudges((r.nudges || []).filter((n) => !isSnoozed(n))))
+      .then((r) => setNudges((r.nudges || []).filter((n) => !isSnoozed(n) && !isOff(n.kind))))
       .catch(() => undefined);
   }, []);
 

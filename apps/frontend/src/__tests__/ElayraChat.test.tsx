@@ -123,6 +123,31 @@ describe('Elayra fata: la conversazione', () => {
     expect(screen.queryByText(/Morning intention: what you write now/)).toBeNull();
   });
 
+  it('E17 promemoria: Non mi serve più lo spegne, e il commento facoltativo arriva come nota', async () => {
+    const day = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const today = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    routes = (url) => {
+      if (url.includes('/history')) return json({ messages: [] });
+      if (url.includes('/archive')) return json({ messages: [{}], hasMore: false });
+      if (url === '/api/nudges') return json({ nudges: [{ kind: 'morning', page: 'daily-light', day: today }] });
+      if (url === '/api/nudges/feedback') return new Response(null, { status: 204 });
+      return undefined;
+    };
+    window.localStorage.clear();
+    const user = await renderChat();
+    expect(await screen.findByText(/An intention for today\?/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "I don't need this anymore" }));
+    expect(window.localStorage.getItem('elayra.nudge.off.morning')).toBe('1');
+    expect(screen.getByText(/I won't remind you of this again\./)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Want to add a comment\?/), 'commento fittizio');
+    await user.click(screen.getByRole('button', { name: 'Send comment' }));
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/nudges/feedback');
+    expect(JSON.parse(call![1].body)).toEqual({ kind: 'morning', choice: 'off', comment: 'commento fittizio' });
+    expect(await screen.findByText('Thank you.')).toBeInTheDocument();
+  });
+
   it('la × in alto nella nuvoletta chiude la chat; non c’è più il pulsante per salutarla', async () => {
     routes = (url) => (url.includes('/history') ? json({ messages: [] }) : url.includes('/archive') ? json({ messages: [{}], hasMore: false }) : undefined);
     const user = await renderChat();

@@ -1470,6 +1470,27 @@ export function createApp() {
     })
   );
 
+  // E17 · Cosa ha scelto la persona su un promemoria (fatto, più tardi, non mi serve più).
+  // La scelta vale nel suo browser; si scrive qualcosa solo se lascia un commento, come nota per Lumira.
+  app.post(
+    '/api/nudges/feedback',
+    requireAuth,
+    route(async (req, res) => {
+      const kind = req.body?.kind;
+      const choice = req.body?.choice;
+      if (!['morning', 'evening', 'tarot', 'diary'].includes(kind)) throw new HttpError(400, 'Promemoria non valido');
+      if (!['done', 'later', 'off'].includes(choice)) throw new HttpError(400, 'Scelta non valida');
+      const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim().slice(0, 600) : '';
+      if (comment) {
+        await adminDb('app_feedback', {
+          method: 'POST',
+          body: [{ user_id: req.user.id, category: 'altro', area: 'promemoria', summary: `Promemoria ${kind}, scelta ${choice}: ${comment}`, severity: 1 }],
+        });
+      }
+      res.status(204).end();
+    })
+  );
+
   // ── Il Percorso: i sette ingredienti, i traguardi, gli impegni ─────────
 
   type MilestoneRow = { id: string; ingredient: string; text: string; created_at: string };

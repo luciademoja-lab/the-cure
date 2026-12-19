@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { AccountContext } from '../../contexts/AccountContext';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { setFairyGate, useFairyGate } from '../../lib/fairyGate';
-import { apiGet } from '../../lib/api';
+import { apiGet, apiPost } from '../../lib/api';
 import { TarotStar } from '../tarot/TarotStar';
 import { TarotModal } from '../tarot/TarotModal';
 import type { Account } from '../../contexts/AccountContext';
@@ -23,7 +23,7 @@ import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { BubbleHistory, useBubbleHistory } from './BubbleHistory';
 import { useFairyFocusState } from '../../lib/fairyFocus';
-import { type Nudge, useNudges } from './ChatNudges';
+import { turnOff, type Nudge, useNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
@@ -98,6 +98,36 @@ const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matc
 /** E13 · Cambiando pagina la fata torna a dormire, ma non mentre sta ancora rispondendo. */
 export function sleepsOnMove(moved: boolean, answering: boolean): boolean {
   return moved && !answering;
+}
+
+/** E17 · Dopo una scelta su un promemoria: si può lasciare due parole, oppure niente. */
+function NudgeComment({ choice, onClose }: { choice: { kind: Nudge['kind']; choice: 'done' | 'later' | 'off' }; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [sent, setSent] = useState(false);
+  const send = async () => {
+    const comment = text.trim();
+    if (comment) await apiPost('/api/nudges/feedback', { ...choice, comment }).catch(() => undefined);
+    setSent(true);
+    window.setTimeout(onClose, 1500);
+  };
+  if (sent) return <p className="nudge-comment-thanks" role="status">{t('nudge.thanks')}</p>;
+  return (
+    <form
+      className="nudge-comment"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <label htmlFor="nudge-comment-text">{t(`nudge.chosen.${choice.choice}`)} {t('nudge.commentLabel')}</label>
+      <input id="nudge-comment-text" value={text} maxLength={600} onChange={(e) => setText(e.target.value)} />
+      <button type="submit">{t('nudge.commentSend')}</button>
+      <button type="button" className="is-quiet" onClick={onClose}>
+        {t('nudge.commentSkip')}
+      </button>
+    </form>
+  );
 }
 
 export function FairyLayer() {
@@ -503,6 +533,13 @@ export function FairyStage() {
     nudges.done(n);
     chat.setBubble((b) => (b && b.nudge === n ? { ...b, kind: 'greeting', nudge: undefined } : b));
   };
+  /** E17 · Fatto, Più tardi, Non mi serve più: poi un commento facoltativo. */
+  const [nudgeChoice, setNudgeChoice] = useState<{ kind: Nudge['kind']; choice: 'done' | 'later' | 'off' } | null>(null);
+  const chooseNudge = (n: Nudge, choice: 'done' | 'later' | 'off') => {
+    if (choice === 'off') turnOff(n.kind);
+    laterNudge(n);
+    setNudgeChoice({ kind: n.kind, choice });
+  };
 
   /** Le tre carte, se oggi sono pronte e non ancora lette. */
   const maybeShowTarot = async () => {
@@ -667,6 +704,7 @@ export function FairyStage() {
               <span />
             </div>
           )}
+          {nudgeChoice && <NudgeComment choice={nudgeChoice} onClose={() => setNudgeChoice(null)} />}
           {bubbleDone && !answering && (
             <div className="fairy-choices">
               {bubble.kind === 'limit' ? (
@@ -681,8 +719,14 @@ export function FairyStage() {
                   <button type="button" className="fairy-choice" onClick={() => setReplying(true)}>
                     {t('fairy.reply')}
                   </button>
-                  <button type="button" className="fairy-choice is-quiet" onClick={() => laterNudge(bubble.nudge!)}>
+                  <button type="button" className="fairy-choice" onClick={() => chooseNudge(bubble.nudge!, 'done')}>
+                    {t('nudge.doneIt')}
+                  </button>
+                  <button type="button" className="fairy-choice is-quiet" onClick={() => chooseNudge(bubble.nudge!, 'later')}>
                     {t('nudge.skip')}
+                  </button>
+                  <button type="button" className="fairy-choice is-quiet" onClick={() => chooseNudge(bubble.nudge!, 'off')}>
+                    {t('nudge.off')}
                   </button>
                 </>
               ) : (
