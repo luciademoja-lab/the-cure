@@ -34,3 +34,16 @@ describe('E08 tema scelto dalla persona', () => {
     expect(firstStep).not.toContain('[[pagina:daily-light]]');
   });
 });
+
+describe('E09 la prima azione completa', () => {
+  const guide = ELAYRA_WHY_AND_GUIDE;
+  it('dalla situazione a una frase concreta che rispetta tono e vincoli', () => {
+    expect(guide).toMatch(/con chi, cosa vuole ottenere, cosa deve evitare \(tono, cose da non dire, limiti\)/);
+    expect(guide).toMatch(/UNA frase concreta/);
+  });
+  it('la frase è sua: modificarla, dirla da sola o non usarla; nessun invio a terzi', () => {
+    expect(guide).toMatch(/può cambiarla come vuole/);
+    expect(guide).toMatch(/dirla per conto suo quando vuole, o non usarla affatto/);
+    expect(guide).toMatch(/Tu non mandi messaggi a nessuno e non ti offri di farlo/);
+  });
+});
