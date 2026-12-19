@@ -185,7 +185,11 @@ export function GamingPage() {
                   </div>
                 ) : (
                   <p className="path2-muted" role="status">
-                    {t(`path2.status.${path.commitments.today.status}`)}
+                    {t(`path2.status.${path.commitments.today.status}`)}{' '}
+                    {/* E15 · Un esito segnato per sbaglio si corregge: torna «da fare». */}
+                    <button type="button" className="path2-undo" disabled={busy} onClick={() => void mark(path.commitments.today!, 'open')}>
+                      {t('path2.undo')}
+                    </button>
                   </p>
                 )}
                 {path.commitments.today.status === 'open' && account && (
@@ -221,6 +225,11 @@ export function GamingPage() {
                     </span>
                     <span className="path2-step-text">{c.text}</span>
                     <time dateTime={c.day}>{day(c.day)}</time>
+                    {c.status !== 'open' && (
+                      <button type="button" className="path2-undo" disabled={busy} onClick={() => void mark(c, 'open')} aria-label={t('path2.undoStep', { step: c.text })}>
+                        {t('path2.undo')}
+                      </button>
+                    )}
                     {c.status === 'open' && (
                       <span className="path2-step-ask">
                         <button type="button" disabled={busy} onClick={() => void mark(c, 'done')}>
