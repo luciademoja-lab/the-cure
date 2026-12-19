@@ -3558,3 +3558,8 @@ html.is-home body {
 .diary-today-draft p { margin: 0.2rem 0; }
 .diary-today-draft-title { font-weight: 600; }
 .diary-today-draft-note { font-size: 0.9em; opacity: 0.8; }
+
+/* E12 · Vai a un giorno */
+.diary-goto { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin: 1rem 0 0.5rem; }
+.diary-goto-missing { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; text-align: center; margin-bottom: 0.5rem; }
+.diary-goto-missing p { flex-basis: 100%; margin: 0; }

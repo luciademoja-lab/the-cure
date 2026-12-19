@@ -210,6 +210,31 @@ export function DiaryPage() {
 
   const shownIndex = turn ? turn.to : index ?? 0;
 
+  // E12 · Aprire il Diario a una data scritta dalla persona. Se quel giorno non c'è, lo si dice
+  // e si offrono i giorni veri più vicini: niente pagine inventate.
+  const [wanted, setWanted] = useState('');
+  const [missing, setMissing] = useState<{ day: string; before: number | null; after: number | null } | null>(null);
+  const openDay = (day: string) => {
+    if (!day || turn) return;
+    const found = pages.findIndex((p) => pageDate(p) === day);
+    if (found >= 0) {
+      setMissing(null);
+      setIndex(found);
+      return;
+    }
+    let before: number | null = null;
+    let after: number | null = null;
+    pages.forEach((p, i) => {
+      if (pageDate(p) < day) before = i;
+      else if (after === null && pageDate(p) > day) after = i;
+    });
+    setMissing({ day, before, after });
+  };
+  const jump = (i: number) => {
+    setMissing(null);
+    setIndex(i);
+  };
+
   return (
     <main className="page-shell diary-page">
       {reading && <BookReader slug={reading.slug} day={reading.day} onClose={() => setReading(null)} />}
@@ -238,6 +263,37 @@ export function DiaryPage() {
         >
           {spread}
 
+          <form
+            className="diary-goto"
+            onSubmit={(e) => {
+              e.preventDefault();
+              openDay(wanted);
+            }}
+          >
+            <label htmlFor="diary-goto-day">{t('diary.goto.label')}</label>
+            <input id="diary-goto-day" type="date" value={wanted} onChange={(e) => setWanted(e.target.value)} />
+            <button type="submit" disabled={!wanted}>
+              {t('diary.goto.open')}
+            </button>
+          </form>
+          {missing && (
+            <div className="diary-goto-missing" role="status">
+              <p>{t('diary.goto.none', { day: new Date(`${missing.day}T12:00:00Z`).toLocaleDateString(tag, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) })}</p>
+              {missing.before !== null && (
+                <button type="button" onClick={() => jump(missing.before!)}>
+                  {t('diary.goto.before', { day: dateLabel(pages[missing.before]) })}
+                </button>
+              )}
+              {missing.after !== null && (
+                <button type="button" onClick={() => jump(missing.after!)}>
+                  {t('diary.goto.after', { day: dateLabel(pages[missing.after]) })}
+                </button>
+              )}
+              <button type="button" onClick={() => jump(pages.length - 1)}>
+                {t('diary.goto.latest')}
+              </button>
+            </div>
+          )}
           <nav className="diary-nav" aria-label={t('diary.navLabel')}>
             <button type="button" onClick={() => go('prev')} disabled={index === 0 || !!turn} aria-label={t('diary.prev')}>
               ‹
