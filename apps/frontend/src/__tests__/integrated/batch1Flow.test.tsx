@@ -208,3 +208,29 @@ describe.each(VIEWPORTS)('Batch 1, percorso integrato su $name', ({ width, heigh
     expect(screen.queryByText(/An intention for today\?/)).toBeNull();
   }, 90000);
 });
+
+describe('Batch 1, browser in italiano (E01 + saluto #74)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    fakeSupabase.reset();
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['it-IT', 'it']);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    window.scrollTo = () => undefined;
+    window.history.pushState({}, '', '/');
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('senza scelta salvata l’app parte in italiano e «Inizia ora» resta nella scena', async () => {
+    const server = fakeServer();
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => server.handle(String(url), init)));
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: 'Inizia ora' }));
+    expect(screen.getByLabelText(/Ho almeno 18 anni|Confermo di avere almeno 18 anni/)).toHaveFocus();
+    expect(window.location.pathname).toBe('/');
+  });
+});
