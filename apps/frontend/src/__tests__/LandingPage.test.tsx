@@ -69,6 +69,7 @@ describe('la home di chi visita senza account', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderAt('/');
     const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('I am at least 18 years old'));
     const field = await screen.findByLabelText('Write to Elayra');
     for (const word of ['ciao', 'sto bene', 'e tu?']) {
       await user.type(field, `${word}{Enter}`);
@@ -85,16 +86,36 @@ describe('la home di chi visita senza account', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ content: 'Sono qui con te. Sei al sicuro adesso?', left: 2, crisis: 'self' })));
     renderAt('/');
     const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('I am at least 18 years old'));
     await user.type(await screen.findByLabelText('Write to Elayra'), 'non voglio più vivere{Enter}');
     const card = await screen.findByRole('alert', { name: 'Help now' });
     expect(within(card).getByRole('link', { name: '112' })).toHaveAttribute('href', 'tel:112');
     expect(within(card).getByRole('link', { name: '02 2327 2327' })).toHaveAttribute('href', 'tel:+390223272327');
   });
 
+  it('prima di scrivere: avviso che è un’IA e conferma dei 18 anni; la conversazione si può cancellare', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ content: 'Risposta uno', left: 2 })));
+    renderAt('/');
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Elayra is an AI, not a person or a therapist/)).toBeInTheDocument();
+    const field = await screen.findByLabelText('Write to Elayra');
+    expect(field).toBeDisabled();
+    await user.click(screen.getByLabelText('I am at least 18 years old'));
+    expect(field).toBeEnabled();
+    expect(window.localStorage.getItem('elayra-guest-v1-adult')).toBe('1');
+    await user.type(field, 'ciao{Enter}');
+    expect(await screen.findByText('Risposta uno')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete this conversation' }));
+    expect(screen.queryByText('Risposta uno')).toBeNull();
+    expect(window.localStorage.getItem('elayra-guest-v1')).toBeNull();
+    expect(screen.getByText(/Conversation deleted from this browser/)).toBeInTheDocument();
+  });
+
   it('se il server dice che i messaggi sono finiti, compare subito l’invito', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'basta', code: 'guest_limit' }, 429)));
     renderAt('/');
     const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('I am at least 18 years old'));
     await user.type(await screen.findByLabelText('Write to Elayra'), 'ciao{Enter}');
     expect(await screen.findByText(/To keep talking with me, create your space/)).toBeInTheDocument();
   });
