@@ -3563,3 +3563,7 @@ html.is-home body {
 .diary-goto { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin: 1rem 0 0.5rem; }
 .diary-goto-missing { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; text-align: center; margin-bottom: 0.5rem; }
 .diary-goto-missing p { flex-basis: 100%; margin: 0; }
+
+/* E19 · La lettura di Elayra si distingue dalle parole della persona */
+.diary-reading-note { font-size: 0.85em; opacity: 0.75; margin-top: 0.6rem; }
+.diary-reading-link { color: inherit; text-decoration: underline; }

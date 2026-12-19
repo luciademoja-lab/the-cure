@@ -1,4 +1,5 @@
 import { AnimationEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BookReader, type BookRead, loadBookReads } from '../components/book/BookReader';
 import { useAuth } from '../contexts/AuthContext';
 import { useJournalEntries } from '../hooks/useJournalEntries';
@@ -146,6 +147,13 @@ export function DiaryPage() {
           <h2>{t('diary.emerged')}</h2>
           <p>{e.content}</p>
           <p className="diary-sign">— Elayra</p>
+          {/* E19 · Le parole a sinistra sono sue; questa è una lettura di Elayra, e la persona la può correggere. */}
+          <p className="diary-reading-note">
+            {t('diary.readingNote')}{' '}
+            <Link to="/profile" className="diary-reading-link">
+              {t('diary.readingLink')}
+            </Link>
+          </p>
         </section>
       ) : null}
       <footer className="diary-meta">

@@ -87,7 +87,7 @@ export function todayContext(m: TodayMemory, opts: { kickoff: boolean }): string
     const st = (s: string) => (s === 'done' ? 'fatto' : s === 'missed' ? 'non fatto' : 'senza esito');
     mem.push(`Impegni delle ultime settimane: ${m.commitments.slice(0, 10).map((c) => `${c.day} «${clip(c.text, 80)}» ${st(c.status)}`).join('; ')}.`);
   }
-  if (m.diary.length) mem.push(`Dal suo diario:\n${m.diary.slice(0, 8).map((d) => `- ${d.day}: ${clip(d.text, 300)}`).join('\n')}`);
+  if (m.diary.length) mem.push(`Dal suo diario (sono le TUE letture di quei giorni, ipotesi e non fatti: se lei ha detto o scritto diversamente, vale lei):\n${m.diary.slice(0, 8).map((d) => `- ${d.day}: ${clip(d.text, 300)}`).join('\n')}`);
   if (m.said.length) {
     // Le più recenti contano di più: si tengono quelle, fino a circa 5000 caratteri.
     const keep: string[] = [];
@@ -98,7 +98,7 @@ export function todayContext(m: TodayMemory, opts: { kickoff: boolean }): string
       keep.push(line);
       size += line.length;
     }
-    mem.push(`Cose che ti ha scritto in chat (dalle più vecchie):\n${keep.reverse().join('\n')}`);
+    mem.push(`Cose che ti ha scritto in chat, con le sue parole (sono fatti suoi; dalle più vecchie):\n${keep.reverse().join('\n')}`);
   }
   lines.push(`CIÒ CHE SAI DI LEI (solo per te, non citarlo come un elenco):\n${mem.join('\n')}`);
   return lines.join('\n\n');

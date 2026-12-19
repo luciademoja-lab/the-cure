@@ -14,7 +14,15 @@ vi.mock('../components/book/BookReader', () => ({ BookReader: () => null, loadBo
 import { I18nProvider } from '../i18n/I18nProvider';
 import { DiaryPage } from '../pages/DiaryPage';
 
-const renderDiary = () => render(<I18nProvider><DiaryPage /></I18nProvider>);
+import { MemoryRouter as Router } from 'react-router-dom';
+const renderDiary = () =>
+  render(
+    <Router>
+      <I18nProvider>
+        <DiaryPage />
+      </I18nProvider>
+    </Router>
+  );
 
 describe('E11 anteprima del Diario dopo la prima sessione', () => {
   beforeEach(() => {
@@ -84,5 +92,23 @@ describe('E12 aprire il Diario a una data', () => {
     await user.click(screen.getByRole('button', { name: /Closest page after: .*5 December 2026/ }));
     expect(await screen.findByText('quinto giorno fittizio')).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('E19 nel Diario si distingue la lettura di Elayra', () => {
+  it('sotto «Cosa è emerso» dice che è una lettura e dove correggerla', async () => {
+    apiGet.mockReset();
+    apiGet.mockResolvedValue({ messages: [] });
+    entries.list = [page('2026-12-10', 'parole fittizie')];
+    const { MemoryRouter } = await import('react-router-dom');
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <DiaryPage />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/This is Elayra's reading, not a fact/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'What Elayra knows about you' })).toHaveAttribute('href', '/profile');
   });
 });

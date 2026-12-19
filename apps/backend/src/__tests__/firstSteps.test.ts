@@ -66,3 +66,17 @@ describe('E10 primo passo e fine sessione coerenti', () => {
     expect(step).toContain('[[saluto]]');
   });
 });
+
+import { buildElayraSystemPrompt } from '../elayra.prompt';
+
+describe('E19 fatti della persona e letture di Elayra', () => {
+  it('le regole separano fatti e letture, e la correzione della persona vince', () => {
+    expect(ELAYRA_WHY_AND_GUIDE).toContain('FATTI E LETTURE');
+    expect(ELAYRA_WHY_AND_GUIDE).toMatch(/sono tue letture, non fatti/);
+    expect(ELAYRA_WHY_AND_GUIDE).toMatch(/Se ti corregge .* accetta subito/s);
+  });
+  it('ciò che ha scritto nel profilo vale più di una lettura', () => {
+    const p = buildElayraSystemPrompt({ personalNotes: 'nota fittizia' });
+    expect(p).toMatch(/vale ciò che ha scritto lei/);
+  });
+});
