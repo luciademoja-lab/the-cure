@@ -1640,3 +1640,22 @@ describe('le scene', () => {
     expect(stripMarks('Ok.\n[[scena:Il capo]]\nDimmi.\n[[fine scena]]')).not.toContain('[[');
   });
 });
+
+describe('E17 scelte sui promemoria', () => {
+  it('senza commento non scrive niente; con commento lascia una nota per Lumira', async () => {
+    adminCalls.length = 0;
+    const plain = await request(app).post('/api/nudges/feedback').set(authed).send({ kind: 'morning', choice: 'off' });
+    expect(plain.status).toBe(204);
+    expect(adminCalls.some((c) => c.path.startsWith('/rest/v1/app_feedback'))).toBe(false);
+    const withNote = await request(app).post('/api/nudges/feedback').set(authed).send({ kind: 'evening', choice: 'done', comment: 'commento fittizio' });
+    expect(withNote.status).toBe(204);
+    const note = adminCalls.find((c) => c.path.startsWith('/rest/v1/app_feedback') && c.method === 'POST');
+    expect(JSON.stringify(note?.body)).toContain('commento fittizio');
+    expect(JSON.stringify(note?.body)).toContain('promemoria');
+  });
+
+  it('rifiuta promemoria o scelte sconosciute', async () => {
+    expect((await request(app).post('/api/nudges/feedback').set(authed).send({ kind: 'spam', choice: 'off' })).status).toBe(400);
+    expect((await request(app).post('/api/nudges/feedback').set(authed).send({ kind: 'morning', choice: 'delete' })).status).toBe(400);
+  });
+});

@@ -1,9 +1,11 @@
 import { AnimationEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BookReader, type BookRead, loadBookReads } from '../components/book/BookReader';
 import { useAuth } from '../contexts/AuthContext';
 import { useJournalEntries } from '../hooks/useJournalEntries';
 import { useTranslation } from '../i18n/I18nProvider';
 import { playPageTurn } from '../lib/pageTurnSound';
+import { apiGet, type ChatMessage } from '../lib/api';
 import { JournalEntry } from '../types/journal';
 
 /** Quanto dura il gesto di girare pagina: lento, come con un quaderno vero. */
@@ -18,6 +20,32 @@ type Turn = { dir: 'next' | 'prev'; from: number; to: number };
  * Sul telefono le due pagine diventano una sola.
  */
 /** Le appendici del giorno: i capitoli di Specchio Quantico letti quel giorno. */
+/**
+ * E11 · L'anteprima di oggi: dice che la conversazione di oggi c'è e che diventerà una pagina,
+ * senza anticiparne il contenuto e senza farla sembrare già salvata.
+ */
+function TodayDraft() {
+  const { t } = useTranslation();
+  const [said, setSaid] = useState<number | null>(null);
+  useEffect(() => {
+    let on = true;
+    apiGet<{ messages: ChatMessage[] }>('/api/chat/history')
+      .then((r) => on && setSaid((r.messages ?? []).filter((m) => m.role === 'user').length))
+      .catch(() => on && setSaid(null));
+    return () => {
+      on = false;
+    };
+  }, []);
+  if (!said) return null;
+  return (
+    <aside className="diary-today-draft" aria-label={t('diary.draft.label')}>
+      <p className="diary-today-draft-title">{t('diary.draft.title')}</p>
+      <p>{said === 1 ? t('diary.draft.countOne') : t('diary.draft.count', { n: said })}</p>
+      <p className="diary-today-draft-note">{t('diary.draft.note')}</p>
+    </aside>
+  );
+}
+
 function Appendices({ reads, onOpen }: { reads: BookRead[]; onOpen: (r: BookRead) => void }) {
   const { t } = useTranslation();
   if (!reads.length) return null;
@@ -119,6 +147,13 @@ export function DiaryPage() {
           <h2>{t('diary.emerged')}</h2>
           <p>{e.content}</p>
           <p className="diary-sign">— Elayra</p>
+          {/* E19 · Le parole a sinistra sono sue; questa è una lettura di Elayra, e la persona la può correggere. */}
+          <p className="diary-reading-note">
+            {t('diary.readingNote')}{' '}
+            <Link to="/profile" className="diary-reading-link">
+              {t('diary.readingLink')}
+            </Link>
+          </p>
         </section>
       ) : null}
       <footer className="diary-meta">
@@ -183,6 +218,31 @@ export function DiaryPage() {
 
   const shownIndex = turn ? turn.to : index ?? 0;
 
+  // E12 · Aprire il Diario a una data scritta dalla persona. Se quel giorno non c'è, lo si dice
+  // e si offrono i giorni veri più vicini: niente pagine inventate.
+  const [wanted, setWanted] = useState('');
+  const [missing, setMissing] = useState<{ day: string; before: number | null; after: number | null } | null>(null);
+  const openDay = (day: string) => {
+    if (!day || turn) return;
+    const found = pages.findIndex((p) => pageDate(p) === day);
+    if (found >= 0) {
+      setMissing(null);
+      setIndex(found);
+      return;
+    }
+    let before: number | null = null;
+    let after: number | null = null;
+    pages.forEach((p, i) => {
+      if (pageDate(p) < day) before = i;
+      else if (after === null && pageDate(p) > day) after = i;
+    });
+    setMissing({ day, before, after });
+  };
+  const jump = (i: number) => {
+    setMissing(null);
+    setIndex(i);
+  };
+
   return (
     <main className="page-shell diary-page">
       {reading && <BookReader slug={reading.slug} day={reading.day} onClose={() => setReading(null)} />}
@@ -193,6 +253,7 @@ export function DiaryPage() {
         </p>
       )}
       {!isLoading && !error && pages.length === 0 && <p className="diary-empty">{t('diary.empty')}</p>}
+      {!isLoading && !error && <TodayDraft />}
 
       {spread && (
         <div
@@ -210,6 +271,37 @@ export function DiaryPage() {
         >
           {spread}
 
+          <form
+            className="diary-goto"
+            onSubmit={(e) => {
+              e.preventDefault();
+              openDay(wanted);
+            }}
+          >
+            <label htmlFor="diary-goto-day">{t('diary.goto.label')}</label>
+            <input id="diary-goto-day" type="date" value={wanted} onChange={(e) => setWanted(e.target.value)} />
+            <button type="submit" disabled={!wanted}>
+              {t('diary.goto.open')}
+            </button>
+          </form>
+          {missing && (
+            <div className="diary-goto-missing" role="status">
+              <p>{t('diary.goto.none', { day: new Date(`${missing.day}T12:00:00Z`).toLocaleDateString(tag, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) })}</p>
+              {missing.before !== null && (
+                <button type="button" onClick={() => jump(missing.before!)}>
+                  {t('diary.goto.before', { day: dateLabel(pages[missing.before]) })}
+                </button>
+              )}
+              {missing.after !== null && (
+                <button type="button" onClick={() => jump(missing.after!)}>
+                  {t('diary.goto.after', { day: dateLabel(pages[missing.after]) })}
+                </button>
+              )}
+              <button type="button" onClick={() => jump(pages.length - 1)}>
+                {t('diary.goto.latest')}
+              </button>
+            </div>
+          )}
           <nav className="diary-nav" aria-label={t('diary.navLabel')}>
             <button type="button" onClick={() => go('prev')} disabled={index === 0 || !!turn} aria-label={t('diary.prev')}>
               ‹

@@ -242,7 +242,7 @@ export function discoveryContext(facts: DiscoveryFacts): string {
   );
 
   const ready: string[] = [];
-  if (!visible.includes('daily-light')) ready.push('daily-light: è la prima da proporre, appena la persona risponde al saluto');
+  if (!visible.includes('daily-light')) ready.push('daily-light: non al primo saluto; proponila dopo il primo passo concreto (vedi I PRIMI PASSI), se calza');
   if (visible.includes('daily-light') && !visible.includes('path')) ready.push('path: quando ha fatto almeno una pratica o salvato una pagina');
   if (!visible.includes('synchronicities') && levelAllows('synchronicities', facts.access)) {
     ready.push(

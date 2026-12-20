@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
 import { useAuth } from '../contexts/AuthContext';
-import { GuestHome } from '../components/guest/GuestHome';
+import { GUEST_FOCUS_EVENT, GuestHome } from '../components/guest/GuestHome';
 
 /**
  * Home: dentro il cerchio del menu c'è solo il titolo; chi non ha ancora un account incontra subito Elayra.
@@ -14,9 +14,16 @@ export function LandingPage() {
   return (
     <main className="landing-page">
       <div className="landing-cta">
-        <Link to={isAuthenticated ? '/journal' : '/register'} className="cta-button primary">
-          {isAuthenticated ? t('landing.start') : t('landing.getStarted')}
-        </Link>
+        {isAuthenticated ? (
+          <Link to="/journal" className="cta-button primary">
+            {t('landing.start')}
+          </Link>
+        ) : (
+          // Chi non ha un account comincia parlando con Elayra qui: la registrazione arriva quando serve.
+          <button type="button" className="cta-button primary" onClick={() => window.dispatchEvent(new Event(GUEST_FOCUS_EVENT))}>
+            {t('landing.getStarted')}
+          </button>
+        )}
       </div>
       {isAuthenticated ? (
         <>

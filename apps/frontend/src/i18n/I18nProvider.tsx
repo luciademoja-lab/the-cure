@@ -22,6 +22,32 @@ export function translateIn(locale: Locale, key: string, params?: Record<string,
   return interpolate(translations[locale][key] ?? translations[defaultLocale][key] ?? key, params);
 }
 
+/** Dove si salva la lingua scelta esplicitamente dalla persona. */
+export const CHOSEN_KEY = 'elayra.locale.chosen';
+/** Lingua dichiarata quando né la scelta né il browser indicano una lingua supportata. */
+export const FALLBACK_LOCALE: Locale = 'it';
+
+/**
+ * La lingua con cui parte l'app: scelta esplicita salvata > prima lingua del browser supportata > italiano.
+ * La vecchia chiave 'locale' non conta come scelta: veniva salvata da sola anche senza che la persona scegliesse.
+ */
+export function initialLocale(): Locale {
+  if (typeof window === 'undefined') return FALLBACK_LOCALE;
+  try {
+    const chosen = window.localStorage.getItem(CHOSEN_KEY) as Locale | null;
+    if (chosen && locales.includes(chosen)) return chosen;
+  } catch {
+    /* archivio non disponibile */
+  }
+  const nav = window.navigator;
+  const wanted = nav?.languages?.length ? nav.languages : [nav?.language ?? ''];
+  for (const tag of wanted) {
+    const base = tag.toLowerCase().split('-')[0] as Locale;
+    if (locales.includes(base)) return base;
+  }
+  return FALLBACK_LOCALE;
+}
+
 function interpolate(value: string, params?: Record<string, string | number>) {
   if (!params) return value;
   return Object.entries(params).reduce((result, [key, paramValue]) => {
@@ -30,15 +56,26 @@ function interpolate(value: string, params?: Record<string, string | number>) {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === 'undefined') return defaultLocale;
-    const stored = window.localStorage.getItem('locale') as Locale | null;
-    return stored && locales.includes(stored) ? stored : defaultLocale;
-  });
+  const [locale, setLocaleState] = useState<Locale>(() => initialLocale());
 
+  // 'locale' resta la lingua corrente, letta anche da lib/api per il server.
   useEffect(() => {
-    window.localStorage.setItem('locale', locale);
+    try {
+      window.localStorage.setItem('locale', locale);
+    } catch {
+      /* archivio non disponibile: si continua in memoria */
+    }
   }, [locale]);
+
+  /** Solo una scelta fatta dalla persona viene ricordata come scelta. */
+  const setLocale = (next: Locale) => {
+    try {
+      window.localStorage.setItem(CHOSEN_KEY, next);
+    } catch {
+      /* idem */
+    }
+    setLocaleState(next);
+  };
 
   const t = (key: string, params?: Record<string, string | number>) => {
     const value = translations[locale][key] ?? translations[defaultLocale][key] ?? key;
@@ -46,7 +83,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo(
-    () => ({ locale, setLocale: setLocaleState, t }),
+    () => ({ locale, setLocale, t }),
     [locale]
   );
 

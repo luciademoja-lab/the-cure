@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from '../../i18n/I18nProvider';
+import { apiPost } from '../../lib/api';
 import { apiGet } from '../../lib/api';
 
 export type Nudge = { kind: 'morning' | 'evening' | 'tarot' | 'diary'; page: string; day: string };
@@ -15,6 +17,23 @@ export function isSnoozed(n: Nudge, now = Date.now()): boolean {
     return snooze === null ? true : now - at < snooze;
   } catch {
     return false;
+  }
+}
+
+/** E17 · «Non mi serve più»: quel tipo di promemoria non torna più, in questo browser. */
+const OFF = (kind: Nudge['kind']) => `elayra.nudge.off.${kind}`;
+export function isOff(kind: Nudge['kind']): boolean {
+  try {
+    return window.localStorage.getItem(OFF(kind)) === '1';
+  } catch {
+    return false;
+  }
+}
+export function turnOff(kind: Nudge['kind']) {
+  try {
+    window.localStorage.setItem(OFF(kind), '1');
+  } catch {
+    /* senza storage vale solo per ora */
   }
 }
 
@@ -35,7 +54,7 @@ export function useNudges(refreshKey?: unknown) {
 
   const load = useCallback(() => {
     apiGet<{ nudges: Nudge[] }>('/api/nudges')
-      .then((r) => setNudges((r.nudges || []).filter((n) => !isSnoozed(n))))
+      .then((r) => setNudges((r.nudges || []).filter((n) => !isSnoozed(n) && !isOff(n.kind))))
       .catch(() => undefined);
   }, []);
 
@@ -52,4 +71,89 @@ export function useNudges(refreshKey?: unknown) {
   }, []);
 
   return { next: nudges[0] as Nudge | undefined, done };
+}
+
+/** E17 · Dopo una scelta su un promemoria: si può lasciare due parole, oppure niente. */
+export function NudgeComment({ choice, onClose }: { choice: { kind: Nudge['kind']; choice: 'done' | 'later' | 'off' }; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [sent, setSent] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    const comment = text.trim();
+    if (!comment) return onClose();
+    setBusy(true);
+    setFailed(false);
+    try {
+      await apiPost('/api/nudges/feedback', { ...choice, comment });
+    } catch {
+      // Non salvato: niente «Grazie», il testo resta nel campo per riprovare.
+      setFailed(true);
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    setSent(true);
+    window.setTimeout(onClose, 1500);
+  };
+  if (sent) return <p className="nudge-comment-thanks" role="status">{t('nudge.thanks')}</p>;
+  return (
+    <form
+      className="nudge-comment"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <label htmlFor="nudge-comment-text">{t(`nudge.chosen.${choice.choice}`)} {t('nudge.commentLabel')}</label>
+      <input id="nudge-comment-text" value={text} maxLength={600} onChange={(e) => setText(e.target.value)} />
+      <button type="submit" disabled={busy}>{t('nudge.commentSend')}</button>
+      <button type="button" className="is-quiet" onClick={onClose}>
+        {t('nudge.commentSkip')}
+      </button>
+      {failed && (
+        <p className="nudge-comment-error" role="alert">
+          {t('nudge.commentFailed')}
+        </p>
+      )}
+    </form>
+  );
+}
+
+
+/**
+ * E17 · Il pannello dei promemoria: quelli di adesso, ognuno con Fatto, Più tardi, Non mi serve più
+ * e un commento facoltativo. Le stesse scelte della nuvoletta, in un posto solo.
+ */
+export function NudgePanel({ nudges, onChange }: { nudges: Nudge[]; onChange?: () => void }) {
+  const { t } = useTranslation();
+  const [, bump] = useState(0);
+  const [chosen, setChosen] = useState<{ kind: Nudge['kind']; choice: 'done' | 'later' | 'off' } | null>(null);
+  const shown = nudges.filter((n) => !isSnoozed(n) && !isOff(n.kind));
+  const choose = (n: Nudge, choice: 'done' | 'later' | 'off') => {
+    if (choice === 'off') turnOff(n.kind);
+    else snoozeNudge(n);
+    setChosen({ kind: n.kind, choice });
+    bump((x) => x + 1);
+    onChange?.();
+  };
+  if (!shown.length && !chosen) return <p className="nudge-panel-empty">{t('nudgePanel.empty')}</p>;
+  return (
+    <div className="nudge-panel">
+      <ul>
+        {shown.map((n) => (
+          <li key={`${n.kind}-${n.day}`}>
+            <p>{t(`nudge.${n.kind}`)}</p>
+            <div className="nudge-panel-actions">
+              <button type="button" onClick={() => choose(n, 'done')}>{t('nudge.doneIt')}</button>
+              <button type="button" onClick={() => choose(n, 'later')}>{t('nudge.skip')}</button>
+              <button type="button" onClick={() => choose(n, 'off')}>{t('nudge.off')}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {chosen && <NudgeComment choice={chosen} onClose={() => setChosen(null)} />}
+    </div>
+  );
 }

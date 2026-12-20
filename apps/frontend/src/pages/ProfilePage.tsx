@@ -51,6 +51,31 @@ function ReferralChip({ code }: { code: string }) {
   );
 }
 
+/**
+ * E18 · Gli orari veri dei promemoria: li manda il server alle 7:30 e alle 19:30 UTC (pg_cron).
+ * Qui si mostrano nell'ora di chi legge, invece di un orario scritto a mano.
+ */
+export const REMINDER_UTC = { morning: { h: 7, m: 30 }, checkin: { h: 19, m: 30 } } as const;
+export function localTime(at: { h: number; m: number }, now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), at.h, at.m));
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export function ReminderConfirm({ email, time, onYes, onNo }: { email: string; time: string; onYes: () => void; onNo: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="profile-confirm" role="group" aria-label={t('profile.reminderConfirmLabel')}>
+      <p>{t('profile.reminderConfirm', { email, time })}</p>
+      <button type="button" className="btn-primary" onClick={onYes}>
+        {t('profile.reminderYes')}
+      </button>
+      <button type="button" className="btn-secondary" onClick={onNo}>
+        {t('profile.reminderNo')}
+      </button>
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const { t, locale } = useTranslation();
   const { user } = useAuth();
@@ -112,6 +137,9 @@ export function ProfilePage() {
       await refresh();
       return value ? t('profile.publicOn') : t('profile.publicOff');
     });
+
+  /** E18 · Accendere un promemoria chiede una conferma esplicita: niente email prima del sì. */
+  const [confirming, setConfirming] = useState<'reminder' | 'checkin' | null>(null);
 
   const setReminder = (value: boolean) =>
     run('reminder', async () => {
@@ -369,24 +397,53 @@ export function ProfilePage() {
         <label className="profile-check">
           <input
             type="checkbox"
-            checked={Boolean(account.morningReminder)}
+            checked={Boolean(account.morningReminder) || confirming === 'reminder'}
             disabled={busy !== null}
-            onChange={(e) => void setReminder(e.target.checked)}
+            onChange={(e) =>
+              // Spunta tolta prima del sì: si chiude la conferma e non si scrive niente.
+              e.target.checked ? setConfirming('reminder') : confirming === 'reminder' ? setConfirming(null) : void setReminder(false)
+            }
           />
           <span>{t('profile.reminder')}</span>
         </label>
+        <p className="profile-muted profile-small">{t('profile.reminderAt', { time: localTime(REMINDER_UTC.morning) })}</p>
         <p className="profile-muted profile-small">{t('profile.reminderHint')}</p>
+        {confirming === 'reminder' && (
+          <ReminderConfirm
+            email={user?.email || ''}
+            time={localTime(REMINDER_UTC.morning)}
+            onYes={() => {
+              setConfirming(null);
+              void setReminder(true);
+            }}
+            onNo={() => setConfirming(null)}
+          />
+        )}
         {note('reminder')}
         <label className="profile-check">
           <input
             type="checkbox"
-            checked={Boolean(account.checkinReminder)}
+            checked={Boolean(account.checkinReminder) || confirming === 'checkin'}
             disabled={busy !== null}
-            onChange={(e) => void setCheckin(e.target.checked)}
+            onChange={(e) =>
+              e.target.checked ? setConfirming('checkin') : confirming === 'checkin' ? setConfirming(null) : void setCheckin(false)
+            }
           />
           <span>{t('profile.checkin')}</span>
         </label>
+        <p className="profile-muted profile-small">{t('profile.reminderAt', { time: localTime(REMINDER_UTC.checkin) })}</p>
         <p className="profile-muted profile-small">{t('profile.checkinHint')}</p>
+        {confirming === 'checkin' && (
+          <ReminderConfirm
+            email={user?.email || ''}
+            time={localTime(REMINDER_UTC.checkin)}
+            onYes={() => {
+              setConfirming(null);
+              void setCheckin(true);
+            }}
+            onNo={() => setConfirming(null)}
+          />
+        )}
         {note('checkin')}
       </section>
 

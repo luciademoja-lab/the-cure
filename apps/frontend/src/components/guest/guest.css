@@ -274,3 +274,55 @@ html.theme-crema .guest-error { color: #9c3b31; }
 html.theme-crema .guest-limit p { color: #5a3a10; }
 html.theme-crema .guest-quiet-link { color: #7c5520; }
 html.theme-crema .guest-words .typing-indicator span { background: #c4893a; }
+
+/* E04 · Accesso nella stessa scena, sotto la chat. */
+.guest-auth { width: 100%; max-width: 26rem; margin: 1rem auto 0; }
+.guest-auth-tabs { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+.guest-auth-form .auth-page.is-embedded { min-height: 0; padding: 0.75rem 0 0; background: none; }
+.guest-auth-form .auth-page.is-embedded .auth-container { margin: 0 auto; width: 100%; }
+.guest-auth-form .auth-page.is-embedded .auth-header h1 { font-size: 1.25rem; }
+
+/* E05 · Il riquadro entra senza salto; la lucina lascia la voce e scende verso il modulo. */
+.guest-auth { animation: guest-auth-in 700ms ease-out both; }
+.guest-auth-guide { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.9rem; }
+.guest-auth .guest-auth-firefly { position: relative; inset: auto; transform: none; width: 34px; height: 34px; animation: guest-firefly-arrive 900ms ease-out both; }
+.guest-auth-whisper { margin: 0; color: rgba(243, 216, 149, 0.9); font-style: italic; }
+html.theme-crema .guest-auth-whisper { color: #5a3a10; }
+.guest-voice .guest-firefly.is-leaving { animation: guest-firefly-leave 600ms ease-in forwards; }
+@keyframes guest-auth-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes guest-firefly-arrive { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+@keyframes guest-firefly-leave { to { opacity: 0; transform: translateY(40px); } }
+@media (prefers-reduced-motion: reduce) {
+  .guest-auth, .guest-auth .guest-auth-firefly { animation: none; }
+  .guest-voice .guest-firefly.is-leaving { animation: none; opacity: 0; }
+}
+
+/* Collaudo visivo 390 px: con il riquadro di accesso aperto, «Inizia ora» (fisso in alto) copriva il modulo. */
+html.guest-auth-open .landing-cta { display: none; }
+/* «Inizia ora» toccato: il testo restava chiaro su fondo chiaro, quasi illeggibile. */
+html.guest-night:not(.theme-crema) .landing-cta .cta-button:focus,
+html.guest-night:not(.theme-crema) .landing-cta .cta-button:active,
+html.guest-night:not(.theme-crema) .landing-cta .cta-button:hover {
+  background: rgba(243, 216, 149, 0.18);
+  color: #f3d895;
+}
+/* Nel riquadro, il passaggio «Accedi» / «Registrati» è un link, non un pulsante grigio. */
+.guest-auth .auth-switch { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
+/*
+ * Collaudo visivo 390 px: la scena ospite è fissa e non scorre, e la voce sta ancorata in basso.
+ * Con il riquadro di accesso (alto) la parte di sopra finiva fuori schermo e non si raggiungeva.
+ * Con il riquadro aperto la scena scorre e la voce torna nel flusso normale.
+ */
+html.guest-auth-open .guest-night-scene { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+html.guest-auth-open .guest-voice {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  margin: calc(var(--nav-h, 72px) + 4.5rem) auto 3rem;
+}
+html.guest-auth-open .guest-words { max-height: none; }
+/* Collaudo visivo: la scheda non scelta aveva lo sfondo grigio dei pulsanti; i link fissi in basso coprivano il modulo. */
+.guest-auth-tabs button.guest-quiet-link { background: none; border: none; padding: 0.5rem 0.25rem; font: inherit; cursor: pointer; }
+html.guest-auth-open .landing-legal { display: none; }

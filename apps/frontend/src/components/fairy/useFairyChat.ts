@@ -42,6 +42,9 @@ export function useFairyChat() {
       setBubble({ key: nextKey(), content: e instanceof Error ? e.message : g.generic, kind: 'error' });
       return;
     }
+    // Chi ha già una storia qui non riceve la chat da ospite rimasta in questo browser:
+    // si importa una sola volta, e solo in un account ancora vuoto.
+    if (today.length > 0) forgetGuestTurns();
     const last = today[today.length - 1];
     // Elayra aveva detto qualcosa e la persona non aveva ancora risposto: si riparte da lì.
     if (last?.role === 'assistant' && !fairySignals(last.content).goodbye) {
@@ -50,16 +53,23 @@ export function useFairyChat() {
       return;
     }
     if (today.length === 0) {
-      const ever = await apiGet<{ messages: ChatMessage[] }>('/api/chat/archive?limit=1').catch(() => ({ messages: [{} as ChatMessage] }));
-      if (ever.messages.length === 0) {
+      const ever = await apiGet<{ messages: ChatMessage[] }>('/api/chat/archive?limit=1').catch(() => null);
+      if (ever && ever.messages.length > 0) forgetGuestTurns();
+      if (ever && ever.messages.length === 0) {
         // Ha già parlato con Elayra da visitatrice: quella conversazione entra nella chat e si riparte da lì.
         const guest = readGuestTurns();
         if (guest.some((t) => t.role === 'user')) {
           // Il saluto parla la lingua della conversazione da ospite, anche se l'app è in un'altra lingua.
           const greeting = guestBackGreeting(guest, g.name, g.guestBack);
           const done = await apiPost<{ imported: boolean }>('/api/chat/guest-import', { messages: guest, greeting }).catch(() => null);
-          if (done) forgetGuestTurns();
-          if (done?.imported) {
+          if (!done) {
+            // Errore recuperabile: la chat da ospite resta qui e si riprova al prossimo ingresso.
+            // Niente saluto salvato, così l'account resta vuoto e l'import resta possibile.
+            setBubble({ key: nextKey(), content: `[[umore:felice]]\n${greeting}`, kind: 'greeting' });
+            return;
+          }
+          forgetGuestTurns();
+          if (done.imported) {
             setBubble({ key: nextKey(), content: `[[umore:felice]]\n${greeting}`, kind: 'greeting' });
             return;
           }

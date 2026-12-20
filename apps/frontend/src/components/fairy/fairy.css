@@ -426,3 +426,35 @@ body.fairy-open { overflow: hidden; }
   .home-medal svg { width: 18px; height: 18px; }
   .home-medal-label { font-size: 0.6rem; padding: 0.08rem 0.4rem; }
 }
+
+/* E16 · Prossimo passo e cose in sospeso, in cima al tuo giorno */
+.day-card-now { border-bottom: 1px solid rgba(0, 0, 0, 0.08); padding-bottom: 0.6rem; margin-bottom: 0.6rem; }
+.day-card-pending { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+
+/* E17 · Commento facoltativo dopo una scelta su un promemoria */
+.nudge-comment { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
+.nudge-comment label { flex-basis: 100%; }
+.nudge-comment input { flex: 1; min-width: 10rem; }
+.nudge-comment-thanks { margin-top: 0.5rem; font-size: 0.9rem; }
+
+/* E17 · Pannello dei promemoria nel «Tuo giorno» */
+.nudge-panel ul { list-style: none; margin: 0; padding: 0; }
+.nudge-panel li { margin-bottom: 0.6rem; }
+.nudge-panel li p { margin: 0 0 0.3rem; }
+.nudge-panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.nudge-panel-empty { margin: 0; opacity: 0.7; }
+/* Collaudo visivo 390 px: con «Il tuo giorno» aperto, il richiamo del rito in alto a destra copriva il pannello. */
+.day-card.is-open { z-index: 160; }
+/* I pulsanti del pannello Promemoria avevano lo stile grigio di sistema. */
+.nudge-panel-actions button {
+  background: rgba(243, 216, 149, 0.08);
+  color: inherit;
+  border: 1px solid rgba(243, 216, 149, 0.35);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.nudge-panel-actions button:focus-visible { outline: 2px solid #fbe7b5; outline-offset: 2px; }
+html.theme-crema .nudge-panel-actions button { border-color: rgba(90, 58, 16, 0.35); background: rgba(90, 58, 16, 0.06); }

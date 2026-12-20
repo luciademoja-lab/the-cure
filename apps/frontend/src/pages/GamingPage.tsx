@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from '../i18n/I18nProvider';
 import { useAccount } from '../contexts/AccountContext';
 import { apiGet, apiPost } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
+import { localTime, ReminderConfirm, REMINDER_UTC } from './ProfilePage';
 import { TodayChat } from '../components/molecules/TodayChat';
 import './path.css';
 
@@ -42,6 +44,8 @@ export function GamingPage() {
     }
   };
 
+  const [confirmCheckin, setConfirmCheckin] = useState(false);
+  const { user } = useAuth();
   const setCheckin = async (value: boolean) => {
     setBusy(true);
     try {
@@ -185,14 +189,40 @@ export function GamingPage() {
                   </div>
                 ) : (
                   <p className="path2-muted" role="status">
-                    {t(`path2.status.${path.commitments.today.status}`)}
+                    {t(`path2.status.${path.commitments.today.status}`)}{' '}
+                    {/* E15 · Un esito segnato per sbaglio si corregge: torna «da fare». */}
+                    <button type="button" className="path2-undo" disabled={busy} onClick={() => void mark(path.commitments.today!, 'open')}>
+                      {t('path2.undo')}
+                    </button>
                   </p>
                 )}
                 {path.commitments.today.status === 'open' && account && (
-                  <label className="today-checkin">
-                    <input type="checkbox" checked={Boolean(account.checkinReminder)} disabled={busy} onChange={(e) => void setCheckin(e.target.checked)} />
-                    <span>{t('today.checkin')}</span>
-                  </label>
+                  <>
+                    <label className="today-checkin">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(account.checkinReminder) || confirmCheckin}
+                        disabled={busy}
+                        onChange={(e) =>
+                          // Spunta tolta prima del sì: si chiude la conferma e non si scrive niente.
+                          e.target.checked ? setConfirmCheckin(true) : confirmCheckin ? setConfirmCheckin(false) : void setCheckin(false)
+                        }
+                      />
+                      <span>{t('today.checkin')}</span>
+                    </label>
+                    {/* E18 · Anche da qui: niente email prima di un sì esplicito. */}
+                    {confirmCheckin && (
+                      <ReminderConfirm
+                        email={user?.email || ''}
+                        time={localTime(REMINDER_UTC.checkin)}
+                        onYes={() => {
+                          setConfirmCheckin(false);
+                          void setCheckin(true);
+                        }}
+                        onNo={() => setConfirmCheckin(false)}
+                      />
+                    )}
+                  </>
                 )}
               </>
             ) : (
@@ -221,6 +251,11 @@ export function GamingPage() {
                     </span>
                     <span className="path2-step-text">{c.text}</span>
                     <time dateTime={c.day}>{day(c.day)}</time>
+                    {c.status !== 'open' && (
+                      <button type="button" className="path2-undo" disabled={busy} onClick={() => void mark(c, 'open')} aria-label={t('path2.undoStep', { step: c.text })}>
+                        {t('path2.undo')}
+                      </button>
+                    )}
                     {c.status === 'open' && (
                       <span className="path2-step-ask">
                         <button type="button" disabled={busy} onClick={() => void mark(c, 'done')}>

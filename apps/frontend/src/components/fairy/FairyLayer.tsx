@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { AccountContext } from '../../contexts/AccountContext';
 import { useTranslation } from '../../i18n/I18nProvider';
 import { setFairyGate, useFairyGate } from '../../lib/fairyGate';
-import { apiGet } from '../../lib/api';
+import { apiGet, apiPost } from '../../lib/api';
 import { TarotStar } from '../tarot/TarotStar';
 import { TarotModal } from '../tarot/TarotModal';
 import type { Account } from '../../contexts/AccountContext';
@@ -23,7 +23,7 @@ import { FairyPose, fairySignals } from './fairySignals';
 import { useFairyChat } from './useFairyChat';
 import { BubbleHistory, useBubbleHistory } from './BubbleHistory';
 import { useFairyFocusState } from '../../lib/fairyFocus';
-import { type Nudge, useNudges } from './ChatNudges';
+import { NudgeComment, turnOff, type Nudge, useNudges } from './ChatNudges';
 import { HomeOrbit, isRoom, orbitItems, RoomModal } from './HomeOrbit';
 import { DayCard } from './DayCard';
 import { NextStep } from './NextStep';
@@ -95,6 +95,11 @@ const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matc
  * Toccandola si sveglia sopra la pagina, che si sfoca nella sua luce; la conversazione
  * scorre in una nuvoletta, si scrive dal box in basso, e quando ci si saluta torna a dormire.
  */
+/** E13 · Cambiando pagina la fata torna a dormire, ma non mentre sta ancora rispondendo. */
+export function sleepsOnMove(moved: boolean, answering: boolean): boolean {
+  return moved && !answering;
+}
+
 export function FairyLayer() {
   const { isAuthenticated, user } = useAuth();
   const gate = useFairyGate();
@@ -243,10 +248,14 @@ export function FairyStage() {
   // Sulla fontana si sveglia da sola, un paio di secondi dopo l'arrivo.
   // Cambiando pagina mentre è sveglia, torna a dormire nel suo angolo.
   const lastPath = useRef(pathname);
+  // E13 · Se Elayra sta ancora rispondendo, cambiare pagina non chiude la chat: la risposta
+  // finisce sotto gli occhi della persona invece di perdersi a metà.
+  const busy = useRef(false);
+  busy.current = chat.thinking || chat.streaming;
   useEffect(() => {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
-    if (moved) sleep(false);
+    if (sleepsOnMove(moved, busy.current)) sleep(false);
     if (home && !room) {
       const id = window.setTimeout(() => wake('home'), WAKE_DELAY_MS);
       return () => window.clearTimeout(id);
@@ -494,6 +503,13 @@ export function FairyStage() {
     nudges.done(n);
     chat.setBubble((b) => (b && b.nudge === n ? { ...b, kind: 'greeting', nudge: undefined } : b));
   };
+  /** E17 · Fatto, Più tardi, Non mi serve più: poi un commento facoltativo. */
+  const [nudgeChoice, setNudgeChoice] = useState<{ kind: Nudge['kind']; choice: 'done' | 'later' | 'off' } | null>(null);
+  const chooseNudge = (n: Nudge, choice: 'done' | 'later' | 'off') => {
+    if (choice === 'off') turnOff(n.kind);
+    laterNudge(n);
+    setNudgeChoice({ kind: n.kind, choice });
+  };
 
   /** Le tre carte, se oggi sono pronte e non ancora lette. */
   const maybeShowTarot = async () => {
@@ -658,6 +674,7 @@ export function FairyStage() {
               <span />
             </div>
           )}
+          {nudgeChoice && <NudgeComment choice={nudgeChoice} onClose={() => setNudgeChoice(null)} />}
           {bubbleDone && !answering && (
             <div className="fairy-choices">
               {bubble.kind === 'limit' ? (
@@ -672,8 +689,14 @@ export function FairyStage() {
                   <button type="button" className="fairy-choice" onClick={() => setReplying(true)}>
                     {t('fairy.reply')}
                   </button>
-                  <button type="button" className="fairy-choice is-quiet" onClick={() => laterNudge(bubble.nudge!)}>
+                  <button type="button" className="fairy-choice" onClick={() => chooseNudge(bubble.nudge!, 'done')}>
+                    {t('nudge.doneIt')}
+                  </button>
+                  <button type="button" className="fairy-choice is-quiet" onClick={() => chooseNudge(bubble.nudge!, 'later')}>
                     {t('nudge.skip')}
+                  </button>
+                  <button type="button" className="fairy-choice is-quiet" onClick={() => chooseNudge(bubble.nudge!, 'off')}>
+                    {t('nudge.off')}
                   </button>
                 </>
               ) : (

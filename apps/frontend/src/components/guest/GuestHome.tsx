@@ -7,6 +7,7 @@ import { ApiError, publicPost } from '../../lib/api';
 import { splitElayra } from '../molecules/ElayraBubbles';
 import { Firefly } from '../fairy/Firefly';
 import { CrisisCard } from '../molecules/CrisisCard';
+import { GuestAuthBox } from './GuestAuthBox';
 import '../fairy/fairy.css';
 import '../fairy/fairy-os.css';
 import './guest.css';
@@ -17,6 +18,8 @@ import './guest.css';
  */
 
 export const GUEST_MESSAGES = 3;
+/** Il pulsante «Inizia» della home chiede questo evento: porta alla chat da ospite invece che alla registrazione. */
+export const GUEST_FOCUS_EVENT = 'elayra:guest-focus';
 const STORE = GUEST_STORE;
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -104,6 +107,8 @@ export function GuestHome() {
   });
   const [cleared, setCleared] = useState(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const adultBox = useRef<HTMLInputElement | null>(null);
+  const registerLink = useRef<HTMLButtonElement | null>(null);
 
   // Lo schermo intero va in ombra, barra in alto compresa.
   useEffect(() => {
@@ -120,7 +125,10 @@ export function GuestHome() {
   const parts = useMemo(() => splitElayra(spoken).map((p) => p.text).filter(Boolean), [spoken]);
   const full = parts.join('\n\n');
   const done = typed >= full.length && !thinking;
-  const limitReached = (used >= GUEST_MESSAGES || blocked) && !thinking && !star;
+  /** I messaggi da ospite sono finiti (contati qui o confermati dal server): non si può più inviare. */
+  const atLimit = used >= GUEST_MESSAGES || blocked;
+  // L'invito a entrare arriva solo quando l'ultima risposta è stata scritta per intero: si legge fino in fondo.
+  const limitReached = atLimit && done && !star;
 
   // Le parole compaiono una lettera alla volta, con una pausa tra un pensiero e l'altro.
   useEffect(() => setTyped(0), [full]);
@@ -140,9 +148,28 @@ export function GuestHome() {
     if (done && !limitReached) field.current?.focus({ preventScroll: true });
   }, [done, limitReached]);
 
+  // Con il riquadro di accesso aperto, il pulsante fisso «Inizia ora» non serve più e coprirebbe il modulo.
+  useEffect(() => {
+    document.documentElement.classList.toggle('guest-auth-open', limitReached);
+    return () => document.documentElement.classList.remove('guest-auth-open');
+  }, [limitReached]);
+
+  // «Inizia»: si va dove si può davvero cominciare. La chat se c'è; prima la conferma dei 18 anni se manca;
+  // la registrazione solo quando i messaggi da ospite sono finiti.
+  useEffect(() => {
+    const go = () => {
+      setStar(null);
+      const target = limitReached ? registerLink.current : !adult ? adultBox.current : field.current;
+      target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      target?.focus({ preventScroll: true });
+    };
+    window.addEventListener(GUEST_FOCUS_EVENT, go);
+    return () => window.removeEventListener(GUEST_FOCUS_EVENT, go);
+  }, [limitReached, adult]);
+
   const send = async () => {
     const content = text.trim();
-    if (!content || thinking || used >= GUEST_MESSAGES || blocked || !adult) return;
+    if (!content || thinking || atLimit || !adult) return;
     const next: Turn[] = [...turns, { role: 'user', content }];
     setStar(null);
     setText('');
@@ -151,8 +178,17 @@ export function GuestHome() {
     saveTurns(next);
     setThinking(true);
     try {
-      const r = await publicPost<{ content: string; crisis?: string }>('/api/guest/chat', { messages: next, trail: takeTrail() });
+      const r = await publicPost<{ content: string; crisis?: string; left?: number }>('/api/guest/chat', { messages: next, trail: takeTrail() });
       if (r.crisis) setCrisis(true);
+      if (r.left === 0) {
+        // Il server conferma che era l'ultimo: lo si ricorda anche dopo un refresh.
+        setBlocked(true);
+        try {
+          window.localStorage.setItem(`${STORE}-closed`, '1');
+        } catch {
+          /* niente */
+        }
+      }
       const after: Turn[] = [...next, { role: 'assistant', content: r.content }];
       setTurns(after);
       saveTurns(after);
@@ -246,7 +282,10 @@ export function GuestHome() {
         {/* Prima di scrivere si deve capire che risponde un'IA, non una persona né una terapeuta. */}
         <p className="guest-ai-notice">{t('guest.aiNotice')}</p>
         {crisis && <CrisisCard onClose={() => setCrisis(false)} />}
-        <Firefly pose={thinking ? 'think' : done ? 'listen' : 'serene'} className="guest-firefly" />
+        <Firefly
+          pose={thinking ? 'think' : done ? 'listen' : 'serene'}
+          className={`guest-firefly${limitReached ? ' is-leaving' : ''}`}
+        />
         {lastUser && !star && <p className="guest-user-line">{lastUser}</p>}
         <div className="guest-words" aria-live="polite">
           {thinking ? (
@@ -272,20 +311,13 @@ export function GuestHome() {
         {limitReached ? (
           <div className="guest-limit" role="status">
             <p>{t('guest.limit')}</p>
-            <div className="guest-limit-actions">
-              <Link to="/register" className="guest-gold-button">
-                {t('guest.register')}
-              </Link>
-              <Link to="/login" className="guest-quiet-link">
-                {t('guest.login')}
-              </Link>
-            </div>
+            <GuestAuthBox ref={registerLink} />
           </div>
         ) : (
           <>
           {!adult && (
             <label className="guest-adult">
-              <input type="checkbox" checked={adult} onChange={(e) => confirmAdult(e.target.checked)} />
+              <input ref={adultBox} type="checkbox" checked={adult} onChange={(e) => confirmAdult(e.target.checked)} />
               <span>{t('guest.adult')}</span>
             </label>
           )}
@@ -313,9 +345,9 @@ export function GuestHome() {
                 }
               }}
               maxLength={800}
-              disabled={thinking || !adult}
+              disabled={thinking || !adult || atLimit}
             />
-            <button type="submit" className="guest-send" disabled={!text.trim() || thinking || !adult} aria-label={t('guest.send')}>
+            <button type="submit" className="guest-send" disabled={!text.trim() || thinking || !adult || atLimit} aria-label={t('guest.send')}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5M6 11l6-6 6 6" />
               </svg>
@@ -324,7 +356,7 @@ export function GuestHome() {
           </>
         )}
         {error && <p className="guest-error" role="alert">{error}</p>}
-        {!limitReached && used > 0 && (
+        {!atLimit && used > 0 && (
           <p className="guest-left">{left === 1 ? t('guest.leftOne') : t('guest.left', { n: left })}</p>
         )}
         <p className="guest-privacy">

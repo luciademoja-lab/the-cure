@@ -3552,3 +3552,18 @@ html.is-home body {
 .cantiere-form { margin-top: 0.9rem; }
 .cantiere-form textarea { width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; border: 1px solid rgba(196, 137, 58, 0.35); border-radius: 14px; font: inherit; background: #fffdf8; }
 .cantiere-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+
+/* E11 · Anteprima di oggi nel Diario: tratteggiata, perché non è ancora una pagina. */
+.diary-today-draft { max-width: 34rem; margin: 1rem auto 1.5rem; padding: 0.9rem 1.1rem; border: 1px dashed currentColor; border-radius: 10px; opacity: 0.85; }
+.diary-today-draft p { margin: 0.2rem 0; }
+.diary-today-draft-title { font-weight: 600; }
+.diary-today-draft-note { font-size: 0.9em; opacity: 0.8; }
+
+/* E12 · Vai a un giorno */
+.diary-goto { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin: 1rem 0 0.5rem; }
+.diary-goto-missing { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; text-align: center; margin-bottom: 0.5rem; }
+.diary-goto-missing p { flex-basis: 100%; margin: 0; }
+
+/* E19 · La lettura di Elayra si distingue dalle parole della persona */
+.diary-reading-note { font-size: 0.85em; opacity: 0.75; margin-top: 0.6rem; }
+.diary-reading-link { color: inherit; text-decoration: underline; }
