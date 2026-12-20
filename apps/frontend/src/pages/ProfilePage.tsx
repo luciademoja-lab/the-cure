@@ -399,7 +399,10 @@ export function ProfilePage() {
             type="checkbox"
             checked={Boolean(account.morningReminder) || confirming === 'reminder'}
             disabled={busy !== null}
-            onChange={(e) => (e.target.checked ? setConfirming('reminder') : void setReminder(false))}
+            onChange={(e) =>
+              // Spunta tolta prima del sì: si chiude la conferma e non si scrive niente.
+              e.target.checked ? setConfirming('reminder') : confirming === 'reminder' ? setConfirming(null) : void setReminder(false)
+            }
           />
           <span>{t('profile.reminder')}</span>
         </label>
@@ -422,7 +425,9 @@ export function ProfilePage() {
             type="checkbox"
             checked={Boolean(account.checkinReminder) || confirming === 'checkin'}
             disabled={busy !== null}
-            onChange={(e) => (e.target.checked ? setConfirming('checkin') : void setCheckin(false))}
+            onChange={(e) =>
+              e.target.checked ? setConfirming('checkin') : confirming === 'checkin' ? setConfirming(null) : void setCheckin(false)
+            }
           />
           <span>{t('profile.checkin')}</span>
         </label>

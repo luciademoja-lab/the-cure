@@ -203,7 +203,10 @@ export function GamingPage() {
                         type="checkbox"
                         checked={Boolean(account.checkinReminder) || confirmCheckin}
                         disabled={busy}
-                        onChange={(e) => (e.target.checked ? setConfirmCheckin(true) : void setCheckin(false))}
+                        onChange={(e) =>
+                          // Spunta tolta prima del sì: si chiude la conferma e non si scrive niente.
+                          e.target.checked ? setConfirmCheckin(true) : confirmCheckin ? setConfirmCheckin(false) : void setCheckin(false)
+                        }
                       />
                       <span>{t('today.checkin')}</span>
                     </label>

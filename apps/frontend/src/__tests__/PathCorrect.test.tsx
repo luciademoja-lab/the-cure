@@ -77,4 +77,17 @@ describe('E15 il Percorso si riprende e si corregge', () => {
     await user.click(screen.getByRole('button', { name: 'Yes, turn it on' }));
     expect(api.post).toHaveBeenCalledWith('/api/profile', { checkinReminder: true });
   });
+
+  it('E18 dal Percorso: togliere la spunta prima del sì chiude la conferma senza scrivere', async () => {
+    api.get.mockResolvedValue(path('open'));
+    api.post.mockResolvedValue(undefined);
+    wrap();
+    const user = userEvent.setup();
+    const box = await screen.findByLabelText('Ask me tonight by email how it went');
+    await user.click(box);
+    expect(screen.getByText(/Nothing is sent until you confirm/)).toBeInTheDocument();
+    await user.click(box);
+    expect(screen.queryByText(/Nothing is sent until you confirm/)).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
 });

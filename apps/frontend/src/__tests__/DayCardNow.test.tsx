@@ -7,7 +7,7 @@ import { snoozeNudge, type Nudge } from '../components/fairy/ChatNudges';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { fakeSupabase } from '../test/setup';
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const morning: Nudge = { kind: 'morning', page: 'daily-light', day: '2026-12-19' };
 const step = (id: string, text: string, status: 'open' | 'done' | 'missed', day = '2026-12-18') => ({ id, text, status, day });
 
@@ -91,5 +91,41 @@ describe('E16 il tuo giorno: prossimo passo e cose in sospeso', () => {
     expect(feedback).toEqual([{ kind: 'diary', choice: 'off', comment: 'commento fittizio' }]);
     await user.click(within(panel).getByRole('button', { name: 'Done' }));
     expect(within(panel).queryByText(/An intention for today\?/)).toBeNull();
+  });
+
+  it('E17 se il commento non si salva: niente «Grazie», il testo resta', async () => {
+    let fail = true;
+    const feedback: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/api/nudges/feedback')) {
+          if (fail) return json({ error: 'non disponibile' }, 503);
+          feedback.push(JSON.parse(String(init?.body)));
+          return new Response(null, { status: 204 });
+        }
+        if (url.includes('/api/nudges')) return json({ nudges: [morning] });
+        if (url.includes('/api/progress')) return json({ commitments: { today: null, recent: [] } });
+        return json({ days: [], hasMore: false });
+      })
+    );
+    const user = userEvent.setup();
+    render(
+      <I18nProvider>
+        <DayCard />
+      </I18nProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Your day' }));
+    const panel = await screen.findByRole('region', { name: 'Reminders' });
+    await user.click(await within(panel).findByRole('button', { name: 'Later' }));
+    await user.type(within(panel).getByLabelText(/Want to add a comment\?/), 'commento fittizio');
+    await user.click(within(panel).getByRole('button', { name: 'Send comment' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent("The comment wasn't saved");
+    expect(within(panel).queryByText('Thank you.')).toBeNull();
+    expect(within(panel).getByLabelText(/Want to add a comment\?/)).toHaveValue('commento fittizio');
+    fail = false;
+    await user.click(within(panel).getByRole('button', { name: 'Send comment' }));
+    expect(await within(panel).findByText('Thank you.')).toBeInTheDocument();
+    expect(feedback).toEqual([{ kind: 'morning', choice: 'later', comment: 'commento fittizio' }]);
   });
 });

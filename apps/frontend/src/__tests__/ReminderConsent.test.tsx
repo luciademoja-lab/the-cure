@@ -51,3 +51,37 @@ describe('E18 promemoria solo dopo un sì esplicito', () => {
     expect(post).toHaveBeenCalledWith('/api/profile', { morningReminder: true });
   });
 });
+
+describe('E18 togliere la spunta prima del sì', () => {
+  it('nel Profilo chiude la conferma senza scrivere; da acceso si spegne normalmente', async () => {
+    post.mockReset();
+    post.mockResolvedValue({});
+    const { unmount } = render(
+      <MemoryRouter>
+        <I18nProvider>
+          <ProfilePage />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    const user = userEvent.setup();
+    const box = screen.getByLabelText("Send me the day's question by email every morning");
+    await user.click(box);
+    expect(screen.getByText(/Nothing is sent until you confirm/)).toBeInTheDocument();
+    await user.click(box);
+    expect(screen.queryByText(/Nothing is sent until you confirm/)).toBeNull();
+    expect(box).not.toBeChecked();
+    expect(post).not.toHaveBeenCalled();
+    unmount();
+    account.morningReminder = true;
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <ProfilePage />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    await user.click(screen.getByLabelText("Send me the day's question by email every morning"));
+    expect(post).toHaveBeenCalledWith('/api/profile', { morningReminder: false });
+    account.morningReminder = false;
+  });
+});

@@ -78,9 +78,22 @@ export function NudgeComment({ choice, onClose }: { choice: { kind: Nudge['kind'
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const send = async () => {
     const comment = text.trim();
-    if (comment) await apiPost('/api/nudges/feedback', { ...choice, comment }).catch(() => undefined);
+    if (!comment) return onClose();
+    setBusy(true);
+    setFailed(false);
+    try {
+      await apiPost('/api/nudges/feedback', { ...choice, comment });
+    } catch {
+      // Non salvato: niente «Grazie», il testo resta nel campo per riprovare.
+      setFailed(true);
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
     setSent(true);
     window.setTimeout(onClose, 1500);
   };
@@ -95,10 +108,15 @@ export function NudgeComment({ choice, onClose }: { choice: { kind: Nudge['kind'
     >
       <label htmlFor="nudge-comment-text">{t(`nudge.chosen.${choice.choice}`)} {t('nudge.commentLabel')}</label>
       <input id="nudge-comment-text" value={text} maxLength={600} onChange={(e) => setText(e.target.value)} />
-      <button type="submit">{t('nudge.commentSend')}</button>
+      <button type="submit" disabled={busy}>{t('nudge.commentSend')}</button>
       <button type="button" className="is-quiet" onClick={onClose}>
         {t('nudge.commentSkip')}
       </button>
+      {failed && (
+        <p className="nudge-comment-error" role="alert">
+          {t('nudge.commentFailed')}
+        </p>
+      )}
     </form>
   );
 }
